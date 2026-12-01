@@ -58,8 +58,8 @@ function wrapTextToLines(text: string, maxCharsPerLine: number, maxLines = 4): s
   return lines;
 }
 
-// Generate an elegant, customized hardcover SVG book cover tailored to the title
-export function generateBookCoverSvg(title: string, author = 'المكتبة المدرسية', category = ''): string {
+// Build raw SVG markup for a custom hardcover book cover
+export function buildBookCoverSvgString(title: string, author = 'المكتبة المدرسية', category = ''): string {
   const cleanTitle = (title || 'كتاب مدرسي').trim();
   const cleanAuthor = (author || 'المكتبة المدرسية').trim();
 
@@ -205,7 +205,25 @@ export function generateBookCoverSvg(title: string, author = 'المكتبة ا�
     <rect width="32" height="600" fill="url(#spine)"/>
   </svg>`;
 
-  return 'data:image/svg+xml;utf8,' + encodeURIComponent(svg);
+  return svg;
+}
+
+// Build a compact relative URL served lazily via /api/books/cover instead of embedding ~4KB per book in JSON
+export function buildCompactCoverUrl(title: string, author = 'المكتبة المدرسية', category = ''): string {
+  const params = new URLSearchParams();
+  params.set('t', (title || 'كتاب مدرسي').trim().slice(0, 120));
+  if (author && author.trim() && author.trim() !== 'المكتبة المدرسية') {
+    params.set('a', author.trim().slice(0, 80));
+  }
+  if (category && category.trim()) {
+    params.set('c', category.trim().slice(0, 60));
+  }
+  return `/api/books/cover?${params.toString()}`;
+}
+
+// Generate an elegant, customized hardcover SVG book cover data URI tailored to the title
+export function generateBookCoverSvg(title: string, author = 'المكتبة المدرسية', category = ''): string {
+  return 'data:image/svg+xml;utf8,' + encodeURIComponent(buildBookCoverSvgString(title, author, category));
 }
 
 // Search online across multiple repositories for closest matching book cover

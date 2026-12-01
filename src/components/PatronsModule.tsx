@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   Users,
   UserCheck,
@@ -273,6 +273,15 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
 
     return false;
   });
+
+  const PATRONS_PAGE_SIZE = 24;
+  const [visiblePatronsCount, setVisiblePatronsCount] = useState(PATRONS_PAGE_SIZE);
+
+  useEffect(() => {
+    setVisiblePatronsCount(PATRONS_PAGE_SIZE);
+  }, [search, roleFilter, statusFilter, advFullName, advUsername, advRole, advCivilId, advPhone, advGradeSection, advStatus, advOverdueOnly, advLoginEnabledOnly]);
+
+  const displayedPatrons = filteredPatrons.slice(0, visiblePatronsCount);
 
   const handleViewHistory = async (patron: any) => {
     setPatronHistoryModal(patron);
@@ -903,7 +912,7 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
             لا توجد حسابات تطابق معايير البحث المحددة.
           </div>
         ) : (
-          filteredPatrons.map((patron) => {
+          displayedPatrons.map((patron) => {
             const isActive = patron.status === 'active';
             const hasOverdue = patron.has_overdue;
 
@@ -1124,6 +1133,22 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
           })
         )}
       </div>
+
+      {displayedPatrons.length < filteredPatrons.length && (
+        <div className="pt-2 flex flex-col items-center gap-2">
+          <p className="text-xs text-slate-500">
+            عرض <strong className="text-slate-800">{displayedPatrons.length}</strong> من أصل{' '}
+            <strong className="text-slate-800">{filteredPatrons.length}</strong> حساب
+          </p>
+          <button
+            type="button"
+            onClick={() => setVisiblePatronsCount((prev) => prev + PATRONS_PAGE_SIZE)}
+            className="bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold px-5 py-2.5 rounded-xl shadow-xs transition cursor-pointer"
+          >
+            عرض {Math.min(PATRONS_PAGE_SIZE, filteredPatrons.length - displayedPatrons.length)} حساب إضافي
+          </button>
+        </div>
+      )}
 
       {/* Add User Modal with Role-Based Constraints */}
       {isAddModalOpen && (

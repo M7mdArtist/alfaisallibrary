@@ -40,6 +40,12 @@ export const AuditLogsModule: React.FC<AuditLogsModuleProps> = ({ currentUser })
   const [dateFilter, setDateFilter] = useState<'all' | 'today' | 'week' | 'month'>('all');
   const [roleFilter, setRoleFilter] = useState<'all' | 'admin' | 'manager' | 'librarian' | 'student' | 'teacher'>('all');
   const [selectedLog, setSelectedLog] = useState<AuditLog | null>(null);
+  const LOGS_PAGE_SIZE = 40;
+  const [visibleLogsCount, setVisibleLogsCount] = useState(LOGS_PAGE_SIZE);
+
+  useEffect(() => {
+    setVisibleLogsCount(LOGS_PAGE_SIZE);
+  }, [searchQuery, categoryFilter, dateFilter, roleFilter]);
 
   const fetchLogs = async () => {
     setIsLoading(true);
@@ -671,7 +677,7 @@ export const AuditLogsModule: React.FC<AuditLogsModuleProps> = ({ currentUser })
           </div>
         ) : (
           <div className="divide-y divide-slate-100">
-            {filteredLogs.map((log) => {
+            {filteredLogs.slice(0, visibleLogsCount).map((log) => {
               const badge = getActionBadge(log.action_type);
               const BadgeIcon = badge.icon;
               const roleBadge = getRoleBadgeLabel(log.actor_role);
@@ -853,6 +859,22 @@ export const AuditLogsModule: React.FC<AuditLogsModuleProps> = ({ currentUser })
                 </div>
               );
             })}
+          </div>
+        )}
+
+        {visibleLogsCount < filteredLogs.length && (
+          <div className="p-4 border-t border-slate-100 bg-slate-50/70 flex flex-col items-center gap-2">
+            <p className="text-xs text-slate-500">
+              عرض <strong className="text-slate-800">{Math.min(visibleLogsCount, filteredLogs.length)}</strong> من أصل{' '}
+              <strong className="text-slate-800">{filteredLogs.length}</strong> سجل
+            </p>
+            <button
+              type="button"
+              onClick={() => setVisibleLogsCount((prev) => prev + LOGS_PAGE_SIZE)}
+              className="bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold px-5 py-2 rounded-xl shadow-xs transition cursor-pointer"
+            >
+              عرض {Math.min(LOGS_PAGE_SIZE, filteredLogs.length - visibleLogsCount)} سجل إضافي
+            </button>
           </div>
         )}
       </div>

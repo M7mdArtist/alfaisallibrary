@@ -397,6 +397,12 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
   // Active loans search
   const [loanSearch, setLoanSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'overdue' | 'active'>('all');
+  const LOANS_PAGE_SIZE = 30;
+  const [visibleLoansCount, setVisibleLoansCount] = useState(LOANS_PAGE_SIZE);
+
+  useEffect(() => {
+    setVisibleLoansCount(LOANS_PAGE_SIZE);
+  }, [loanSearch, statusFilter, loanTypeFilter, activeSubTab]);
 
   // Preview found book & patron
   const foundBook =
@@ -2100,7 +2106,7 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
           <div className="border-t border-slate-100 pt-4">
             <p className="text-xs text-slate-500 mb-2">إرجاع سريع للكتب المعارة حالياً:</p>
             <div className="flex flex-wrap gap-2">
-              {activeLoans.map((loan) => (
+              {activeLoans.slice(0, 12).map((loan) => (
                 <button
                   key={loan.id}
                   onClick={() => setReturnBarcode(String(loan.id))}
@@ -2204,7 +2210,7 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
                 لا توجد إعارات تطابق الفلتر المحدد.
               </div>
             ) : (
-              filteredLoans.map((loan) => {
+              filteredLoans.slice(0, visibleLoansCount).map((loan) => {
                 const isOverdue = loan.due_date < todayStr || loan.status === 'overdue';
                 return (
                   <div
@@ -2320,7 +2326,7 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
                     </td>
                   </tr>
                 ) : (
-                  filteredLoans.map((loan) => {
+                  filteredLoans.slice(0, visibleLoansCount).map((loan) => {
                     const isOverdue = loan.due_date < todayStr || loan.status === 'overdue';
                     return (
                       <tr key={loan.id} className="hover:bg-slate-50/80 transition">
@@ -2398,6 +2404,22 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
               </tbody>
             </table>
           </div>
+
+          {visibleLoansCount < filteredLoans.length && (
+            <div className="pt-2 flex flex-col items-center gap-2 border-t border-slate-100">
+              <p className="text-xs text-slate-500">
+                عرض <strong className="text-slate-800">{Math.min(visibleLoansCount, filteredLoans.length)}</strong> من أصل{' '}
+                <strong className="text-slate-800">{filteredLoans.length}</strong> إعارة
+              </p>
+              <button
+                type="button"
+                onClick={() => setVisibleLoansCount((prev) => prev + LOANS_PAGE_SIZE)}
+                className="bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold px-5 py-2 rounded-xl shadow-xs transition cursor-pointer"
+              >
+                عرض {Math.min(LOANS_PAGE_SIZE, filteredLoans.length - visibleLoansCount)} إعارة إضافية
+              </button>
+            </div>
+          )}
         </div>
       )}
     </div>

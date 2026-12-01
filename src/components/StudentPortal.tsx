@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useDeferredValue } from 'react';
 import {
   BookOpen,
   Search,
@@ -138,14 +138,13 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
 
   useEffect(() => {
     if (books && books.length > 0) {
-      saveCatalogOffline(books, categories);
       setOfflineMeta(getOfflineCatalogMeta());
     }
-  }, [books, categories]);
+  }, [books.length]);
 
   const handleManualOfflineSync = () => {
     if (books.length > 0) {
-      saveCatalogOffline(books, categories);
+      saveCatalogOffline(books, categories, true);
       const updatedMeta = getOfflineCatalogMeta();
       setOfflineMeta(updatedMeta);
       setOfflineSyncMessage(`تم حفظ وتأمين ${books.length} كتاب في ذاكرة هذا الجهاز بنجاح! يمكنك الآن البحث في أي وقت دون اتصال بالإنترنت.`);
@@ -337,6 +336,8 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
     }
   }, [currentUser]);
 
+  const deferredSearchQuery = useDeferredValue(searchQuery);
+
   // Filter books with Arabic linguistic normalization and high-precision relevance ranking
   const filteredBooks = useMemo(() => {
     let result = books;
@@ -346,8 +347,8 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
     if (onlyAvailable) {
       result = result.filter((b) => b.available_copies > 0);
     }
-    if (searchQuery.trim()) {
-      result = searchAndRankBooks(result, searchQuery.trim());
+    if (deferredSearchQuery.trim()) {
+      result = searchAndRankBooks(result, deferredSearchQuery.trim());
     } else {
       if (studentPrefs.defaultSort === 'newest') {
         result = [...result].sort((a, b) => b.id - a.id);
@@ -360,7 +361,25 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
       }
     }
     return result;
-  }, [books, selectedCategory, onlyAvailable, searchQuery, studentPrefs.defaultSort]);
+  }, [books, selectedCategory, onlyAvailable, deferredSearchQuery, studentPrefs.defaultSort]);
+
+  // Incremental rendering window to keep DOM lightweight on low-end school devices
+  const PAGE_SIZE = 24;
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+
+  useEffect(() => {
+    setVisibleCount(PAGE_SIZE);
+  }, [searchQuery, selectedCategory, onlyAvailable, studentPrefs.defaultSort, studentPrefs.cardDensity]);
+
+  const visibleBooks = useMemo(
+    () => filteredBooks.slice(0, visibleCount),
+    [filteredBooks, visibleCount]
+  );
+
+  const pendingRequestedBookIds = useMemo(
+    () => new Set(studentRequests.filter((r) => r.status === 'pending').map((r) => r.book_id)),
+    [studentRequests]
+  );
 
   const pendingRequestsCount = studentRequests.filter((r) => r.status === 'pending').length;
   const activeLoansCount = studentLoans.filter((l) => l.status === 'active' || l.status === 'overdue').length;
@@ -411,7 +430,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
   };
 
   const isBookAlreadyRequested = (bookId: number) => {
-    return studentRequests.some((r) => r.book_id === bookId && r.status === 'pending');
+    return pendingRequestedBookIds.has(bookId);
   };
 
   return (
@@ -744,7 +763,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
         {/* 1. COMPACT DENSITY MODE */}
         {studentPrefs.cardDensity === 'compact' && (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4">
-            {filteredBooks.map((book) => {
+            {visibleBooks.map((book) => {
               const isRequested = isBookAlreadyRequested(book.id);
               const hasCopies = book.available_copies > 0;
               const sticker = getBookStickerCode(book);
@@ -760,6 +779,8 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                         <img
                           src={book.cover_url}
                           alt={book.title}
+                          loading="lazy"
+                          decoding="async"
                           referrerPolicy="no-referrer"
                           className="w-full h-full object-cover group-hover:scale-105 transition"
                         />
@@ -830,7 +851,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
         {/* 2. MINIMAL DENSITY MODE (Table / Rows) */}
         {studentPrefs.cardDensity === 'minimal' && (
           <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-2xs divide-y divide-slate-100">
-            {filteredBooks.map((book) => {
+            {visibleBooks.map((book) => {
               const isRequested = isBookAlreadyRequested(book.id);
               const hasCopies = book.available_copies > 0;
               const sticker = getBookStickerCode(book);
@@ -898,7 +919,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
         {/* 3. GRID DENSITY MODE (Full Visual Cards) */}
         {studentPrefs.cardDensity === 'grid' && (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-5">
-          {filteredBooks.map((book) => {
+          {visibleBooks.map((book) => {
             const isRequested = isBookAlreadyRequested(book.id);
             const hasCopies = book.available_copies > 0;
 
@@ -914,6 +935,8 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                       <img
                         src={book.cover_url}
                         alt={book.title}
+                        loading="lazy"
+                        decoding="async"
                         referrerPolicy="no-referrer"
                         className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
                       />
@@ -925,16 +948,16 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                     )}
 
                     {book.category_name && (
-                      <div className="absolute top-2.5 right-2.5 bg-slate-900/80 backdrop-blur-xs text-white text-[10px] px-2 py-0.5 rounded-md font-medium">
+                      <div className="absolute top-2.5 right-2.5 bg-slate-900/90 text-white text-[10px] px-2 py-0.5 rounded-md font-medium">
                         {book.category_name}
                       </div>
                     )}
 
                     <div
-                      className={`absolute bottom-2.5 right-2.5 text-[10px] font-bold px-2 py-0.5 rounded-md backdrop-blur-xs shadow-xs ${
+                      className={`absolute bottom-2.5 right-2.5 text-[10px] font-bold px-2 py-0.5 rounded-md shadow-xs ${
                         hasCopies
-                          ? 'bg-emerald-600/95 text-white'
-                          : 'bg-rose-600/95 text-white'
+                          ? 'bg-emerald-600 text-white'
+                          : 'bg-rose-600 text-white'
                       }`}
                     >
                       {hasCopies ? `متوفر: ${book.available_copies} نسخ` : 'نفدت النسخ حالياً'}
@@ -1029,6 +1052,23 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
             );
           })}
         </div>
+        )}
+
+        {/* Load More Pagination Bar */}
+        {visibleBooks.length < filteredBooks.length && (
+          <div className="pt-6 pb-2 flex flex-col items-center gap-2.5">
+            <p className="text-xs text-slate-500">
+              يتم عرض <strong className="text-slate-800">{visibleBooks.length}</strong> من أصل{' '}
+              <strong className="text-slate-800">{filteredBooks.length}</strong> كتاب
+            </p>
+            <button
+              type="button"
+              onClick={() => setVisibleCount((prev) => prev + PAGE_SIZE)}
+              className="bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold px-5 py-2.5 rounded-xl shadow-xs transition cursor-pointer"
+            >
+              عرض {Math.min(PAGE_SIZE, filteredBooks.length - visibleBooks.length)} كتاباً إضافياً
+            </button>
+          </div>
         )}
 
         {/* Empty Search State */}

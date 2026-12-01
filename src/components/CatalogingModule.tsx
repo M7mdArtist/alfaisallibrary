@@ -142,6 +142,20 @@ export const CatalogingModule: React.FC<CatalogingModuleProps> = ({
     return searchAndRankBooks(result, catalogSearch.trim(), { includeShelfLocation: true });
   }, [books, catalogSearch, advBookCatId, advBookAvailableOnly, advBookTitle, advBookAuthor, advBookShelf, advBookBarcode, advBookYear]);
 
+  const ITEMS_PER_PAGE = 25;
+  const [currentPage, setCurrentPage] = useState(1);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [catalogSearch, advBookCatId, advBookAvailableOnly, advBookTitle, advBookAuthor, advBookShelf, advBookBarcode, advBookYear]);
+
+  const totalPages = Math.max(1, Math.ceil(displayedBooks.length / ITEMS_PER_PAGE));
+  const safePage = Math.min(currentPage, totalPages);
+  const paginatedBooks = useMemo(
+    () => displayedBooks.slice((safePage - 1) * ITEMS_PER_PAGE, safePage * ITEMS_PER_PAGE),
+    [displayedBooks, safePage]
+  );
+
   const handleSearchCover = async (searchTitle = title, searchAuthor = author) => {
     const qTitle = searchTitle.trim();
     if (!qTitle) return;
@@ -1036,11 +1050,11 @@ export const CatalogingModule: React.FC<CatalogingModuleProps> = ({
               {catalogSearch ? 'لا توجد كتب مطابقة لبحثك.' : 'لا توجد كتب مفهرسة حتى الآن.'}
             </div>
           ) : (
-            displayedBooks.map((b) => (
+            paginatedBooks.map((b) => (
               <div key={`mob-book-${b.id}`} className="p-3.5 rounded-xl border border-slate-200 bg-white space-y-3 shadow-xs">
                 <div className="flex items-start gap-3">
                   {b.cover_url ? (
-                    <img src={b.cover_url} alt="" className="w-12 h-16 object-cover rounded shadow-xs shrink-0" referrerPolicy="no-referrer" />
+                    <img src={b.cover_url} alt="" loading="lazy" decoding="async" className="w-12 h-16 object-cover rounded shadow-xs shrink-0" referrerPolicy="no-referrer" />
                   ) : (
                     <div className="w-12 h-16 bg-slate-100 rounded flex items-center justify-center text-slate-400 shrink-0">
                       <Book className="w-6 h-6" />
@@ -1155,12 +1169,12 @@ export const CatalogingModule: React.FC<CatalogingModuleProps> = ({
                   </td>
                 </tr>
               ) : (
-                displayedBooks.map((b) => (
+                paginatedBooks.map((b) => (
                 <tr key={b.id} className="hover:bg-slate-50/80 transition">
                   <td className="py-3 px-3">
                     <div className="flex items-center gap-2.5">
                       {b.cover_url ? (
-                        <img src={b.cover_url} alt="" className="w-8 h-10 object-cover rounded shadow-xs" referrerPolicy="no-referrer" />
+                        <img src={b.cover_url} alt="" loading="lazy" decoding="async" className="w-8 h-10 object-cover rounded shadow-xs" referrerPolicy="no-referrer" />
                       ) : (
                         <div className="w-8 h-10 bg-slate-100 rounded flex items-center justify-center text-slate-400">
                           <Book className="w-4 h-4" />
@@ -1242,6 +1256,38 @@ export const CatalogingModule: React.FC<CatalogingModuleProps> = ({
             </tbody>
           </table>
         </div>
+
+        {/* Pagination Controls */}
+        {displayedBooks.length > ITEMS_PER_PAGE && (
+          <div className="pt-3 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-600">
+            <span>
+              عرض <strong className="text-slate-900">{(safePage - 1) * ITEMS_PER_PAGE + 1}</strong>–
+              <strong className="text-slate-900">{Math.min(safePage * ITEMS_PER_PAGE, displayedBooks.length)}</strong> من أصل{' '}
+              <strong className="text-slate-900">{displayedBooks.length}</strong> كتاب
+            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                disabled={safePage <= 1}
+                className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed font-bold cursor-pointer"
+              >
+                السابق
+              </button>
+              <span className="px-2.5 py-1 bg-slate-100 rounded-lg font-mono font-bold text-slate-800">
+                {safePage} / {totalPages}
+              </span>
+              <button
+                type="button"
+                onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                disabled={safePage >= totalPages}
+                className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed font-bold cursor-pointer"
+              >
+                التالي
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Book Spine Label & Barcode Modal (Printable) */}

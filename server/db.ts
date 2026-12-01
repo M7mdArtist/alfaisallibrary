@@ -3,7 +3,7 @@ import fs from 'fs';
 import path from 'path';
 import { INITIAL_BOOKS, INITIAL_CATEGORIES, INITIAL_BORROW_RECORDS, INITIAL_BORROW_REQUESTS, getSeedUsers } from './initial-data.ts';
 import { matchesArabic, normalizeArabic, searchAndRankBooks } from './arabicSearch.ts';
-import { searchBestBookCover, generateBookCoverSvg } from './coverFinder.ts';
+import { searchBestBookCover, generateBookCoverSvg, buildCompactCoverUrl } from './coverFinder.ts';
 import { sortBooksByShelfLocation } from './shelfSorter.ts';
 import { routeLogToBotChannel } from './discordBotService.ts';
 
@@ -226,6 +226,7 @@ class DatabaseManager {
 
   private storageFile = path.join(process.cwd(), 'local-library-db.json');
   private lastLoadedTime = 0;
+  private lastStatCheckTime = 0;
 
   async init() {
     if (!this.isInitialized) {
@@ -281,6 +282,11 @@ class DatabaseManager {
 
   private reloadLocalStore() {
     if (this.dbType === 'mysql') return;
+    const now = Date.now();
+    if (this.isInitialized && now - this.lastStatCheckTime < 1500) {
+      return;
+    }
+    this.lastStatCheckTime = now;
     if (!fs.existsSync(this.storageFile)) {
       if (this.lastLoadedTime > 0) {
         console.log('[DB] تم حذف ملف local-library-db.json من السيرفر، جاري تفريغ الكتب من الذاكرة.');
@@ -293,23 +299,23 @@ class DatabaseManager {
       return;
     }
     try {
-        const stats = fs.statSync(this.storageFile);
-        if (stats.mtimeMs > this.lastLoadedTime) {
-          const raw = fs.readFileSync(this.storageFile, 'utf-8');
-          const data = JSON.parse(raw);
-          this.localUsers = data.users || [];
-          this.localBooks = data.books || [];
-          this.localCategories = data.categories || [];
-          this.localLoans = data.loans || [];
-          this.localRequests = data.requests || [];
-          this.localLogs = data.logs || [];
-          this.localKioskDevices = data.kioskDevices || [];
-          this.localSettings = { ...this.localSettings, ...data.settings };
-          this.lastLoadedTime = stats.mtimeMs;
-        }
-      } catch (e) {
-        console.error('Error reloading local db:', e);
+      const stats = fs.statSync(this.storageFile);
+      if (stats.mtimeMs > this.lastLoadedTime) {
+        const raw = fs.readFileSync(this.storageFile, 'utf-8');
+        const data = JSON.parse(raw);
+        this.localUsers = data.users || [];
+        this.localBooks = sortBooksByShelfLocation(data.books || []);
+        this.localCategories = data.categories || [];
+        this.localLoans = data.loans || [];
+        this.localRequests = data.requests || [];
+        this.localLogs = data.logs || [];
+        this.localKioskDevices = data.kioskDevices || [];
+        this.localSettings = { ...this.localSettings, ...data.settings };
+        this.lastLoadedTime = stats.mtimeMs;
       }
+    } catch (e) {
+      console.error('Error reloading local db:', e);
+    }
   }
 
   private async initLocalStore() {
@@ -496,23 +502,20 @@ class DatabaseManager {
     try {
       fs.writeFileSync(
         this.storageFile,
-        JSON.stringify(
-          {
-            users: this.localUsers,
-            books: this.localBooks,
-            categories: this.localCategories,
-            loans: this.localLoans,
-            requests: this.localRequests,
-            logs: this.localLogs,
-            kioskDevices: this.localKioskDevices,
-            settings: this.localSettings
-          },
-          null,
-          2
-        ),
+        JSON.stringify({
+          users: this.localUsers,
+          books: this.localBooks,
+          categories: this.localCategories,
+          loans: this.localLoans,
+          requests: this.localRequests,
+          logs: this.localLogs,
+          kioskDevices: this.localKioskDevices,
+          settings: this.localSettings
+        }),
         'utf-8'
       );
       this.lastLoadedTime = fs.statSync(this.storageFile).mtimeMs;
+      this.lastStatCheckTime = Date.now();
     } catch (e) {
       console.error('Error saving local db file:', e);
     }
@@ -1219,7 +1222,7 @@ class DatabaseManager {
         books = sortBooksByShelfLocation(books);
       }
     } else {
-      books = [...this.localBooks];
+      books = this.localBooks;
       if (categoryId) {
         books = books.filter((b) => b.category_id === categoryId);
       }
@@ -1229,7 +1232,7 @@ class DatabaseManager {
       if (search && search.trim()) {
         books = searchAndRankBooks(books, search.trim());
       } else {
-        books = sortBooksByShelfLocation(books);
+        books = [...books];
       }
     }
 
@@ -1327,8 +1330,11 @@ class DatabaseManager {
         const coverSearch = await searchBestBookCover(title, author, category?.name);
         finalCoverUrl = coverSearch.coverUrl;
       } catch {
-        finalCoverUrl = generateBookCoverSvg(title, author, category?.name);
+        finalCoverUrl = buildCompactCoverUrl(title, author, category?.name);
       }
+    }
+    if (finalCoverUrl && finalCoverUrl.startsWith('data:image/svg+xml') && finalCoverUrl.includes('KOHA-ILS')) {
+      finalCoverUrl = buildCompactCoverUrl(title, author, category?.name);
     }
 
     let createdBook: DBBook;
@@ -1372,13 +1378,14 @@ class DatabaseManager {
         total_copies: total,
         available_copies: available,
         barcode,
-        cover_url: finalCoverUrl || generateBookCoverSvg(title, author, category?.name),
+        cover_url: finalCoverUrl || buildCompactCoverUrl(title, author, category?.name),
         description: data.description,
         pages: data.pages ? Number(data.pages) : undefined,
         language: data.language || 'العربية',
         created_at: new Date().toISOString()
       };
       this.localBooks.unshift(newBook);
+      this.localBooks = sortBooksByShelfLocation(this.localBooks);
       this.saveLocalStore();
       createdBook = newBook;
     }
@@ -1557,7 +1564,7 @@ class DatabaseManager {
             total_copies: total,
             available_copies: available,
             barcode: candidateBarcode,
-            cover_url: data.cover_url || generateBookCoverSvg(bookTitle, bookAuthor, categoryName),
+            cover_url: data.cover_url || buildCompactCoverUrl(bookTitle, bookAuthor, categoryName),
             description: data.description || `رمز الملصق: ${dewey || ''} - الموقع: ${shelfLoc}`,
             pages: data.pages ? Number(data.pages) : undefined,
             language: data.language || 'العربية',
@@ -1573,6 +1580,7 @@ class DatabaseManager {
     }
 
     if (this.dbType !== 'mysql') {
+      this.localBooks = sortBooksByShelfLocation(this.localBooks);
       this.saveLocalStore();
     }
 
@@ -1644,6 +1652,7 @@ class DatabaseManager {
         const cat = this.localCategories.find((c) => c.id === book.category_id);
         book.category_name = cat?.name;
       }
+      this.localBooks = sortBooksByShelfLocation(this.localBooks);
       this.saveLocalStore();
       updatedBook = book;
     }

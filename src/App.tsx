@@ -148,22 +148,21 @@ export default function App() {
     }
   };
 
-  // Fetch all core system data
+  // Fetch core system data (staff-only endpoints skipped for guests & students)
   const refreshData = async () => {
+    const isStaff =
+      currentUser?.role === 'admin' ||
+      currentUser?.role === 'manager' ||
+      currentUser?.role === 'librarian';
+
     try {
-      const [booksRes, catsRes, circRes, statsRes, dbRes] = await Promise.all([
+      const [booksRes, catsRes] = await Promise.all([
         fetch('/api/books'),
         fetch('/api/categories'),
-        fetch('/api/circulation/active'),
-        fetch('/api/stats'),
-        fetch('/api/db-status'),
       ]);
 
       const booksData = await safeJson(booksRes, []);
       const catsData = await safeJson(catsRes, []);
-      const circData = await safeJson(circRes, []);
-      const statsData = await safeJson(statsRes, null);
-      const dbData = await safeJson(dbRes, null);
 
       if (booksRes.ok && Array.isArray(booksData)) {
         setBooks(booksData);
@@ -184,27 +183,38 @@ export default function App() {
         }
       }
 
+      if (!isStaff) {
+        return;
+      }
+
+      // Fetch staff-only endpoints in parallel
+      const [circRes, statsRes, dbRes, patronsRes, alertsRes, reqRes] = await Promise.all([
+        fetch('/api/circulation/active'),
+        fetch('/api/stats'),
+        fetch('/api/db-status'),
+        fetch('/api/patrons', {
+          headers: {
+            'x-caller-role': currentUser?.role || '',
+          },
+        }),
+        fetch('/api/supervisor/alerts'),
+        fetch('/api/circulation/requests'),
+      ]);
+
+      const [circData, statsData, dbData, patronsData, alertsData, reqData] = await Promise.all([
+        safeJson(circRes, []),
+        safeJson(statsRes, null),
+        safeJson(dbRes, null),
+        safeJson(patronsRes, []),
+        safeJson(alertsRes, null),
+        safeJson(reqRes, []),
+      ]);
+
       setActiveLoans(Array.isArray(circData) ? circData : []);
       if (statsData) setStats(statsData);
       if (dbData) setDbStatus(dbData);
-
-      // Fetch patrons (role-filtered for privacy)
-      const patronsRes = await fetch('/api/patrons', {
-        headers: {
-          'x-caller-role': currentUser?.role || '',
-        },
-      });
-      const patronsData = await safeJson(patronsRes, []);
       setPatrons(Array.isArray(patronsData) ? patronsData : []);
-
-      // Fetch supervisor alerts
-      const alertsRes = await fetch('/api/supervisor/alerts');
-      const alertsData = await safeJson(alertsRes, null);
       if (alertsData) setSupervisorAlerts(alertsData);
-
-      // Fetch all borrow requests (for supervisor review)
-      const reqRes = await fetch('/api/circulation/requests');
-      const reqData = await safeJson(reqRes, []);
       setBorrowRequests(Array.isArray(reqData) ? reqData : []);
     } catch (err) {
       console.warn('Error fetching data (device might be offline):', err);
@@ -242,10 +252,6 @@ export default function App() {
       console.error('Error fetching student data:', err);
     }
   };
-
-  useEffect(() => {
-    refreshData();
-  }, []);
 
   useEffect(() => {
     refreshStudentData();

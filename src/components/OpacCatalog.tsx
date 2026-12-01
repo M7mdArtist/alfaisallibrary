@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { Search, Book, Bookmark, MapPin, Hash, CheckCircle2, AlertTriangle, Layers, Info, QrCode, ArrowUpDown } from 'lucide-react';
 import { Book as BookType, Category, User as UserType } from '../types';
 import { sortBooksByShelfLocation } from '../utils/shelfSorter';
@@ -47,6 +47,18 @@ export const OpacCatalog: React.FC<OpacCatalogProps> = ({
       return result.sort((a, b) => (b.id || 0) - (a.id || 0));
     }
   }, [books, searchQuery, sortBy]);
+
+  const PAGE_SIZE = 24;
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+
+  useEffect(() => {
+    setVisibleCount(PAGE_SIZE);
+  }, [searchQuery, selectedCategory, availableOnly, sortBy]);
+
+  const visibleBooks = useMemo(
+    () => displayedBooks.slice(0, visibleCount),
+    [displayedBooks, visibleCount]
+  );
 
   const isStaff = currentUser && (currentUser.role === 'admin' || currentUser.role === 'librarian');
 
@@ -197,8 +209,9 @@ export const OpacCatalog: React.FC<OpacCatalogProps> = ({
           </button>
         </div>
       ) : (
+        <>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
-          {displayedBooks.map((book) => {
+          {visibleBooks.map((book) => {
             const isAvailable = book.available_copies > 0;
             return (
               <div
@@ -211,6 +224,8 @@ export const OpacCatalog: React.FC<OpacCatalogProps> = ({
                     <img
                       src={book.cover_url}
                       alt={book.title}
+                      loading="lazy"
+                      decoding="async"
                       className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
                       referrerPolicy="no-referrer"
                     />
@@ -224,7 +239,7 @@ export const OpacCatalog: React.FC<OpacCatalogProps> = ({
                   {/* Badges Over Cover */}
                   <div className="absolute top-2 right-2 flex flex-col gap-1 items-end">
                     {book.category_name && (
-                      <span className="bg-slate-900/90 backdrop-blur-xs text-blue-300 text-[10px] font-medium px-2 py-0.5 rounded shadow">
+                      <span className="bg-slate-900/90 text-blue-300 text-[10px] font-medium px-2 py-0.5 rounded shadow">
                         {book.category_name}
                       </span>
                     )}
@@ -319,6 +334,23 @@ export const OpacCatalog: React.FC<OpacCatalogProps> = ({
             );
           })}
         </div>
+
+        {visibleBooks.length < displayedBooks.length && (
+          <div className="pt-4 flex flex-col items-center gap-2">
+            <p className="text-xs text-slate-500">
+              عرض <strong className="text-slate-800">{visibleBooks.length}</strong> من أصل{' '}
+              <strong className="text-slate-800">{displayedBooks.length}</strong> كتاب
+            </p>
+            <button
+              type="button"
+              onClick={() => setVisibleCount((prev) => prev + PAGE_SIZE)}
+              className="bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold px-5 py-2.5 rounded-xl shadow-xs transition cursor-pointer"
+            >
+              عرض {Math.min(PAGE_SIZE, displayedBooks.length - visibleBooks.length)} كتاباً إضافياً
+            </button>
+          </div>
+        )}
+        </>
       )}
 
       {/* Book Detail Modal */}

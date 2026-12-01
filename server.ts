@@ -4,8 +4,8 @@ import bcrypt from 'bcryptjs';
 import dotenv from 'dotenv';
 import { createServer as createViteServer } from 'vite';
 import { db } from './server/db.ts';
-import { searchBestBookCover } from './server/coverFinder.ts';
-
+import { searchBestBookCover, buildBookCoverSvgString, buildCompactCoverUrl } from './server/coverFinder.ts';
+import zlib from 'zlib';
 import crypto from 'crypto';
 import { sendDiscordNotification } from './server/discordService.ts';
 import {
@@ -42,10 +42,41 @@ export function verifySecureAuthToken(tokenStr?: string): { userId: number; role
 
 async function startServer() {
   const app = express();
-  const PORT = 3000;
+  const PORT = Number(process.env.PORT) || 3000;
 
   app.use(express.json({ limit: '50mb' }));
   app.use(express.urlencoded({ extended: true, limit: '50mb' }));
+
+  // Lightweight Gzip compression for /api JSON responses (> 1KB)
+  app.use('/api', (req, res, next) => {
+    const acceptEncoding = String(req.headers['accept-encoding'] || '');
+    if (!acceptEncoding.includes('gzip')) return next();
+
+    const originalJson = res.json.bind(res);
+    res.json = (body: any) => {
+      try {
+        const jsonStr = JSON.stringify(body);
+        if (!jsonStr || jsonStr.length < 1024) {
+          return originalJson(body);
+        }
+        zlib.gzip(Buffer.from(jsonStr, 'utf-8'), (err, compressed) => {
+          if (err || res.headersSent) {
+            if (!res.headersSent) originalJson(body);
+            return;
+          }
+          res.setHeader('Content-Type', 'application/json; charset=utf-8');
+          res.setHeader('Content-Encoding', 'gzip');
+          res.setHeader('Vary', 'Accept-Encoding');
+          res.setHeader('Content-Length', compressed.length);
+          res.end(compressed);
+        });
+        return res;
+      } catch {
+        return originalJson(body);
+      }
+    };
+    next();
+  });
 
   // Initialize Database
   try {
@@ -335,10 +366,31 @@ async function startServer() {
       const availableOnly = req.query.available === 'true';
 
       const books = await db.getBooks(search, categoryId, availableOnly);
-      res.json(books);
+      // Compact auto-generated inline SVG covers (~4KB each) into lazy /api/books/cover URLs
+      const compactBooks = books.map((b) => {
+        if (b.cover_url && b.cover_url.startsWith('data:image/svg+xml') && b.cover_url.includes('KOHA-ILS')) {
+          return {
+            ...b,
+            cover_url: buildCompactCoverUrl(b.title, b.author, b.category_name),
+          };
+        }
+        return b;
+      });
+      res.json(compactBooks);
     } catch (err: any) {
       res.status(500).json({ error: err.message });
     }
+  });
+
+  // Books: Dynamic cached SVG cover generator (replaces heavy inline base64/data-URI strings)
+  app.get('/api/books/cover', (req, res) => {
+    const title = String(req.query.t || req.query.title || 'كتاب مدرسي');
+    const author = String(req.query.a || req.query.author || 'المكتبة المدرسية');
+    const category = String(req.query.c || req.query.category || '');
+    const svg = buildBookCoverSvgString(title, author, category);
+    res.setHeader('Content-Type', 'image/svg+xml; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=604800, immutable');
+    res.send(svg);
   });
 
   // Books: Search closest cover matching title
