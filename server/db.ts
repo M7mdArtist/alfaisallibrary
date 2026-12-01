@@ -1,0 +1,2845 @@
+import mysql, { Pool } from 'mysql2/promise';
+import fs from 'fs';
+import path from 'path';
+import { INITIAL_BOOKS, INITIAL_CATEGORIES, INITIAL_BORROW_RECORDS, INITIAL_BORROW_REQUESTS, getSeedUsers } from './initial-data.ts';
+import { matchesArabic, normalizeArabic, searchAndRankBooks } from './arabicSearch.ts';
+import { searchBestBookCover, generateBookCoverSvg } from './coverFinder.ts';
+import { sortBooksByShelfLocation } from './shelfSorter.ts';
+import { routeLogToBotChannel } from './discordBotService.ts';
+
+export interface DBUser {
+  id: number;
+  username: string;
+  password_hash: string;
+  full_name: string;
+  role: 'admin' | 'manager' | 'librarian' | 'student' | 'teacher' | 'search_only';
+  student_id?: string;
+  grade_section?: string;
+  phone?: string;
+  email?: string;
+  barcode?: string;
+  max_borrow_limit: number;
+  status: 'active' | 'suspended';
+  login_enabled?: boolean;
+  is_search_only?: boolean;
+  created_at: string;
+}
+
+export interface DBKioskDevice {
+  device_id: string;
+  user_id: number;
+  username: string;
+  user_full_name: string;
+  ip?: string;
+  user_agent?: string;
+  registered_at: string;
+  last_seen_at: string;
+  active: boolean;
+}
+
+export interface DBBook {
+  id: number;
+  isbn?: string;
+  title: string;
+  author: string;
+  publisher?: string;
+  publish_year?: number;
+  category_id?: number;
+  category_name?: string;
+  dewey_code?: string;
+  shelf_location?: string;
+  total_copies: number;
+  available_copies: number;
+  barcode: string;
+  cover_url?: string;
+  description?: string;
+  pages?: number;
+  language?: string;
+  created_at: string;
+}
+
+export interface DBBorrowRecord {
+  id: number;
+  book_id: number;
+  book_title: string;
+  book_barcode: string;
+  book_author?: string;
+  loan_type?: 'external' | 'internal';
+  user_id: number;
+  user_name: string;
+  user_student_id?: string;
+  user_phone?: string;
+  user_grade?: string;
+  borrow_date: string;
+  due_date: string;
+  return_date?: string | null;
+  status: 'active' | 'returned' | 'overdue' | 'renewed';
+  renewal_count: number;
+  fine_amount: number;
+  notes?: string;
+  processed_by?: string;
+}
+
+export interface DBBorrowRequest {
+  id: number;
+  book_id: number;
+  book_title: string;
+  book_barcode: string;
+  book_author?: string;
+  book_cover_url?: string;
+  loan_type?: 'external' | 'internal';
+  available_copies?: number;
+  total_copies?: number;
+  shelf_location?: string;
+  user_id: number;
+  user_name: string;
+  user_student_id: string;
+  user_grade: string;
+  user_phone?: string;
+  request_date: string;
+  status: 'pending' | 'approved' | 'rejected' | 'completed';
+  notes?: string;
+  reject_reason?: string;
+  processed_by?: string;
+  processed_at?: string;
+}
+
+export type DBLogActionType =
+  | 'borrow_request_created'   // إنشاء طلب استعارة
+  | 'borrow_request_approved'  // اعتماد وقبول طلب استعارة
+  | 'borrow_request_rejected'  // رفض طلب استعارة
+  | 'book_borrowed'            // إعارة فورية من المكتب
+  | 'book_returned'            // استلام وإرجاع كتاب
+  | 'loan_renewed'             // تجديد فترة إعارة
+  | 'book_created'             // فهرسة وإضافة كتاب جديد
+  | 'book_updated'             // تعديل بيانات كتاب
+  | 'book_deleted'             // حذف كتاب من الفهرس
+  | 'books_bulk_imported'      // استيراد كتب جماعي من قوقل شيت
+  | 'user_created'             // تسجيل مستخدم/طالب جديد
+  | 'user_updated'             // تعديل بيانات مستخدم
+  | 'user_status_changed'      // تجميد / تنشيط حساب مستخدم
+  | 'user_deleted'             // حذف حساب مستخدم
+  | 'category_created'         // إنشاء تصنيف/قسم جديد
+  | 'category_updated'         // تعديل بيانات تصنيف/قسم
+  | 'category_deleted'         // حذف تصنيف/قسم
+  | 'settings_updated'         // تعديل قواعد وإعدادات النظام
+  | 'user_login';              // تسجيل دخول إلى النظام
+
+export interface DBLog {
+  id: string;
+  timestamp: string;
+  action_type: DBLogActionType;
+  actor_id?: number;
+  actor_name: string;
+  actor_role: 'admin' | 'manager' | 'librarian' | 'student' | 'teacher' | 'search_only' | 'system';
+  actor_identifier?: string;
+  target_type?: 'circulation' | 'request' | 'book' | 'user' | 'category' | 'system';
+  target_id?: string | number;
+  target_title?: string;
+  details: {
+    borrower_name?: string;
+    borrower_id?: string | number;
+    borrower_role?: string;
+    borrower_phone?: string;
+    borrower_grade?: string;
+
+    loan_type?: 'external' | 'internal';
+    loan_type_label?: string;
+
+    lender_name?: string;
+    lender_role?: string;
+
+    book_title?: string;
+    book_barcode?: string;
+    book_shelf?: string;
+    book_category?: string;
+
+    request_created_at?: string;
+    request_approved_at?: string;
+    request_rejected_at?: string;
+    rejection_reason?: string;
+
+    loan_days?: number;
+    due_date?: string;
+    return_date?: string;
+    is_overdue?: boolean;
+    days_overdue?: number;
+    fine_amount?: number;
+
+    summary: string;
+    extra?: any;
+  };
+}
+
+class DatabaseManager {
+  private pool: Pool | null = null;
+  private dbType: 'mysql' | 'local_fallback' = 'local_fallback';
+  private connectionMessage = 'لم يتم الاتصال بقاعدة بيانات MySQL الخارجية بعد. يعمل النظام حالياً بنمط التخزين المحلي الآمن.';
+  private isInitialized = false;
+
+  // Local fallback storage
+  private localUsers: DBUser[] = [];
+  private localBooks: DBBook[] = [];
+  private localCategories: any[] = [];
+  private localLoans: DBBorrowRecord[] = [];
+  private localRequests: DBBorrowRequest[] = [];
+  private localLogs: DBLog[] = [];
+  private localKioskDevices: DBKioskDevice[] = [];
+  private localSettings: Record<string, string> = {
+    school_name: 'ثانوية الفيصل',
+    library_name: 'مكتبة ثانوية الفيصل',
+    default_loan_days: '14',
+    max_books_per_student: '3',
+    max_renewals: '2',
+    fine_per_day: '0.50',
+    student_show_settings_btn: 'true',
+    student_show_profile: 'true',
+    student_allow_profile_edit: 'true',
+    student_show_goals: 'true',
+    student_allow_goals_edit: 'true',
+    student_show_theme: 'true',
+    student_allow_theme_change: 'true',
+    student_allow_density_change: 'true',
+    student_allow_dewey_toggle: 'true',
+    student_show_preferences: 'true',
+    student_allow_loan_type: 'true',
+    student_allow_reminder_days: 'true',
+    student_allow_sound_toggle: 'true',
+    student_show_card: 'true',
+    student_allow_card_customization: 'true',
+    portal_allow_card_print: 'true',
+    student_show_passport: 'true',
+    portal_allow_reading_certificate: 'true',
+    student_show_password: 'true',
+    student_allow_password_change: 'true',
+    discord_webhook_url: '',
+    discord_daily_backup_enabled: 'false',
+    discord_send_logs: 'true',
+    discord_bot_token: '',
+    discord_guild_id: '',
+    discord_category_id: '',
+    discord_channel_loans: '',
+    discord_channel_books: '',
+    discord_channel_patrons: '',
+    discord_channel_backups: ''
+  };
+
+  private storageFile = path.join(process.cwd(), 'local-library-db.json');
+  private lastLoadedTime = 0;
+
+  async init() {
+    if (!this.isInitialized) {
+      // Load initial fallback data first
+      await this.initLocalStore();
+
+      // Check if MySQL environment credentials are provided
+      const host = process.env.MYSQL_HOST || 'localhost';
+      const user = process.env.MYSQL_USER;
+      const password = process.env.MYSQL_PASSWORD || '';
+      const database = process.env.MYSQL_DATABASE || 'school_library';
+      const port = Number(process.env.MYSQL_PORT) || 3306;
+
+      if (user) {
+        try {
+          console.log(`[DB] محاولة الاتصال بـ MySQL على: ${host}:${port} (قاعدة البيانات: ${database})...`);
+          const testPool = mysql.createPool({
+            host,
+            port,
+            user,
+            password,
+            database,
+            waitForConnections: true,
+            connectionLimit: 10,
+            queueLimit: 0,
+            connectTimeout: 4000
+          });
+
+          // Test ping
+          await testPool.query('SELECT 1');
+          this.pool = testPool;
+          this.dbType = 'mysql';
+          this.connectionMessage = `متصل بنجاح بقاعدة بيانات MySQL على السيرفر: ${host}`;
+          console.log(`[DB] ✅ ${this.connectionMessage}`);
+
+          // Ensure tables exist or initialize
+          await this.ensureMySQLTables();
+        } catch (err: any) {
+          console.warn(`[DB] ⚠️ تعذر الاتصال بـ MySQL (${err.message}). جاري الانتقال لنمط التخزين المحلي الاحتياطي.`);
+          this.dbType = 'local_fallback';
+          this.connectionMessage = `تعذر الاتصال بـ MySQL (${err.code || err.message}). يعمل النظام الآن في نمط التخزين المحلي مع جاهزية كاملة للـ VPS.`;
+        }
+      } else {
+        console.log(`[DB] لم يتم تعيين MYSQL_USER في البيئة. يعمل النظام بنمط التخزين المحلي المتكامل (جاهز للربط مع MySQL على الـ VPS).`);
+      }
+
+      this.isInitialized = true;
+    }
+
+    // Always reload latest state from file if external scripts modified it
+    this.reloadLocalStore();
+  }
+
+  private reloadLocalStore() {
+    if (this.dbType === 'mysql') return;
+    if (!fs.existsSync(this.storageFile)) {
+      if (this.lastLoadedTime > 0) {
+        console.log('[DB] تم حذف ملف local-library-db.json من السيرفر، جاري تفريغ الكتب من الذاكرة.');
+        this.localBooks = [];
+        this.localCategories = [];
+        this.localLoans = [];
+        this.localRequests = [];
+        this.lastLoadedTime = 0;
+      }
+      return;
+    }
+    try {
+        const stats = fs.statSync(this.storageFile);
+        if (stats.mtimeMs > this.lastLoadedTime) {
+          const raw = fs.readFileSync(this.storageFile, 'utf-8');
+          const data = JSON.parse(raw);
+          this.localUsers = data.users || [];
+          this.localBooks = data.books || [];
+          this.localCategories = data.categories || [];
+          this.localLoans = data.loans || [];
+          this.localRequests = data.requests || [];
+          this.localLogs = data.logs || [];
+          this.localKioskDevices = data.kioskDevices || [];
+          this.localSettings = { ...this.localSettings, ...data.settings };
+          this.lastLoadedTime = stats.mtimeMs;
+        }
+      } catch (e) {
+        console.error('Error reloading local db:', e);
+      }
+  }
+
+  private async initLocalStore() {
+    if (fs.existsSync(this.storageFile)) {
+      try {
+        const raw = fs.readFileSync(this.storageFile, 'utf-8');
+        const data = JSON.parse(raw);
+        // Check if data contains old placeholder usernames or missing requests
+        const hasLegacyNames = (data.users || []).some((u: any) => u.username === 'sultan2024' || u.full_name?.includes('القحطاني'));
+        if (!hasLegacyNames && data.requests) {
+          this.localUsers = data.users || [];
+          this.localBooks = sortBooksByShelfLocation(data.books || []);
+          // Load supervisor-defined categories, ignoring any legacy hardcoded dewey categories
+          const rawCats = data.categories || [];
+          this.localCategories = rawCats.filter(
+            (c: any) =>
+              c.dewey_code !== '000' &&
+              c.dewey_code !== '100' &&
+              c.dewey_code !== '200' &&
+              c.dewey_code !== '300' &&
+              !c.name?.includes('المعارف العامة') &&
+              !c.name?.includes('ديوي')
+          );
+          this.localLoans = data.loans || [];
+          this.localRequests = data.requests || [];
+          this.localLogs = data.logs || [];
+          this.localKioskDevices = data.kioskDevices || [];
+          this.localSettings = { ...this.localSettings, ...data.settings };
+          this.lastLoadedTime = fs.statSync(this.storageFile).mtimeMs;
+          return;
+        }
+      } catch (e) {
+        console.error('Error reading local db file, re-seeding:', e);
+      }
+    }
+
+    // Seed clean defaults for Faisal High School
+    this.localUsers = await getSeedUsers();
+    this.localBooks = INITIAL_BOOKS.map((b) => ({
+      ...b,
+      category_name: this.localCategories.find((c) => c.id === b.category_id)?.name,
+      created_at: new Date().toISOString()
+    }));
+    this.localCategories = [];
+    this.localLoans = INITIAL_BORROW_RECORDS.map((l) => ({ ...l }));
+    this.localRequests = INITIAL_BORROW_REQUESTS.map((r) => ({ ...r }));
+    this.localLogs = [];
+    this.saveLocalStore();
+  }
+
+  getUserSync(idOrUsername: number | string): DBUser | null {
+    if (!idOrUsername) return null;
+    this.reloadLocalStore();
+    if (typeof idOrUsername === 'number' || (!isNaN(Number(idOrUsername)) && String(idOrUsername).trim() !== '')) {
+      const numId = Number(idOrUsername);
+      const byId = this.localUsers.find((u) => u.id === numId);
+      if (byId) return byId;
+    }
+    const needle = String(idOrUsername).trim().toLowerCase();
+    return this.localUsers.find((u) => (u.username && u.username.toLowerCase() === needle) || (u.student_id && u.student_id.toLowerCase() === needle)) || null;
+  }
+
+  // --- Audit Trail & System Logs ---
+  async addLog(logData: {
+    action_type: DBLogActionType;
+    actor_id?: number;
+    actor_name: string;
+    actor_role: 'admin' | 'manager' | 'librarian' | 'student' | 'teacher' | 'search_only' | 'system';
+    actor_identifier?: string;
+    target_type?: 'circulation' | 'request' | 'book' | 'user' | 'category' | 'system';
+    target_id?: string | number;
+    target_title?: string;
+    details: {
+      loan_type?: 'external' | 'internal';
+      loan_type_label?: string;
+      borrower_name?: string;
+      borrower_id?: string | number;
+      borrower_role?: string;
+      borrower_phone?: string;
+      borrower_grade?: string;
+      lender_name?: string;
+      lender_role?: string;
+      book_title?: string;
+      book_barcode?: string;
+      book_shelf?: string;
+      book_category?: string;
+      request_created_at?: string;
+      request_approved_at?: string;
+      request_rejected_at?: string;
+      rejection_reason?: string;
+      loan_days?: number;
+      due_date?: string;
+      return_date?: string;
+      is_overdue?: boolean;
+      days_overdue?: number;
+      fine_amount?: number;
+      summary: string;
+      extra?: any;
+    };
+    timestamp?: string;
+  }): Promise<DBLog> {
+    await this.init();
+    const newLog: DBLog = {
+      id: `LOG-${Date.now()}-${Math.floor(Math.random() * 900 + 100)}`,
+      timestamp: logData.timestamp || new Date().toISOString(),
+      action_type: logData.action_type,
+      actor_id: logData.actor_id,
+      actor_name: logData.actor_name || 'النظام',
+      actor_role: logData.actor_role || 'system',
+      actor_identifier: logData.actor_identifier,
+      target_type: logData.target_type,
+      target_id: logData.target_id,
+      target_title: logData.target_title,
+      details: logData.details
+    };
+
+    this.localLogs.unshift(newLog);
+    if (this.localLogs.length > 2000) {
+      this.localLogs = this.localLogs.slice(0, 2000);
+    }
+    this.saveLocalStore();
+
+    // Background asynchronous dispatch to Discord Bot channel if configured
+    try {
+      const botToken = this.localSettings.discord_bot_token;
+      if (botToken) {
+        routeLogToBotChannel(botToken, {
+          loans: this.localSettings.discord_channel_loans,
+          books: this.localSettings.discord_channel_books,
+          patrons: this.localSettings.discord_channel_patrons,
+          backups: this.localSettings.discord_channel_backups,
+        }, newLog).catch(() => {});
+      }
+    } catch {}
+
+    return newLog;
+  }
+
+  async getLogs(callerRole: string, options?: { search?: string; actionType?: string; limit?: number }): Promise<DBLog[]> {
+    await this.init();
+
+    // 1. RBAC check: staff (admin, manager, librarian)
+    if (callerRole !== 'admin' && callerRole !== 'manager' && callerRole !== 'librarian') {
+      return [];
+    }
+
+    // 2. Strict stealth isolation for logs:
+    // Only callers with role 'admin' can view logs performed by or referencing 'admin'.
+    // Managers, librarians, and all other users see logs without any admin footprint.
+    let list = this.localLogs;
+    if (callerRole !== 'admin') {
+      list = list.filter((log) => {
+        if (log.actor_role === 'admin') return false;
+        if (log.details?.lender_role === 'admin') return false;
+        if (log.details?.borrower_role === 'admin') return false;
+        return true;
+      });
+    }
+
+    // 3. Search filter if provided
+    if (options?.search && options.search.trim()) {
+      const q = options.search.trim().toLowerCase();
+      list = list.filter((log) => {
+        const s = (log.details.summary || '').toLowerCase();
+        const b = (log.details.book_title || '').toLowerCase();
+        const bc = (log.details.book_barcode || '').toLowerCase();
+        const bn = (log.details.borrower_name || '').toLowerCase();
+        const ln = (log.details.lender_name || '').toLowerCase();
+        const an = (log.actor_name || '').toLowerCase();
+        return s.includes(q) || b.includes(q) || bc.includes(q) || bn.includes(q) || ln.includes(q) || an.includes(q);
+      });
+    }
+
+    // 4. Action Type filter
+    if (options?.actionType && options.actionType !== 'all') {
+      list = list.filter((log) => log.action_type === options.actionType);
+    }
+
+    const limit = options?.limit || 500;
+    return list.slice(0, limit);
+  }
+
+  private saveLocalStore() {
+    try {
+      fs.writeFileSync(
+        this.storageFile,
+        JSON.stringify(
+          {
+            users: this.localUsers,
+            books: this.localBooks,
+            categories: this.localCategories,
+            loans: this.localLoans,
+            requests: this.localRequests,
+            logs: this.localLogs,
+            kioskDevices: this.localKioskDevices,
+            settings: this.localSettings
+          },
+          null,
+          2
+        ),
+        'utf-8'
+      );
+      this.lastLoadedTime = fs.statSync(this.storageFile).mtimeMs;
+    } catch (e) {
+      console.error('Error saving local db file:', e);
+    }
+  }
+
+  private async ensureMySQLTables() {
+    if (!this.pool) return;
+    try {
+      // Check if users table exists
+      const [rows] = await this.pool.query<any[]>(
+        "SELECT COUNT(*) as cnt FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = 'users'"
+      );
+      if (rows[0].cnt === 0) {
+        console.log('[DB] الجداول غير موجودة في MySQL، جاري إنشاؤها من schema.sql...');
+        const schemaPath = path.join(process.cwd(), 'schema.sql');
+        if (fs.existsSync(schemaPath)) {
+          const sql = fs.readFileSync(schemaPath, 'utf-8');
+          // Execute statements
+          const statements = sql
+            .split(';')
+            .map((s) => s.trim())
+            .filter((s) => s.length > 5);
+          for (const statement of statements) {
+            await this.pool.query(statement);
+          }
+          console.log('[DB] تم بناء جداول MySQL بنجاح.');
+        }
+      } else {
+        // Run safe column migrations for existing tables
+        try {
+          await this.pool.query("ALTER TABLE users MODIFY COLUMN role ENUM('admin', 'manager', 'librarian', 'student', 'teacher', 'search_only') NOT NULL DEFAULT 'student'");
+        } catch (_) {}
+        try {
+          await this.pool.query("ALTER TABLE users ADD COLUMN is_search_only TINYINT(1) NOT NULL DEFAULT 0");
+        } catch (_) {}
+        try {
+          await this.pool.query("ALTER TABLE users ADD COLUMN login_enabled TINYINT(1) NOT NULL DEFAULT 1");
+        } catch (_) {}
+      }
+    } catch (e) {
+      console.error('[DB] Error verifying MySQL tables:', e);
+    }
+  }
+
+  getStatus() {
+    return {
+      db_type: this.dbType,
+      is_connected: this.dbType === 'mysql',
+      host: process.env.MYSQL_HOST || 'localhost',
+      database: process.env.MYSQL_DATABASE || 'school_library',
+      message: this.connectionMessage
+    };
+  }
+
+  // --- Users & Patrons ---
+  async getUserByUsername(username: string): Promise<DBUser | null> {
+    await this.init();
+    if (this.dbType === 'mysql' && this.pool) {
+      const [rows] = await this.pool.query<any[]>('SELECT * FROM users WHERE username = ? LIMIT 1', [username]);
+      return rows[0] || null;
+    }
+    return this.localUsers.find((u) => u.username.toLowerCase() === username.toLowerCase()) || null;
+  }
+
+  async getUserById(id: number): Promise<DBUser | null> {
+    await this.init();
+    if (this.dbType === 'mysql' && this.pool) {
+      const [rows] = await this.pool.query<any[]>('SELECT * FROM users WHERE id = ? LIMIT 1', [id]);
+      return rows[0] || null;
+    }
+    return this.localUsers.find((u) => u.id === id) || null;
+  }
+
+  async getUserByBarcodeOrStudentId(identifier: string): Promise<DBUser | null> {
+    await this.init();
+    const cleanId = identifier.trim().toLowerCase();
+    const digitsOnly = cleanId.replace(/[^0-9]/g, '');
+    const isNum = !isNaN(Number(cleanId)) && Number(cleanId) > 0;
+
+    if (this.dbType === 'mysql' && this.pool) {
+      const [rows] = await this.pool.query<any[]>(
+        `SELECT * FROM users WHERE LOWER(student_id) = ? OR LOWER(barcode) = ? OR LOWER(username) = ? OR LOWER(full_name) = ? OR phone = ? OR REPLACE(REPLACE(phone, "-", ""), " ", "") = ? ${isNum ? 'OR id = ?' : ''} LIMIT 1`,
+        isNum ? [cleanId, cleanId, cleanId, cleanId, cleanId, digitsOnly || cleanId, Number(cleanId)] : [cleanId, cleanId, cleanId, cleanId, cleanId, digitsOnly || cleanId]
+      );
+      return rows[0] || null;
+    }
+    return (
+      this.localUsers.find(
+        (u) =>
+          (u.student_id && u.student_id.toLowerCase() === cleanId) ||
+          (u.barcode && u.barcode.toLowerCase() === cleanId) ||
+          u.username.toLowerCase() === cleanId ||
+          u.full_name.toLowerCase() === cleanId ||
+          String(u.id) === cleanId ||
+          (u.phone && (
+            u.phone.trim().toLowerCase() === cleanId ||
+            (digitsOnly.length >= 7 && u.phone.replace(/[^0-9]/g, '').endsWith(digitsOnly.slice(-9)))
+          ))
+      ) || null
+    );
+  }
+
+  async createUser(
+    data: Partial<DBUser>,
+    callerInfo?: { name?: string; role?: any; id?: number }
+  ): Promise<DBUser> {
+    await this.init();
+    const barcode = data.barcode || (data.role === 'student' ? `PATRON-${data.student_id || Math.floor(100000 + Math.random() * 900000)}` : `STAFF-${Math.floor(1000 + Math.random() * 9000)}`);
+    const maxLimit = data.max_borrow_limit || (data.role === 'student' ? 3 : 10);
+    const createdAt = new Date().toISOString();
+
+    let createdUser: DBUser;
+    if (this.dbType === 'mysql' && this.pool) {
+      const [res]: any = await this.pool.query(
+        `INSERT INTO users (username, password_hash, full_name, role, student_id, grade_section, phone, email, barcode, max_borrow_limit, status)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          data.username,
+          data.password_hash,
+          data.full_name,
+          data.role || 'student',
+          data.student_id || null,
+          data.grade_section || null,
+          data.phone || null,
+          data.email || null,
+          barcode,
+          maxLimit,
+          data.status || 'active'
+        ]
+      );
+      createdUser = (await this.getUserById(res.insertId))!;
+    } else {
+      const newId = this.localUsers.length > 0 ? Math.max(...this.localUsers.map((u) => u.id)) + 1 : 1;
+      const newUser: DBUser = {
+        id: newId,
+        username: data.username!,
+        password_hash: data.password_hash!,
+        full_name: data.full_name!,
+        role: data.role || 'student',
+        student_id: data.student_id,
+        grade_section: data.grade_section,
+        phone: data.phone,
+        email: data.email,
+        barcode,
+        max_borrow_limit: maxLimit,
+        status: data.status || 'active',
+        login_enabled: data.login_enabled !== undefined ? data.login_enabled : true,
+        is_search_only: data.is_search_only !== undefined ? Boolean(data.is_search_only) : false,
+        created_at: createdAt
+      };
+      this.localUsers.push(newUser);
+      this.saveLocalStore();
+      createdUser = newUser;
+    }
+
+    this.addLog({
+      action_type: 'user_created',
+      actor_id: callerInfo?.id,
+      actor_name: callerInfo?.name || (callerInfo?.role === 'admin' ? 'المشرف العام' : 'مسؤول المكتبة'),
+      actor_role: callerInfo?.role || 'manager',
+      target_type: 'user',
+      target_id: createdUser.id,
+      target_title: createdUser.full_name,
+      details: {
+        borrower_name: createdUser.full_name,
+        borrower_id: createdUser.student_id,
+        borrower_role: createdUser.role === 'student' ? 'طالب' : createdUser.role === 'teacher' ? 'معلم' : createdUser.role,
+        borrower_phone: createdUser.phone,
+        summary: `تم إنشاء حساب مستخدم جديد "${createdUser.full_name}" برتبة (${createdUser.role === 'admin' ? 'مشرف عام' : createdUser.role === 'manager' ? 'مسؤول مكتبة' : createdUser.role === 'librarian' ? 'أمين مكتبة' : createdUser.role === 'teacher' ? 'معلم' : 'طالب'}) بواسطة (${callerInfo?.name || 'مسؤول المكتبة'}).`
+      }
+    }).catch(() => {});
+
+    return createdUser;
+  }
+
+  async updateUserRoleAndPassword(id: number, role: 'admin' | 'manager' | 'librarian' | 'student' | 'teacher', passwordHash: string, fullName?: string, email?: string) {
+    await this.init();
+    if (this.dbType === 'mysql' && this.pool) {
+      await this.pool.query(
+        'UPDATE users SET role = ?, password_hash = ?, full_name = COALESCE(?, full_name), email = COALESCE(?, email) WHERE id = ?',
+        [role, passwordHash, fullName || null, email || null, id]
+      );
+      return;
+    }
+    const user = this.localUsers.find((u) => u.id === id);
+    if (user) {
+      user.role = role;
+      user.password_hash = passwordHash;
+      if (fullName) user.full_name = fullName;
+      if (email) user.email = email;
+      this.saveLocalStore();
+    }
+  }
+
+  async getPatrons(search?: string, callerRole?: string): Promise<any[]> {
+    await this.init();
+    let usersList: DBUser[] = [];
+    if (this.dbType === 'mysql' && this.pool) {
+      const [rows] = await this.pool.query<any[]>('SELECT * FROM users ORDER BY id DESC');
+      usersList = rows;
+    } else {
+      usersList = [...this.localUsers].reverse();
+    }
+
+    // Strict stealth isolation:
+    // Only administrators with role 'admin' can see other 'admin' accounts.
+    // Managers, librarians, teachers, and students NEVER see admin accounts!
+    if (callerRole !== 'admin') {
+      usersList = usersList.filter((u) => u.role !== 'admin');
+    }
+
+    // Attach active loans count to patrons
+    const activeLoans = await this.getActiveLoans();
+    const mapped = usersList.map((u) => {
+      const userActiveLoans = activeLoans.filter((l) => l.user_id === u.id);
+      const userOverdue = userActiveLoans.filter((l) => l.status === 'overdue' || new Date(l.due_date) < new Date());
+      return {
+        ...u,
+        active_loans_count: userActiveLoans.length,
+        has_overdue: userOverdue.length > 0,
+        overdue_count: userOverdue.length
+      };
+    });
+
+    if (!search) return mapped;
+    const q = search.toLowerCase().trim();
+    return mapped.filter(
+      (p) =>
+        p.full_name.toLowerCase().includes(q) ||
+        p.username.toLowerCase().includes(q) ||
+        (p.student_id && p.student_id.toLowerCase().includes(q)) ||
+        (p.barcode && p.barcode.toLowerCase().includes(q)) ||
+        (p.grade_section && p.grade_section.toLowerCase().includes(q))
+    );
+  }
+
+  async updatePatronStatus(
+    id: number,
+    status: 'active' | 'suspended',
+    callerInfo?: { name?: string; role?: any; id?: number }
+  ): Promise<boolean> {
+    await this.init();
+    const patron = (this.dbType === 'mysql' && this.pool) ? await this.getUserById(id) : this.localUsers.find((u) => u.id === id);
+    if (!patron) return false;
+
+    if (this.dbType === 'mysql' && this.pool) {
+      await this.pool.query('UPDATE users SET status = ? WHERE id = ?', [status, id]);
+    } else {
+      patron.status = status;
+      this.saveLocalStore();
+    }
+
+    this.addLog({
+      action_type: 'user_status_changed',
+      actor_id: callerInfo?.id,
+      actor_name: callerInfo?.name || (callerInfo?.role === 'admin' ? 'المشرف العام' : 'مسؤول المكتبة'),
+      actor_role: callerInfo?.role || 'manager',
+      target_type: 'user',
+      target_id: id,
+      target_title: patron.full_name,
+      details: {
+        borrower_name: patron.full_name,
+        borrower_id: patron.student_id,
+        summary: `تم ${status === 'active' ? 'تنشيط وإلغاء تجميد' : 'إيقاف وتجميد'} حساب المستعير "${patron.full_name}" بواسطة (${callerInfo?.name || 'مسؤول المكتبة'}).`
+      }
+    }).catch(() => {});
+
+    return true;
+  }
+
+  async updatePatron(
+    id: number,
+    data: Partial<DBUser>,
+    callerRole?: string,
+    callerInfo?: { name?: string; role?: any; id?: number }
+  ): Promise<{ success: boolean; user?: DBUser; error?: string }> {
+    await this.init();
+    const existing = await this.getUserById(id);
+    if (!existing) {
+      return { success: false, error: 'المستخدم غير موجود' };
+    }
+
+    // Role management & administrative rules:
+    // Admin accounts (مشرف عام) can ONLY be created/promoted via script (create-admin.sh).
+    // Web UI cannot promote any account to admin!
+    if (data.role === 'admin' && existing.role !== 'admin') {
+      return { success: false, error: 'غير مصرح: حساب المشرف العام يتم إنشاؤه وترقيته فقط عبر سكريبت الخادم المخصص (create-admin.sh).' };
+    }
+    if (callerRole === 'librarian') {
+      if (existing.role === 'admin' || existing.role === 'manager') {
+        return { success: false, error: 'غير مصرح: لا يملك أمين المكتبة صلاحية تعديل بيانات المشرف أو المسؤول.' };
+      }
+      if (data.role === 'manager' || data.role === 'admin') {
+        return { success: false, error: 'غير مصرح: لا يملك أمين المكتبة صلاحية الترقية إلى رتبة مسؤول أو مشرف.' };
+      }
+    }
+
+    // Check unique username if username is changing
+    if (data.username && data.username.toLowerCase() !== existing.username.toLowerCase()) {
+      const userWithUsername = await this.getUserByUsername(data.username);
+      if (userWithUsername && userWithUsername.id !== id) {
+        return { success: false, error: 'اسم المستخدم مسجل بالفعل لحساب آخر' };
+      }
+    }
+
+    // Check unique student_id if changing
+    if (data.student_id && data.student_id !== existing.student_id) {
+      const userWithId = await this.getUserByBarcodeOrStudentId(data.student_id);
+      if (userWithId && userWithId.id !== id) {
+        return { success: false, error: 'الرقم الأكاديمي مسجل بالفعل لحساب آخر' };
+      }
+    }
+
+    let updatedUser: DBUser | undefined;
+    if (this.dbType === 'mysql' && this.pool) {
+      const updates: string[] = [];
+      const params: any[] = [];
+
+      if (data.full_name !== undefined) { updates.push('full_name = ?'); params.push(data.full_name); }
+      if (data.username !== undefined) { updates.push('username = ?'); params.push(data.username); }
+      if (data.student_id !== undefined) { updates.push('student_id = ?'); params.push(data.student_id); }
+      if (data.grade_section !== undefined) { updates.push('grade_section = ?'); params.push(data.grade_section); }
+      if (data.phone !== undefined) { updates.push('phone = ?'); params.push(data.phone); }
+      if (data.email !== undefined) { updates.push('email = ?'); params.push(data.email); }
+      if (data.role !== undefined) { updates.push('role = ?'); params.push(data.role); }
+      if (data.status !== undefined) { updates.push('status = ?'); params.push(data.status); }
+      if (data.password_hash !== undefined) { updates.push('password_hash = ?'); params.push(data.password_hash); }
+      if (data.barcode !== undefined) { updates.push('barcode = ?'); params.push(data.barcode); }
+      if (data.max_borrow_limit !== undefined) { updates.push('max_borrow_limit = ?'); params.push(data.max_borrow_limit); }
+      if (data.is_search_only !== undefined) { updates.push('is_search_only = ?'); params.push(Boolean(data.is_search_only)); }
+
+      if (updates.length > 0) {
+        params.push(id);
+        await this.pool.query(`UPDATE users SET ${updates.join(', ')} WHERE id = ?`, params);
+      }
+      const updated = await this.getUserById(id);
+      updatedUser = updated || undefined;
+    } else {
+      // Local Store update
+      const user = this.localUsers.find((u) => u.id === id);
+      if (!user) return { success: false, error: 'المستخدم غير موجود' };
+
+      if (data.full_name !== undefined) user.full_name = data.full_name;
+      if (data.username !== undefined) user.username = data.username;
+      if (data.student_id !== undefined) user.student_id = data.student_id;
+      if (data.grade_section !== undefined) user.grade_section = data.grade_section;
+      if (data.phone !== undefined) user.phone = data.phone;
+      if (data.email !== undefined) user.email = data.email;
+      if (data.role !== undefined) user.role = data.role;
+      if (data.status !== undefined) user.status = data.status;
+      if (data.password_hash !== undefined) user.password_hash = data.password_hash;
+      if (data.barcode !== undefined) user.barcode = data.barcode;
+      if (data.max_borrow_limit !== undefined) user.max_borrow_limit = data.max_borrow_limit;
+      if (data.login_enabled !== undefined) user.login_enabled = data.login_enabled;
+      if (data.is_search_only !== undefined) user.is_search_only = Boolean(data.is_search_only);
+
+      this.saveLocalStore();
+      updatedUser = user;
+    }
+
+    if (updatedUser) {
+      this.addLog({
+        action_type: 'user_updated',
+        actor_id: callerInfo?.id,
+        actor_name: callerInfo?.name || (callerRole === 'admin' ? 'المشرف العام' : 'مسؤول المكتبة'),
+        actor_role: (callerRole as any) || 'manager',
+        target_type: 'user',
+        target_id: id,
+        target_title: updatedUser.full_name,
+        details: {
+          borrower_name: updatedUser.full_name,
+          borrower_id: updatedUser.student_id,
+          summary: `تم تحديث بيانات المستخدم "${updatedUser.full_name}" (${updatedUser.role}${updatedUser.is_search_only ? ' - حساب بحث فقط' : ''}) بواسطة (${callerInfo?.name || 'مسؤول المكتبة'}).`
+        }
+      }).catch(() => {});
+    }
+
+    return { success: true, user: updatedUser };
+  }
+
+  async updatePatronSearchOnly(
+    id: number,
+    isSearchOnly: boolean,
+    callerInfo?: { name?: string; role?: any; id?: number }
+  ): Promise<{ success: boolean; user?: DBUser; error?: string }> {
+    await this.init();
+    if (callerInfo?.role !== 'admin' && callerInfo?.role !== 'manager' && callerInfo?.role !== 'librarian') {
+      return { success: false, error: 'غير مصرح: الكادر الإداري فقط يملك صلاحية تعيين أو إلغاء حساب البحث فقط.' };
+    }
+    const patron = await this.getUserById(id);
+    if (!patron) return { success: false, error: 'المستخدم غير موجود' };
+
+    if (patron.role === 'admin' || patron.role === 'manager') {
+      return { success: false, error: 'لا يمكن تحويل حساب إداري إلى حساب بحث فقط.' };
+    }
+
+    const updatedVal = Boolean(isSearchOnly);
+    if (this.dbType === 'mysql' && this.pool) {
+      try {
+        await this.pool.query('UPDATE users SET is_search_only = ? WHERE id = ?', [updatedVal, id]);
+      } catch {}
+    }
+
+    const localU = this.localUsers.find((u) => u.id === id);
+    if (localU) {
+      localU.is_search_only = updatedVal;
+      if (!updatedVal) {
+        for (const d of this.localKioskDevices) {
+          if (d.user_id === id) {
+            d.active = false;
+          }
+        }
+      }
+      this.saveLocalStore();
+    }
+
+    const summaryMsg = updatedVal
+      ? `تم تحديد حساب الطالب "${patron.full_name}" كـ (حساب خاص بالبحث فقط) بواسطة (${callerInfo?.name || 'الإدارة'}).`
+      : `تم إلغاء تحديد حساب البحث فقط لحساب الطالب "${patron.full_name}" وإعادته كحساب مستعير عادي بواسطة (${callerInfo?.name || 'الإدارة'}).`;
+
+    this.addLog({
+      action_type: 'user_updated',
+      actor_id: callerInfo?.id,
+      actor_name: callerInfo?.name || (callerInfo?.role === 'admin' ? 'المشرف العام' : 'مسؤول المكتبة'),
+      actor_role: callerInfo?.role || 'manager',
+      target_type: 'user',
+      target_id: id,
+      target_title: patron.full_name,
+      details: {
+        borrower_name: patron.full_name,
+        borrower_id: patron.student_id,
+        summary: summaryMsg,
+        extra: { is_search_only: updatedVal }
+      }
+    }).catch(() => {});
+
+    const updatedUser = await this.getUserById(id);
+    return { success: true, user: updatedUser || undefined };
+  }
+
+  // --- Categories (Managed by Supervisor) ---
+  async getCategories() {
+    await this.init();
+    if (this.dbType === 'mysql' && this.pool) {
+      const [rows] = await this.pool.query<any[]>('SELECT * FROM categories ORDER BY id ASC');
+      return rows;
+    }
+    return this.localCategories;
+  }
+
+  async findOrCreateCategory(name: string): Promise<{ id: number; name: string; color: string } | null> {
+    const cleanName = (name || '').trim();
+    if (!cleanName) return null;
+
+    // حماية فائقة: إذا كان الاسم طويلاً جداً (أكثر من 35 حرف أو أكثر من 4 كلمات) فهو بالتأكيد عنوان كتاب وليس قسماً
+    if (cleanName.length > 35 || cleanName.split(/\s+/).length > 5) {
+      const fallback = this.localCategories.find(c => c.name === 'المعارف العامة' || c.name === 'العلوم الدينية' || c.name === 'عام') || this.localCategories[0];
+      return fallback ? { id: fallback.id, name: fallback.name, color: fallback.color || '#2563eb' } : null;
+    }
+
+    await this.init();
+
+    const CATEGORY_PALETTE = [
+      '#2563eb', // الأزرق الملكي
+      '#059669', // الزمردي
+      '#d97706', // الكهرماني
+      '#7c3aed', // الأرجواني
+      '#dc2626', // الياقوتي
+      '#0891b2', // الفيروزي
+      '#db2777', // الوردي
+      '#4f46e5', // النيلي
+      '#65a30d', // الليموني
+      '#475569', // الرمادي الصخري
+    ];
+
+    if (this.dbType === 'mysql' && this.pool) {
+      const [rows] = await this.pool.query<any[]>(
+        'SELECT id, name, color FROM categories WHERE LOWER(TRIM(name)) = LOWER(?) LIMIT 1',
+        [cleanName]
+      );
+      if (rows.length > 0) {
+        // إذا كان موجوداً: تخطى وتجاوز الإنشاء وأرجع القسم الحالي
+        return rows[0];
+      }
+      // غير موجود: حطه قسم جديد
+      const [allCats] = await this.pool.query<any[]>('SELECT COUNT(*) as cnt FROM categories');
+      const color = CATEGORY_PALETTE[(allCats[0]?.cnt || 0) % CATEGORY_PALETTE.length];
+      const [res]: any = await this.pool.query(
+        'INSERT INTO categories (name, dewey_code, color, description) VALUES (?, ?, ?, ?)',
+        [cleanName, '', color, 'تم إنشاؤه تلقائياً من استيراد قوقل شيت']
+      );
+      return { id: res.insertId, name: cleanName, color };
+    }
+
+    // Local storage: فحص هل القسم موجود مسبقاً
+    const existing = this.localCategories.find(
+      (c) => c.name.trim().toLowerCase() === cleanName.toLowerCase()
+    );
+    if (existing) {
+      // إذا كان موجوداً: تخطى وتجاوز الإنشاء
+      return existing;
+    }
+
+    // إذا لم يكن موجوداً: حطه قسم جديد
+    const color = CATEGORY_PALETTE[this.localCategories.length % CATEGORY_PALETTE.length];
+    const newId = this.localCategories.length > 0 ? Math.max(...this.localCategories.map((c) => c.id)) + 1 : 1;
+    const newCat = {
+      id: newId,
+      name: cleanName,
+      color,
+      description: 'تم إنشاؤه تلقائياً من استيراد قوقل شيت'
+    };
+    this.localCategories.push(newCat);
+    this.saveLocalStore();
+    return newCat;
+  }
+
+  async createCategory(
+    data: { name: string; color?: string; description?: string },
+    callerInfo?: { name?: string; role?: any; id?: number }
+  ) {
+    await this.init();
+    const cleanName = (data.name || '').trim();
+    if (!cleanName) throw new Error('اسم القسم/التصنيف مطلوب');
+
+    let createdCategory: any = null;
+    if (this.dbType === 'mysql' && this.pool) {
+      const [res]: any = await this.pool.query(
+        'INSERT INTO categories (name, color, description) VALUES (?, ?, ?)',
+        [cleanName, data.color || '#2563eb', data.description || '']
+      );
+      createdCategory = {
+        id: res.insertId,
+        name: cleanName,
+        color: data.color || '#2563eb',
+        description: data.description || ''
+      };
+    } else {
+      const newId = this.localCategories.length > 0 ? Math.max(...this.localCategories.map((c) => c.id)) + 1 : 1;
+      const newCategory = {
+        id: newId,
+        name: cleanName,
+        color: data.color || '#2563eb',
+        description: data.description || ''
+      };
+      this.localCategories.push(newCategory);
+      this.saveLocalStore();
+      createdCategory = newCategory;
+    }
+
+    if (callerInfo && createdCategory) {
+      this.addLog({
+        action_type: 'category_created',
+        actor_id: callerInfo.id,
+        actor_name: callerInfo.name || 'مسؤول المكتبة',
+        actor_role: callerInfo.role && callerInfo.role !== 'system' ? callerInfo.role : 'manager',
+        target_type: 'category',
+        target_id: createdCategory.id,
+        target_title: createdCategory.name,
+        details: {
+          summary: `تم إنشاء قسم وتصنيف جديد "${createdCategory.name}" بواسطة (${callerInfo.name || 'مسؤول المكتبة'}).`
+        }
+      }).catch(() => {});
+    }
+
+    return createdCategory;
+  }
+
+  async updateCategory(
+    id: number,
+    data: { name?: string; color?: string; description?: string },
+    callerInfo?: { name?: string; role?: any; id?: number }
+  ) {
+    await this.init();
+    let updatedCat: any = null;
+    if (this.dbType === 'mysql' && this.pool) {
+      await this.pool.query(
+        'UPDATE categories SET name = COALESCE(?, name), color = COALESCE(?, color), description = COALESCE(?, description) WHERE id = ?',
+        [data.name?.trim() || null, data.color || null, data.description || null, id]
+      );
+      const [rows] = await this.pool.query<any[]>('SELECT * FROM categories WHERE id = ?', [id]);
+      updatedCat = rows[0];
+    } else {
+      const catIndex = this.localCategories.findIndex((c) => c.id === id);
+      if (catIndex === -1) throw new Error('التصنيف غير موجود');
+      if (data.name && data.name.trim()) this.localCategories[catIndex].name = data.name.trim();
+      if (data.color) this.localCategories[catIndex].color = data.color;
+      if (data.description !== undefined) this.localCategories[catIndex].description = data.description;
+
+      // Synchronize category_name in books
+      this.localBooks.forEach((b) => {
+        if (b.category_id === id) {
+          b.category_name = this.localCategories[catIndex].name;
+        }
+      });
+
+      this.saveLocalStore();
+      updatedCat = this.localCategories[catIndex];
+    }
+
+    if (callerInfo && updatedCat) {
+      this.addLog({
+        action_type: 'category_updated',
+        actor_id: callerInfo.id,
+        actor_name: callerInfo.name || 'مسؤول المكتبة',
+        actor_role: callerInfo.role && callerInfo.role !== 'system' ? callerInfo.role : 'manager',
+        target_type: 'category',
+        target_id: id,
+        target_title: updatedCat.name,
+        details: {
+          summary: `تم تعديل بيانات قسم "${updatedCat.name}" بواسطة (${callerInfo.name || 'مسؤول المكتبة'}).`
+        }
+      }).catch(() => {});
+    }
+
+    return updatedCat;
+  }
+
+  async deleteCategory(
+    id: number,
+    callerInfo?: { name?: string; role?: any; id?: number }
+  ) {
+    await this.init();
+    const existing = this.localCategories.find((c) => c.id === id);
+    const catName = existing?.name || `قسم رقم ${id}`;
+
+    if (this.dbType === 'mysql' && this.pool) {
+      await this.pool.query('UPDATE books SET category_id = NULL WHERE category_id = ?', [id]);
+      await this.pool.query('DELETE FROM categories WHERE id = ?', [id]);
+    } else {
+      this.localCategories = this.localCategories.filter((c) => c.id !== id);
+      this.localBooks.forEach((b) => {
+        if (b.category_id === id) {
+          b.category_id = undefined;
+          b.category_name = undefined;
+        }
+      });
+      this.saveLocalStore();
+    }
+
+    if (callerInfo) {
+      this.addLog({
+        action_type: 'category_deleted',
+        actor_id: callerInfo.id,
+        actor_name: callerInfo.name || 'مسؤول المكتبة',
+        actor_role: callerInfo.role && callerInfo.role !== 'system' ? callerInfo.role : 'manager',
+        target_type: 'category',
+        target_id: id,
+        target_title: catName,
+        details: {
+          summary: `تم حذف قسم "${catName}" بواسطة (${callerInfo.name || 'مسؤول المكتبة'}).`
+        }
+      }).catch(() => {});
+    }
+
+    return { success: true };
+  }
+
+  // --- Books ---
+  async getBooks(search?: string, categoryId?: number, availableOnly?: boolean): Promise<DBBook[]> {
+    await this.init();
+    let books: DBBook[] = [];
+
+    if (this.dbType === 'mysql' && this.pool) {
+      let query = `
+        SELECT b.*, c.name as category_name, c.dewey_code as category_dewey 
+        FROM books b 
+        LEFT JOIN categories c ON b.category_id = c.id
+        WHERE 1=1
+      `;
+      const params: any[] = [];
+      if (categoryId) {
+        query += ' AND b.category_id = ?';
+        params.push(categoryId);
+      }
+      if (availableOnly) {
+        query += ' AND b.available_copies > 0';
+      }
+      if (search && search.trim()) {
+        const normQ = normalizeArabic(search);
+        const variations = new Set<string>();
+        variations.add(search.trim());
+        if (normQ) variations.add(normQ);
+        if (normQ.startsWith('ال') && normQ.length > 3) variations.add(normQ.slice(2));
+        if (!normQ.startsWith('ال')) variations.add(`ال${normQ}`);
+
+        const likeClauses: string[] = [];
+        for (const v of variations) {
+          likeClauses.push('(b.title LIKE ? OR b.author LIKE ? OR b.isbn LIKE ? OR b.barcode LIKE ? OR b.shelf_location LIKE ?)');
+          const term = `%${v}%`;
+          params.push(term, term, term, term, term);
+        }
+        if (likeClauses.length > 0) {
+          query += ` AND (${likeClauses.join(' OR ')})`;
+        }
+      }
+      query += ' ORDER BY b.id DESC';
+      const [rows] = await this.pool.query<any[]>(query, params);
+      books = rows;
+
+      if (search && search.trim()) {
+        books = searchAndRankBooks(books, search.trim());
+      } else {
+        books = sortBooksByShelfLocation(books);
+      }
+    } else {
+      books = [...this.localBooks];
+      if (categoryId) {
+        books = books.filter((b) => b.category_id === categoryId);
+      }
+      if (availableOnly) {
+        books = books.filter((b) => b.available_copies > 0);
+      }
+      if (search && search.trim()) {
+        books = searchAndRankBooks(books, search.trim());
+      } else {
+        books = sortBooksByShelfLocation(books);
+      }
+    }
+
+    return books;
+  }
+
+  async getBookById(id: number): Promise<DBBook | null> {
+    await this.init();
+    if (this.dbType === 'mysql' && this.pool) {
+      const [rows] = await this.pool.query<any[]>(
+        `SELECT b.*, c.name as category_name 
+         FROM books b 
+         LEFT JOIN categories c ON b.category_id = c.id 
+         WHERE b.id = ? LIMIT 1`,
+        [id]
+      );
+      return rows[0] || null;
+    }
+    return this.localBooks.find((b) => b.id === id) || null;
+  }
+
+  async getBookByBarcode(barcode: string): Promise<DBBook | null> {
+    await this.init();
+    const clean = barcode.trim().toLowerCase();
+    const maybeId = Number(clean.replace('#', ''));
+    if (this.dbType === 'mysql' && this.pool) {
+      const isNum = !isNaN(maybeId) && maybeId > 0;
+      const [rows] = await this.pool.query<any[]>(
+        `SELECT b.*, c.name as category_name 
+         FROM books b 
+         LEFT JOIN categories c ON b.category_id = c.id 
+         WHERE LOWER(b.barcode) = ? OR LOWER(b.isbn) = ? OR LOWER(b.title) = ? ${isNum ? 'OR b.id = ?' : ''} LIMIT 1`,
+        isNum ? [clean, clean, clean, maybeId] : [clean, clean, clean]
+      );
+      return rows[0] || null;
+    }
+    return (
+      this.localBooks.find((b) => 
+        b.barcode.toLowerCase() === clean || 
+        (b.isbn && b.isbn.toLowerCase() === clean) ||
+        b.title.toLowerCase() === clean ||
+        (!isNaN(maybeId) && maybeId > 0 && b.id === maybeId)
+      ) || null
+    );
+  }
+
+  async isBarcodeTaken(barcode: string, excludeId?: number): Promise<boolean> {
+    if (!barcode) return false;
+    const clean = barcode.trim().toLowerCase();
+    if (this.dbType === 'mysql' && this.pool) {
+      try {
+        const [rows] = await this.pool.query<any[]>(
+          `SELECT id FROM books WHERE LOWER(barcode) = ? ${excludeId ? 'AND id != ?' : ''} LIMIT 1`,
+          excludeId ? [clean, excludeId] : [clean]
+        );
+        return rows.length > 0;
+      } catch {
+        return false;
+      }
+    }
+    return this.localBooks.some(b => b.barcode.toLowerCase() === clean && (excludeId ? b.id !== excludeId : true));
+  }
+
+  async ensureUniqueBarcode(desired: string, excludeId?: number): Promise<string> {
+    let clean = (desired || '').trim() || `BK-${Math.floor(100000 + Math.random() * 900000)}`;
+    if (clean.length > 45) clean = clean.substring(0, 45);
+
+    let candidate = clean;
+    let counter = 1;
+    while (await this.isBarcodeTaken(candidate, excludeId)) {
+      candidate = `${clean}-${counter++}`;
+      if (candidate.length > 58) {
+        candidate = `BK-${Date.now().toString(36)}-${Math.floor(Math.random() * 1000)}`;
+      }
+    }
+    return candidate;
+  }
+
+  async createBook(
+    data: Partial<DBBook>,
+    callerInfo?: { name?: string; role?: any; id?: number }
+  ): Promise<DBBook> {
+    await this.init();
+    const total = Number(data.total_copies) > 0 ? Number(data.total_copies) : 1;
+    const available = Number(data.available_copies ?? total);
+    const title = (data.title || 'كتاب بدون عنوان').trim().slice(0, 255);
+    const author = (data.author?.trim() || 'المكتبة المدرسية').slice(0, 150);
+    const barcode = await this.ensureUniqueBarcode(data.barcode || `BK-${Math.floor(100000 + Math.random() * 900000)}`);
+    const category = this.localCategories.find((c) => c.id === Number(data.category_id));
+
+    // Automatically search closest cover matching the title if not provided or generic
+    let finalCoverUrl = data.cover_url?.trim();
+    if (!finalCoverUrl || finalCoverUrl.includes('photo-1544716278-ca5e3f4abd8c')) {
+      try {
+        const coverSearch = await searchBestBookCover(title, author, category?.name);
+        finalCoverUrl = coverSearch.coverUrl;
+      } catch {
+        finalCoverUrl = generateBookCoverSvg(title, author, category?.name);
+      }
+    }
+
+    let createdBook: DBBook;
+    if (this.dbType === 'mysql' && this.pool) {
+      const [res]: any = await this.pool.query(
+        `INSERT INTO books 
+         (isbn, title, author, publisher, publish_year, category_id, dewey_code, shelf_location, total_copies, available_copies, barcode, cover_url, description, pages, language)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          data.isbn ? data.isbn.slice(0, 30) : null,
+          title,
+          author,
+          data.publisher ? data.publisher.slice(0, 150) : null,
+          data.publish_year ? Number(data.publish_year) : null,
+          data.category_id ? Number(data.category_id) : null,
+          (data.dewey_code || category?.dewey_code || null)?.toString().slice(0, 50) || null,
+          (data.shelf_location || 'المكتبة المدرسية').slice(0, 100),
+          total,
+          available,
+          barcode,
+          finalCoverUrl || null,
+          data.description || null,
+          data.pages ? Number(data.pages) : null,
+          data.language || 'العربية'
+        ]
+      );
+      createdBook = (await this.getBookById(res.insertId))!;
+    } else {
+      const newId = this.localBooks.length > 0 ? Math.max(...this.localBooks.map((b) => b.id)) + 1 : 1;
+      const newBook: DBBook = {
+        id: newId,
+        isbn: data.isbn ? data.isbn.slice(0, 30) : undefined,
+        title,
+        author,
+        publisher: data.publisher ? data.publisher.slice(0, 150) : undefined,
+        publish_year: data.publish_year ? Number(data.publish_year) : undefined,
+        category_id: data.category_id ? Number(data.category_id) : undefined,
+        category_name: category?.name,
+        dewey_code: data.dewey_code || category?.dewey_code,
+        shelf_location: (data.shelf_location || 'المكتبة المدرسية').slice(0, 100),
+        total_copies: total,
+        available_copies: available,
+        barcode,
+        cover_url: finalCoverUrl || generateBookCoverSvg(title, author, category?.name),
+        description: data.description,
+        pages: data.pages ? Number(data.pages) : undefined,
+        language: data.language || 'العربية',
+        created_at: new Date().toISOString()
+      };
+      this.localBooks.unshift(newBook);
+      this.saveLocalStore();
+      createdBook = newBook;
+    }
+
+    if (callerInfo) {
+      this.addLog({
+        action_type: 'book_created',
+        actor_id: callerInfo.id,
+        actor_name: callerInfo.name || 'أمين الفهرسة',
+        actor_role: callerInfo.role || 'librarian',
+        target_type: 'book',
+        target_id: createdBook.id,
+        target_title: createdBook.title,
+        details: {
+          book_title: createdBook.title,
+          book_barcode: createdBook.barcode,
+          book_shelf: createdBook.shelf_location,
+          book_category: createdBook.category_name,
+          summary: `تمت إضافة وفهرسة كتاب جديد "${createdBook.title}" (باركود: ${createdBook.barcode}) بواسطة (${callerInfo.name || 'أمين الفهرسة'}).`
+        }
+      }).catch(() => {});
+    }
+
+    return createdBook;
+  }
+
+  async bulkCreateBooks(
+    booksData: Partial<DBBook>[],
+    callerInfo?: { name?: string; role?: any; id?: number }
+  ): Promise<{ count: number; books: DBBook[]; errors?: string[] }> {
+    await this.init();
+    const created: DBBook[] = [];
+    const errors: string[] = [];
+
+    // 1. Deduplicate incoming books if exact same data (نفس البيانات بالضبط):
+    // إذا كان هناك تكرار بنفس العنوان والمؤلف وموقع الرف والعمود ورقم ديوي والقسم، يُحسب التكرار كعدد نسخ
+    // أما إذا اختلف الرف أو العامود أو رقم ديوي/الملصق تظل كتباً منفصلة
+    const consolidatedBooks: Partial<DBBook>[] = [];
+    const dedupeMap = new Map<string, Partial<DBBook>>();
+
+    for (const b of booksData) {
+      if (!b.title || !b.title.trim()) continue;
+
+      const normTitle = b.title.trim().toLowerCase().replace(/\s+/g, ' ');
+      const normAuthor = (b.author || '').trim().toLowerCase().replace(/\s+/g, ' ');
+      const normShelf = (b.shelf_location || '').trim().toLowerCase();
+      const normDewey = (b.dewey_code || '').toString().trim().toLowerCase();
+      const normCat = ((b as any).category_name || (b as any).categoryRaw || b.category_id || '').toString().trim().toLowerCase();
+
+      const key = `${normTitle}__SHELF_${normShelf}__DEWEY_${normDewey}__CAT_${normCat}__AUTH_${normAuthor}`;
+
+      if (dedupeMap.has(key)) {
+        const existing = dedupeMap.get(key)!;
+        const addTotal = Number(b.total_copies) > 0 ? Number(b.total_copies) : 1;
+        const addAvail = Number(b.available_copies ?? addTotal);
+        existing.total_copies = (Number(existing.total_copies) || 1) + addTotal;
+        existing.available_copies = (Number(existing.available_copies) || 1) + addAvail;
+      } else {
+        const clone = { ...b };
+        dedupeMap.set(key, clone);
+        consolidatedBooks.push(clone);
+      }
+    }
+
+    // Cache to prevent duplicate category creation in the same batch
+    const categoryCache = new Map<string, { id: number; name: string }>();
+    const batchBarcodes = new Set<string>();
+
+    for (const data of consolidatedBooks) {
+      if (!data.title || !data.title.trim()) continue;
+
+      try {
+        let categoryId = data.category_id ? Number(data.category_id) : undefined;
+        let categoryName: string | undefined =
+          (data as any).category_name || (data as any).categoryRaw || (data as any).category_raw;
+
+        if (categoryName && typeof categoryName === 'string' && categoryName.trim()) {
+          const cleanName = categoryName.trim().slice(0, 100);
+          // حماية إضافية: إذا كان اسم القسم مطابقاً تماماً لعنوان الكتاب أو مؤلفه أو طويلاً جداً، فهو خطأ قراءة وليس قسماً
+          const isTitleOrAuthor = 
+            cleanName.toLowerCase() === (data.title || '').trim().toLowerCase() ||
+            cleanName.toLowerCase() === (data.author || '').trim().toLowerCase();
+          const isTooLong = cleanName.length > 35 || cleanName.split(/\s+/).length > 5;
+
+          if (isTitleOrAuthor || isTooLong) {
+            // الاستعانة برقم ديوي لتحديد القسم الصحيح
+            const dewey = String(data.dewey_code || '').trim();
+            if (dewey.startsWith('2')) {
+              const relCat = this.localCategories.find(c => c.name === 'العلوم الدينية' || c.name === 'دين');
+              categoryId = relCat?.id;
+              categoryName = relCat?.name || 'العلوم الدينية';
+            } else if (dewey.startsWith('0') || /^[1-9]$|^[1-9][0-9]$/.test(dewey) || dewey.startsWith('1')) {
+              const genCat = this.localCategories.find(c => c.name === 'المعارف العامة' || c.name === 'عام');
+              categoryId = genCat?.id;
+              categoryName = genCat?.name || 'المعارف العامة';
+            } else {
+              categoryName = undefined;
+              categoryId = undefined;
+            }
+          }
+        }
+
+        if (categoryName && typeof categoryName === 'string' && categoryName.trim()) {
+          const cleanName = categoryName.trim().slice(0, 100);
+          const key = cleanName.toLowerCase();
+          if (categoryCache.has(key)) {
+            const cached = categoryCache.get(key)!;
+            categoryId = cached.id;
+            categoryName = cached.name;
+          } else {
+            // إذا كان القسم موجوداً مسبقاً يتم تخطيه وإرجاع القائم، وإذا كان جديداً يتم إنشاؤه تلقائياً
+            try {
+              const cat = await this.findOrCreateCategory(cleanName);
+              if (cat) {
+                categoryCache.set(key, { id: cat.id, name: cat.name });
+                categoryId = cat.id;
+                categoryName = cat.name;
+              }
+            } catch (catErr) {
+              console.warn('Category findOrCreate error:', catErr);
+            }
+          }
+        } else if (categoryId && !categoryName) {
+          const existing = this.localCategories.find((c) => c.id === categoryId);
+          if (existing) categoryName = existing.name;
+        }
+
+        const total = Number(data.total_copies) > 0 ? Number(data.total_copies) : 1;
+        const available = Number(data.available_copies ?? total);
+
+        // Ensure barcode uniqueness within batch and against database
+        let rawBarcode = (data.barcode || '').trim() || `BK-${Math.floor(100000 + Math.random() * 900000)}`;
+        if (rawBarcode.length > 45) rawBarcode = rawBarcode.substring(0, 45);
+
+        let candidateBarcode = rawBarcode;
+        let suffix = 1;
+        while (batchBarcodes.has(candidateBarcode.toLowerCase()) || (await this.isBarcodeTaken(candidateBarcode))) {
+          candidateBarcode = `${rawBarcode}-${suffix++}`;
+          if (candidateBarcode.length > 58) {
+            candidateBarcode = `BK-${Date.now().toString(36)}-${Math.floor(Math.random() * 1000)}`;
+          }
+        }
+        batchBarcodes.add(candidateBarcode.toLowerCase());
+
+        const bookTitle = data.title.trim().slice(0, 255);
+        const bookAuthor = (data.author?.trim() || 'المكتبة المدرسية').slice(0, 150);
+        const shelfLoc = (data.shelf_location || 'المكتبة المدرسية').slice(0, 100);
+        const dewey = (data.dewey_code || '').toString().slice(0, 50) || undefined;
+
+        if (this.dbType === 'mysql' && this.pool) {
+          const b = await this.createBook({
+            ...data,
+            title: bookTitle,
+            author: bookAuthor,
+            category_id: categoryId,
+            shelf_location: shelfLoc,
+            dewey_code: dewey,
+            total_copies: total,
+            available_copies: available,
+            barcode: candidateBarcode,
+          });
+          created.push(b);
+        } else {
+          const nextId = this.localBooks.length > 0 ? Math.max(...this.localBooks.map((b) => b.id)) + 1 : 1;
+          const newBook: DBBook = {
+            id: nextId,
+            isbn: data.isbn ? data.isbn.slice(0, 30) : undefined,
+            title: bookTitle,
+            author: bookAuthor,
+            publisher: data.publisher ? data.publisher.slice(0, 150) : undefined,
+            publish_year: data.publish_year ? Number(data.publish_year) : undefined,
+            category_id: categoryId,
+            category_name: categoryName,
+            dewey_code: dewey,
+            shelf_location: shelfLoc,
+            total_copies: total,
+            available_copies: available,
+            barcode: candidateBarcode,
+            cover_url: data.cover_url || generateBookCoverSvg(bookTitle, bookAuthor, categoryName),
+            description: data.description || `رمز الملصق: ${dewey || ''} - الموقع: ${shelfLoc}`,
+            pages: data.pages ? Number(data.pages) : undefined,
+            language: data.language || 'العربية',
+            created_at: new Date().toISOString()
+          };
+          this.localBooks.unshift(newBook);
+          created.push(newBook);
+        }
+      } catch (err: any) {
+        console.error(`Failed to bulk create book "${data.title}":`, err);
+        errors.push(`فشل حفظ "${data.title}": ${err.message || 'خطأ غير معروف'}`);
+      }
+    }
+
+    if (this.dbType !== 'mysql') {
+      this.saveLocalStore();
+    }
+
+    if (created.length === 0 && booksData.length > 0) {
+      throw new Error(errors[0] || 'لم يتمكن النظام من حفظ أي كتاب. يرجى مراجعة صحة البيانات المدخلة.');
+    }
+
+    const actorName = callerInfo?.name && callerInfo.name !== 'النظام' ? callerInfo.name : 'مسؤول المكتبة';
+    this.addLog({
+      action_type: 'books_bulk_imported',
+      actor_id: callerInfo?.id,
+      actor_name: callerInfo?.name || 'مسؤول المكتبة',
+      actor_role: callerInfo?.role && callerInfo.role !== 'system' ? callerInfo.role : 'manager',
+      target_type: 'book',
+      details: {
+        summary: `تم استيراد وفهرسة ${created.length} كتاب بواسطة (${actorName}) من جدول قوقل شيت ودمج النسخ المتطابقة تلقائياً.`
+      }
+    }).catch(() => {});
+
+    return { count: created.length, books: created, errors };
+  }
+
+  async updateBook(
+    id: number,
+    data: Partial<DBBook>,
+    callerInfo?: { name?: string; role?: any; id?: number }
+  ): Promise<DBBook | null> {
+    await this.init();
+    let updatedBook: DBBook | null = null;
+    if (this.dbType === 'mysql' && this.pool) {
+      await this.pool.query(
+        `UPDATE books SET 
+           title = COALESCE(?, title),
+           author = COALESCE(?, author),
+           isbn = COALESCE(?, isbn),
+           publisher = COALESCE(?, publisher),
+           publish_year = COALESCE(?, publish_year),
+           category_id = COALESCE(?, category_id),
+           dewey_code = COALESCE(?, dewey_code),
+           shelf_location = COALESCE(?, shelf_location),
+           total_copies = COALESCE(?, total_copies),
+           available_copies = COALESCE(?, available_copies),
+           cover_url = COALESCE(?, cover_url),
+           description = COALESCE(?, description)
+         WHERE id = ?`,
+        [
+          data.title || null,
+          data.author || null,
+          data.isbn || null,
+          data.publisher || null,
+          data.publish_year || null,
+          data.category_id || null,
+          data.dewey_code || null,
+          data.shelf_location || null,
+          data.total_copies ?? null,
+          data.available_copies ?? null,
+          data.cover_url || null,
+          data.description || null,
+          id
+        ]
+      );
+      updatedBook = await this.getBookById(id);
+    } else {
+      const book = this.localBooks.find((b) => b.id === id);
+      if (!book) return null;
+      Object.assign(book, data);
+      if (data.category_id !== undefined) {
+        book.category_id = data.category_id ? Number(data.category_id) : undefined;
+        const cat = this.localCategories.find((c) => c.id === book.category_id);
+        book.category_name = cat?.name;
+      }
+      this.saveLocalStore();
+      updatedBook = book;
+    }
+
+    if (callerInfo && updatedBook) {
+      this.addLog({
+        action_type: 'book_updated',
+        actor_id: callerInfo.id,
+        actor_name: callerInfo.name || 'أمين الفهرسة',
+        actor_role: callerInfo.role || 'librarian',
+        target_type: 'book',
+        target_id: id,
+        target_title: updatedBook.title,
+        details: {
+          book_title: updatedBook.title,
+          book_barcode: updatedBook.barcode,
+          summary: `تم تعديل بيانات كتاب "${updatedBook.title}" بواسطة (${callerInfo.name || 'أمين الفهرسة'}).`
+        }
+      }).catch(() => {});
+    }
+
+    return updatedBook;
+  }
+
+  async deleteBook(
+    id: number,
+    callerInfo?: { name?: string; role?: any; id?: number }
+  ): Promise<boolean> {
+    await this.init();
+    const bookToDelete = await this.getBookById(id);
+    let ok = false;
+    if (this.dbType === 'mysql' && this.pool) {
+      await this.pool.query('DELETE FROM books WHERE id = ?', [id]);
+      ok = true;
+    } else {
+      const idx = this.localBooks.findIndex((b) => b.id === id);
+      if (idx !== -1) {
+        this.localBooks.splice(idx, 1);
+        this.saveLocalStore();
+        ok = true;
+      }
+    }
+
+    if (ok && bookToDelete) {
+      this.addLog({
+        action_type: 'book_deleted',
+        actor_id: callerInfo?.id,
+        actor_name: callerInfo?.name || 'مسؤول المكتبة',
+        actor_role: callerInfo?.role || 'manager',
+        target_type: 'book',
+        target_id: id,
+        target_title: bookToDelete.title,
+        details: {
+          book_title: bookToDelete.title,
+          book_barcode: bookToDelete.barcode,
+          summary: `تم حذف كتاب "${bookToDelete.title}" من سجلات المكتبة بواسطة (${callerInfo?.name || 'مسؤول المكتبة'}).`
+        }
+      }).catch(() => {});
+    }
+
+    return ok;
+  }
+
+  async clearAllBooks(
+    callerInfo?: { name?: string; role?: any; id?: number }
+  ): Promise<{ success: boolean; count: number }> {
+    await this.init();
+    const count = this.localBooks.length;
+    if (this.dbType === 'mysql' && this.pool) {
+      try {
+        await this.pool.query('DELETE FROM circulation_records');
+        await this.pool.query('DELETE FROM borrow_requests');
+        await this.pool.query('DELETE FROM books');
+      } catch (e) {
+        console.error('MySQL clear books error:', e);
+      }
+    }
+    this.localBooks = [];
+    this.localLoans = [];
+    this.localRequests = [];
+    this.saveLocalStore();
+
+    if (callerInfo) {
+      this.addLog({
+        action_type: 'book_deleted',
+        actor_id: callerInfo.id,
+        actor_name: callerInfo.name || 'المشرف العام',
+        actor_role: callerInfo.role && callerInfo.role !== 'system' ? callerInfo.role : 'admin',
+        target_type: 'book',
+        details: {
+          summary: `تم تفريغ وحذف جميع الكتب من الفهرس بالكامل بواسطة (${callerInfo.name || 'المشرف العام'}) - تم مسح ${count} كتاب.`
+        }
+      }).catch(() => {});
+    }
+
+    return { success: true, count };
+  }
+
+  // --- Circulation (Borrow / Return / Renew) ---
+  async borrowBook(
+    bookBarcodeOrId: string | number,
+    userIdentifier: string | number,
+    days = 14,
+    processedBy = 'أمين المكتبة',
+    patronPhone?: string,
+    callerRole: 'admin' | 'manager' | 'librarian' = 'librarian',
+    callerId?: number,
+    logActivity = true,
+    loanType: 'external' | 'internal' = 'external',
+    overrideLimit = false,
+    allowOverdue = false
+  ): Promise<{ success: boolean; message: string; record?: DBBorrowRecord }> {
+    await this.init();
+
+    // Find book
+    let book: DBBook | null = null;
+    if (typeof bookBarcodeOrId === 'number') {
+      book = await this.getBookById(bookBarcodeOrId);
+    } else {
+      book = await this.getBookByBarcode(bookBarcodeOrId);
+    }
+
+    if (!book) {
+      return { success: false, message: 'الكتاب غير موجود في السجل.' };
+    }
+
+    if (book.available_copies <= 0) {
+      return { success: false, message: 'عذراً، جميع نسخ هذا الكتاب مستعارة حالياً.' };
+    }
+
+    // Find patron
+    let patron: DBUser | null = null;
+    if (typeof userIdentifier === 'number') {
+      patron = await this.getUserById(userIdentifier);
+    } else {
+      patron = await this.getUserByBarcodeOrStudentId(userIdentifier);
+    }
+
+    if (!patron) {
+      return { success: false, message: 'المستعير غير مسجل في النظام. يرجى تسجيل حساب المستعير أولاً.' };
+    }
+
+    if (patron.status === 'suspended') {
+      return { success: false, message: 'الحساب موقوف حاليًا الرجاء مراجعة مسؤول المكتبة' };
+    }
+
+    if (patron.role === 'search_only' || patron.is_search_only) {
+      return { success: false, message: 'تنبيه: هذا الحساب محدد كـ "حساب بحث فقط" في النظام ولا يمكن تسجيل إعارات عليه.' };
+    }
+
+    // Update phone if provided or if identifier looks like a phone number
+    const maybePhone = (patronPhone && patronPhone.trim()) || (typeof userIdentifier === 'string' && /^05\d{8}$/.test(userIdentifier.trim()) ? userIdentifier.trim() : '');
+    if (maybePhone && patron.phone !== maybePhone) {
+      patron.phone = maybePhone;
+      if (this.dbType === 'mysql' && this.pool) {
+        await this.pool.query('UPDATE users SET phone = ? WHERE id = ?', [maybePhone, patron.id]);
+      } else {
+        this.saveLocalStore();
+      }
+    }
+
+    // Check active loans limit (Staff Discretion & Freedom: allow override)
+    const patronLoans = await this.getPatronLoans(patron.id);
+    const activeLoans = patronLoans.filter((l) => l.status === 'active' || l.status === 'overdue' || l.status === 'renewed');
+    const isStaff = callerRole === 'admin' || callerRole === 'manager' || callerRole === 'librarian';
+
+    if (activeLoans.length >= patron.max_borrow_limit && !overrideLimit && !isStaff) {
+      return { success: false, message: `تجاوز المستعير الحد الأقصى المسموح به للإعارة (${patron.max_borrow_limit} كتب).` };
+    }
+
+    const today = new Date();
+    const dueDate = new Date();
+    if (loanType === 'internal') {
+      // Internal loan: default to same day
+      dueDate.setDate(today.getDate() + (days > 0 ? days : 0));
+    } else {
+      // External loan: default to given days or 14
+      dueDate.setDate(today.getDate() + (days > 0 ? days : 14));
+    }
+
+    const borrowDateStr = today.toISOString().split('T')[0];
+    const dueDateStr = dueDate.toISOString().split('T')[0];
+    const loanTypeLabel = loanType === 'internal' ? 'استعارة داخلية (قاعة المكتبة)' : 'استعارة خارجية (للمنزل)';
+    const successMsg =
+      loanType === 'internal'
+        ? `تم تسجيل الاستعارة الداخلية لكتاب "${book.title}" للطالب "${patron.full_name}" بنجاح (مطالعة داخل قاعة المكتبة لليوم نفسه).`
+        : `تمت إعارة كتاب "${book.title}" للطالب "${patron.full_name}" بنجاح (استعارة خارجية حتى ${dueDateStr}).`;
+
+    if (this.dbType === 'mysql' && this.pool) {
+      const [res]: any = await this.pool.query(
+        `INSERT INTO borrow_records 
+         (book_id, user_id, borrow_date, due_date, status, renewal_count, fine_amount, processed_by)
+         VALUES (?, ?, ?, ?, 'active', 0, 0.00, ?)`,
+        [book.id, patron.id, borrowDateStr, dueDateStr, processedBy]
+      );
+      // Decrement available copies
+      await this.pool.query('UPDATE books SET available_copies = available_copies - 1 WHERE id = ?', [book.id]);
+
+      const record: DBBorrowRecord = {
+        id: res.insertId,
+        book_id: book.id,
+        book_title: book.title,
+        book_barcode: book.barcode,
+        book_author: book.author,
+        loan_type: loanType,
+        user_id: patron.id,
+        user_name: patron.full_name,
+        user_student_id: patron.student_id,
+        user_phone: patron.phone || patronPhone || '',
+        user_grade: patron.grade_section,
+        borrow_date: borrowDateStr,
+        due_date: dueDateStr,
+        status: 'active',
+        renewal_count: 0,
+        fine_amount: 0,
+        processed_by: processedBy
+      };
+
+      if (logActivity) {
+        this.addLog({
+          action_type: 'book_borrowed',
+          actor_id: callerId,
+          actor_name: processedBy,
+          actor_role: callerRole,
+          target_type: 'circulation',
+          target_id: record.id,
+          target_title: book.title,
+          details: {
+            loan_type: loanType,
+            loan_type_label: loanTypeLabel,
+            borrower_name: patron.full_name,
+            borrower_id: patron.student_id || patron.id,
+            borrower_role: patron.role === 'student' ? 'طالب' : patron.role === 'teacher' ? 'معلم' : patron.role,
+            borrower_phone: patron.phone || patronPhone,
+            borrower_grade: patron.grade_section,
+            lender_name: processedBy,
+            lender_role: callerRole,
+            book_title: book.title,
+            book_barcode: book.barcode,
+            book_shelf: book.shelf_location,
+            book_category: book.category_name,
+            due_date: dueDateStr,
+            loan_days: days,
+            summary: `تمت ال${loanType === 'internal' ? 'استعارة الداخلية' : 'إعارة الخارجية'} لكتاب "${book.title}" للمستعير "${patron.full_name}" بواسطة (${processedBy}) حتى ${dueDateStr}.`
+          }
+        }).catch(() => {});
+      }
+
+      return { success: true, message: successMsg, record };
+    }
+
+    // Local fallback
+    book.available_copies = Math.max(0, book.available_copies - 1);
+    const newId = this.localLoans.length > 0 ? Math.max(...this.localLoans.map((l) => l.id)) + 1 : 1;
+    const record: DBBorrowRecord = {
+      id: newId,
+      book_id: book.id,
+      book_title: book.title,
+      book_barcode: book.barcode,
+      book_author: book.author,
+      loan_type: loanType,
+      user_id: patron.id,
+      user_name: patron.full_name,
+      user_student_id: patron.student_id,
+      user_phone: patron.phone || patronPhone || '',
+      user_grade: patron.grade_section,
+      borrow_date: borrowDateStr,
+      due_date: dueDateStr,
+      return_date: null,
+      status: 'active',
+      renewal_count: 0,
+      fine_amount: 0,
+      processed_by: processedBy
+    };
+    this.localLoans.unshift(record);
+    this.saveLocalStore();
+
+    if (logActivity) {
+      this.addLog({
+        action_type: 'book_borrowed',
+        actor_id: callerId,
+        actor_name: processedBy,
+        actor_role: callerRole,
+        target_type: 'circulation',
+        target_id: record.id,
+        target_title: book.title,
+        details: {
+          loan_type: loanType,
+          loan_type_label: loanTypeLabel,
+          borrower_name: patron.full_name,
+          borrower_id: patron.student_id || patron.id,
+          borrower_role: patron.role === 'student' ? 'طالب' : patron.role === 'teacher' ? 'معلم' : patron.role,
+          borrower_phone: patron.phone || patronPhone,
+          borrower_grade: patron.grade_section,
+          lender_name: processedBy,
+          lender_role: callerRole,
+          book_title: book.title,
+          book_barcode: book.barcode,
+          book_shelf: book.shelf_location,
+          book_category: book.category_name,
+          due_date: dueDateStr,
+          loan_days: days,
+          summary: `تمت ال${loanType === 'internal' ? 'استعارة الداخلية' : 'إعارة الخارجية'} لكتاب "${book.title}" للمستعير "${patron.full_name}" بواسطة (${processedBy}) حتى ${dueDateStr}.`
+        }
+      }).catch(() => {});
+    }
+
+    return { success: true, message: successMsg, record };
+  }
+
+  async returnBook(
+    recordIdOrBarcode: number | string,
+    processedBy = 'أمين المكتبة',
+    callerRole: 'admin' | 'manager' | 'librarian' = 'librarian',
+    callerId?: number
+  ): Promise<{ success: boolean; message: string }> {
+    await this.init();
+    const today = new Date();
+    const returnDateStr = today.toISOString().split('T')[0];
+
+    let loan: DBBorrowRecord | null = null;
+    const cleanStr = String(recordIdOrBarcode).trim().toLowerCase();
+    const maybeNum = Number(cleanStr.replace('#', ''));
+
+    if (!isNaN(maybeNum) && maybeNum > 0) {
+      loan = this.localLoans.find((l) => l.id === maybeNum && (l.status === 'active' || l.status === 'overdue' || l.status === 'renewed')) || null;
+    }
+    if (!loan) {
+      loan = this.localLoans.find((l) => 
+        (l.book_barcode.toLowerCase() === cleanStr || l.book_title.toLowerCase().includes(cleanStr)) && 
+        (l.status === 'active' || l.status === 'overdue' || l.status === 'renewed')
+      ) || null;
+    }
+
+    if (this.dbType === 'mysql' && this.pool) {
+      let query = 'SELECT b.*, bk.title as book_title, bk.barcode as book_barcode, bk.id as real_book_id FROM borrow_records b JOIN books bk ON b.book_id = bk.id WHERE b.status IN ("active", "overdue", "renewed")';
+      const params: any[] = [];
+      if (!isNaN(maybeNum) && maybeNum > 0) {
+        query += ' AND (b.id = ? OR LOWER(bk.barcode) = ? OR LOWER(bk.title) LIKE ?) LIMIT 1';
+        params.push(maybeNum, cleanStr, `%${cleanStr}%`);
+      } else {
+        query += ' AND (LOWER(bk.barcode) = ? OR LOWER(bk.isbn) = ? OR LOWER(bk.title) LIKE ?) LIMIT 1';
+        params.push(cleanStr, cleanStr, `%${cleanStr}%`);
+      }
+      const [rows] = await this.pool.query<any[]>(query, params);
+      if (rows.length === 0) {
+        return { success: false, message: 'لم يتم العثور على إعارة نشطة لهذا الكتاب أو الرقم.' };
+      }
+      const dbLoan = rows[0];
+      await this.pool.query('UPDATE borrow_records SET status = "returned", return_date = ? WHERE id = ?', [returnDateStr, dbLoan.id]);
+      await this.pool.query('UPDATE books SET available_copies = available_copies + 1 WHERE id = ?', [dbLoan.book_id]);
+
+      this.addLog({
+        action_type: 'book_returned',
+        actor_id: callerId,
+        actor_name: processedBy,
+        actor_role: callerRole,
+        target_type: 'circulation',
+        target_id: dbLoan.id,
+        target_title: dbLoan.book_title,
+        details: {
+          borrower_name: dbLoan.user_name,
+          borrower_id: dbLoan.user_student_id,
+          lender_name: processedBy,
+          lender_role: callerRole,
+          book_title: dbLoan.book_title,
+          book_barcode: dbLoan.book_barcode,
+          return_date: returnDateStr,
+          due_date: dbLoan.due_date,
+          is_overdue: dbLoan.due_date < returnDateStr,
+          summary: `تم استلام وإرجاع كتاب "${dbLoan.book_title}" من المستعير "${dbLoan.user_name}" بواسطة (${processedBy}).`
+        }
+      }).catch(() => {});
+
+      return { success: true, message: `تم استرجاع كتاب "${dbLoan.book_title}" وتحديث حالة النسخة بنجاح.` };
+    }
+
+    if (!loan) {
+      return { success: false, message: 'لم يتم العثور على إعارة نشطة لهذا الكتاب.' };
+    }
+
+    loan.status = 'returned';
+    loan.return_date = returnDateStr;
+    const book = this.localBooks.find((b) => b.id === loan!.book_id);
+    if (book) {
+      book.available_copies = Math.min(book.total_copies, book.available_copies + 1);
+    }
+    this.saveLocalStore();
+
+    this.addLog({
+      action_type: 'book_returned',
+      actor_id: callerId,
+      actor_name: processedBy,
+      actor_role: callerRole,
+      target_type: 'circulation',
+      target_id: loan.id,
+      target_title: loan.book_title,
+      details: {
+        borrower_name: loan.user_name,
+        borrower_id: loan.user_student_id,
+        borrower_grade: loan.user_grade,
+        lender_name: processedBy,
+        lender_role: callerRole,
+        book_title: loan.book_title,
+        book_barcode: loan.book_barcode,
+        return_date: returnDateStr,
+        due_date: loan.due_date,
+        is_overdue: loan.due_date < returnDateStr,
+        summary: `تم استلام وإرجاع كتاب "${loan.book_title}" من المستعير "${loan.user_name}" بواسطة (${processedBy}).`
+      }
+    }).catch(() => {});
+
+    return { success: true, message: `تم استرجاع كتاب "${loan.book_title}" وتحديث حالة النسخة بنجاح.` };
+  }
+
+  async renewLoan(
+    recordId: number,
+    extraDays = 7,
+    processedBy = 'أمين المكتبة',
+    callerRole: 'admin' | 'manager' | 'librarian' | 'student' | 'teacher' | 'system' = 'librarian',
+    callerId?: number
+  ): Promise<{ success: boolean; message: string }> {
+    await this.init();
+    const maxRenewals = Number(this.localSettings.max_renewals) || 2;
+
+    if (this.dbType === 'mysql' && this.pool) {
+      const [rows] = await this.pool.query<any[]>('SELECT * FROM borrow_records WHERE id = ? LIMIT 1', [recordId]);
+      if (rows.length === 0) return { success: false, message: 'سجل الإعارة غير موجود.' };
+      const loan = rows[0];
+      const isStaff = callerRole === 'admin' || callerRole === 'manager' || callerRole === 'librarian';
+      if (!isStaff && loan.renewal_count >= maxRenewals) {
+        return { success: false, message: `تم استنفاذ الحد الأقصى لمرات التجديد (${maxRenewals} مرات).` };
+      }
+      const currentDue = new Date(loan.due_date);
+      currentDue.setDate(currentDue.getDate() + extraDays);
+      const newDueStr = currentDue.toISOString().split('T')[0];
+      await this.pool.query(
+        'UPDATE borrow_records SET due_date = ?, renewal_count = renewal_count + 1, status = "renewed" WHERE id = ?',
+        [newDueStr, recordId]
+      );
+
+      this.addLog({
+        action_type: 'loan_renewed',
+        actor_id: callerId,
+        actor_name: processedBy,
+        actor_role: callerRole,
+        target_type: 'circulation',
+        target_id: loan.id,
+        target_title: loan.book_title,
+        details: {
+          borrower_name: loan.user_name,
+          borrower_id: loan.user_student_id,
+          lender_name: processedBy,
+          lender_role: callerRole,
+          book_title: loan.book_title,
+          book_barcode: loan.book_barcode,
+          due_date: newDueStr,
+          loan_days: extraDays,
+          summary: `تم تجديد فترة إعارة كتاب "${loan.book_title}" للمستعير "${loan.user_name}" (${extraDays} أيام إضافية) حتى ${newDueStr}.`
+        }
+      }).catch(() => {});
+
+      return { success: true, message: `تم تمديد الإعارة بنجاح لمدة ${extraDays} أيام إضافية حتى ${newDueStr}.` };
+    }
+
+    const loan = this.localLoans.find((l) => l.id === recordId);
+    if (!loan) return { success: false, message: 'سجل الإعارة غير موجود.' };
+    const isStaff = callerRole === 'admin' || callerRole === 'manager' || callerRole === 'librarian';
+    if (!isStaff && loan.renewal_count >= maxRenewals) {
+      return { success: false, message: `تم استنفاذ الحد الأقصى لمرات التجديد (${maxRenewals} مرات).` };
+    }
+
+    const currentDue = new Date(loan.due_date);
+    currentDue.setDate(currentDue.getDate() + extraDays);
+    loan.due_date = currentDue.toISOString().split('T')[0];
+    loan.renewal_count += 1;
+    loan.status = 'renewed';
+    this.saveLocalStore();
+
+    this.addLog({
+      action_type: 'loan_renewed',
+      actor_id: callerId,
+      actor_name: processedBy,
+      actor_role: callerRole,
+      target_type: 'circulation',
+      target_id: loan.id,
+      target_title: loan.book_title,
+      details: {
+        borrower_name: loan.user_name,
+        borrower_id: loan.user_student_id,
+        lender_name: processedBy,
+        lender_role: callerRole,
+        book_title: loan.book_title,
+        book_barcode: loan.book_barcode,
+        due_date: loan.due_date,
+        loan_days: extraDays,
+        summary: `تم تجديد فترة إعارة كتاب "${loan.book_title}" للمستعير "${loan.user_name}" (${extraDays} أيام إضافية) حتى ${loan.due_date}.`
+      }
+    }).catch(() => {});
+
+    return { success: true, message: `تم تمديد الإعارة بنجاح لمدة ${extraDays} أيام إضافية حتى ${loan.due_date}.` };
+  }
+
+  async getActiveLoans(): Promise<DBBorrowRecord[]> {
+    await this.init();
+    const todayStr = new Date().toISOString().split('T')[0];
+
+    if (this.dbType === 'mysql' && this.pool) {
+      const [rows] = await this.pool.query<any[]>(
+        `SELECT br.*, 
+                b.title as book_title, b.barcode as book_barcode, b.author as book_author,
+                u.full_name as user_name, u.student_id as user_student_id, u.grade_section as user_grade
+         FROM borrow_records br
+         JOIN books b ON br.book_id = b.id
+         JOIN users u ON br.user_id = u.id
+         WHERE br.status IN ('active', 'renewed', 'overdue')
+         ORDER BY br.due_date ASC`
+      );
+      return rows.map((r) => {
+        const isOverdue = r.due_date < todayStr;
+        return {
+          ...r,
+          status: isOverdue ? 'overdue' : r.status
+        };
+      });
+    }
+
+    return this.localLoans
+      .filter((l) => l.status === 'active' || l.status === 'renewed' || l.status === 'overdue')
+      .map((l) => {
+        const isOverdue = l.due_date < todayStr;
+        return {
+          ...l,
+          status: isOverdue ? 'overdue' : l.status
+        };
+      });
+  }
+
+  async getPatronLoans(userId: number): Promise<DBBorrowRecord[]> {
+    await this.init();
+    if (this.dbType === 'mysql' && this.pool) {
+      const [rows] = await this.pool.query<any[]>(
+        `SELECT br.*, 
+                b.title as book_title, b.barcode as book_barcode, b.author as book_author,
+                u.full_name as user_name, u.student_id as user_student_id, u.grade_section as user_grade
+         FROM borrow_records br
+         JOIN books b ON br.book_id = b.id
+         JOIN users u ON br.user_id = u.id
+         WHERE br.user_id = ?
+         ORDER BY br.id DESC`,
+        [userId]
+      );
+      return rows;
+    }
+    return this.localLoans.filter((l) => l.user_id === userId);
+  }
+
+  async getAllLoansHistory(limit = 100): Promise<DBBorrowRecord[]> {
+    await this.init();
+    if (this.dbType === 'mysql' && this.pool) {
+      const [rows] = await this.pool.query<any[]>(
+        `SELECT br.*, 
+                COALESCE(b.title, br.book_title, 'كتاب') as book_title, 
+                COALESCE(b.barcode, br.book_barcode, '') as book_barcode, 
+                COALESCE(b.author, br.book_author, '') as book_author,
+                COALESCE(u.full_name, br.user_name, 'مستعير') as user_name, 
+                COALESCE(u.student_id, br.user_student_id, '') as user_student_id, 
+                COALESCE(u.grade_section, br.user_grade, '') as user_grade
+         FROM borrow_records br
+         LEFT JOIN books b ON br.book_id = b.id
+         LEFT JOIN users u ON br.user_id = u.id
+         ORDER BY br.id DESC
+         LIMIT ?`,
+        [limit]
+      );
+      return rows;
+    }
+    return this.localLoans.slice(0, limit).map((loan) => {
+      const user = this.localUsers.find((u) => u.id === loan.user_id || (u.student_id && u.student_id === loan.user_student_id));
+      const book = this.localBooks.find((b) => b.id === loan.book_id || (b.barcode && b.barcode === loan.book_barcode));
+      return {
+        ...loan,
+        user_name: loan.user_name || user?.full_name || 'مستعير',
+        user_student_id: loan.user_student_id || user?.student_id || '',
+        user_grade: loan.user_grade || user?.grade_section || '',
+        user_phone: loan.user_phone || user?.phone || '',
+        book_title: loan.book_title || book?.title || 'كتاب',
+        book_barcode: loan.book_barcode || book?.barcode || '',
+        book_author: loan.book_author || book?.author || '',
+      };
+    });
+  }
+
+  async getAllLoans(): Promise<DBBorrowRecord[]> {
+    await this.init();
+    if (this.dbType === 'mysql' && this.pool) {
+      const [rows] = await this.pool.query<any[]>(
+        `SELECT br.*, 
+                COALESCE(b.title, br.book_title, 'كتاب') as book_title, 
+                COALESCE(b.barcode, br.book_barcode, '') as book_barcode, 
+                COALESCE(b.author, br.book_author, '') as book_author,
+                COALESCE(u.full_name, br.user_name, 'مستعير') as user_name, 
+                COALESCE(u.student_id, br.user_student_id, '') as user_student_id, 
+                COALESCE(u.grade_section, br.user_grade, '') as user_grade
+         FROM borrow_records br
+         LEFT JOIN books b ON br.book_id = b.id
+         LEFT JOIN users u ON br.user_id = u.id
+         ORDER BY br.id DESC`
+      );
+      return rows;
+    }
+    return this.localLoans.map((loan) => {
+      const user = this.localUsers.find((u) => u.id === loan.user_id || (u.student_id && u.student_id === loan.user_student_id));
+      const book = this.localBooks.find((b) => b.id === loan.book_id || (b.barcode && b.barcode === loan.book_barcode));
+      return {
+        ...loan,
+        user_name: loan.user_name || user?.full_name || 'مستعير',
+        user_student_id: loan.user_student_id || user?.student_id || '',
+        user_grade: loan.user_grade || user?.grade_section || '',
+        user_phone: loan.user_phone || user?.phone || '',
+        book_title: loan.book_title || book?.title || 'كتاب',
+        book_barcode: loan.book_barcode || book?.barcode || '',
+        book_author: loan.book_author || book?.author || '',
+      };
+    });
+  }
+
+  // --- Dashboard Statistics ---
+  async getDashboardStats() {
+    await this.init();
+    const books = await this.getBooks();
+    const activeLoans = await this.getActiveLoans();
+    const patrons = await this.getPatrons();
+    const todayStr = new Date().toISOString().split('T')[0];
+
+    const totalTitles = books.length;
+    const totalCopies = books.reduce((acc, b) => acc + (Number(b.total_copies) || 1), 0);
+    const overdueLoans = activeLoans.filter((l) => l.due_date < todayStr || l.status === 'overdue').length;
+    const activeStudents = patrons.filter((p) => p.role === 'student' && p.active_loans_count > 0).length;
+
+    return {
+      total_titles: totalTitles,
+      total_copies: totalCopies,
+      active_loans: activeLoans.length,
+      overdue_loans: overdueLoans,
+      total_patrons: patrons.length,
+      active_students: activeStudents,
+      total_categories: this.localCategories.length
+    };
+  }
+
+  // --- Borrow Requests (طلبات الاستعارة المقدمة من الطلاب) ---
+  async createBorrowRequest(data: {
+    bookId: number;
+    userId: number;
+    notes?: string;
+    phone?: string;
+    civilId?: string;
+    loan_type?: 'external' | 'internal';
+  }): Promise<{ success: boolean; request?: DBBorrowRequest; error?: string }> {
+    await this.init();
+    const user = await this.getUserById(data.userId);
+    if (!user) return { success: false, error: 'المستخدم غير موجود في النظام' };
+    if (user.status === 'suspended') {
+      return { success: false, error: 'حساب موقوف حاليًا الرجاء مراجعة مسؤول المكتبة' };
+    }
+
+    if (user.role === 'search_only' || user.is_search_only) {
+      return { success: false, error: 'غير مصرح: هذا الحساب مخصص للبحث في الفهرس فقط ولا يمكنه تقديم طلبات استعارة.' };
+    }
+
+    // Update civil registry (student_id) if provided
+    const providedCivil = data.civilId?.trim() || user.student_id?.trim();
+    if (data.civilId && data.civilId.trim() && user.student_id !== data.civilId.trim()) {
+      user.student_id = data.civilId.trim();
+      if (this.dbType === 'mysql' && this.pool) {
+        await this.pool.query('UPDATE users SET student_id = ? WHERE id = ?', [data.civilId.trim(), user.id]);
+      } else {
+        this.saveLocalStore();
+      }
+    }
+
+    // Update mobile phone if provided
+    const providedPhone = data.phone?.trim() || user.phone?.trim();
+    if (data.phone && data.phone.trim() && user.phone !== data.phone.trim()) {
+      user.phone = data.phone.trim();
+      if (this.dbType === 'mysql' && this.pool) {
+        await this.pool.query('UPDATE users SET phone = ? WHERE id = ?', [data.phone.trim(), user.id]);
+      } else {
+        this.saveLocalStore();
+      }
+    }
+
+    // Require civil ID for student when requesting borrow
+    if (!providedCivil && !user.student_id) {
+      return { success: false, error: 'يلزم إدخال السجل المدني للتوثيق قبل إرسال طلب الاستعارة' };
+    }
+
+    const book = await this.getBookById(data.bookId);
+    if (!book) return { success: false, error: 'الكتاب المطلوب غير موجود في فهرس المكتبة' };
+
+    // Check if user already has an active pending request for this exact book
+    const existingPending = this.localRequests.find(
+      (r) => r.user_id === data.userId && r.book_id === data.bookId && r.status === 'pending'
+    );
+    if (existingPending) {
+      return { success: false, error: 'لديك طلب استعارة معلق بالفعل لهذا الكتاب بانتظار مراجعة المشرف' };
+    }
+
+    // Check active loans count
+    const activeLoans = (await this.getPatronLoans(data.userId)).filter(
+      (l) => l.status === 'active' || l.status === 'overdue' || l.status === 'renewed'
+    );
+    if (activeLoans.length >= (user.max_borrow_limit || 3)) {
+      return {
+        success: false,
+        error: `لقد بلغت الحد الأقصى للإعارة المسموح به (${user.max_borrow_limit || 3} كتب). يرجى إعادة الكتب المعارة لديك أولاً.`
+      };
+    }
+
+    const finalLoanType = data.loan_type === 'internal' ? 'internal' : 'external';
+    const newReq: DBBorrowRequest = {
+      id: this.localRequests.length > 0 ? Math.max(...this.localRequests.map((r) => r.id)) + 1 : 1,
+      book_id: book.id,
+      book_title: book.title,
+      book_barcode: book.barcode,
+      book_author: book.author,
+      book_cover_url: book.cover_url,
+      loan_type: finalLoanType,
+      available_copies: book.available_copies,
+      total_copies: book.total_copies,
+      shelf_location: book.shelf_location,
+      user_id: user.id,
+      user_name: user.full_name,
+      user_student_id: user.student_id || providedCivil || '',
+      user_grade: user.grade_section || '',
+      user_phone: user.phone || providedPhone || '',
+      request_date: new Date().toISOString(),
+      status: 'pending',
+      notes: data.notes || ''
+    };
+
+    this.localRequests.unshift(newReq);
+    this.saveLocalStore();
+
+    // Log request creation
+    this.addLog({
+      action_type: 'borrow_request_created',
+      actor_id: user.id,
+      actor_name: user.full_name,
+      actor_role: user.role,
+      actor_identifier: user.student_id || user.username,
+      target_type: 'request',
+      target_id: newReq.id,
+      target_title: book.title,
+      details: {
+        loan_type: finalLoanType,
+        loan_type_label: finalLoanType === 'internal' ? 'استعارة داخلية (قاعة المكتبة)' : 'استعارة خارجية',
+        borrower_name: user.full_name,
+        borrower_id: user.student_id || user.id,
+        borrower_role: user.role === 'student' ? 'طالب' : user.role === 'teacher' ? 'معلم' : user.role,
+        borrower_phone: providedPhone,
+        borrower_grade: user.grade_section,
+        book_title: book.title,
+        book_barcode: book.barcode,
+        book_shelf: book.shelf_location,
+        book_category: book.category_name,
+        request_created_at: newReq.request_date,
+        summary: `قدم المستعير ${user.full_name} طلب ${finalLoanType === 'internal' ? 'استعارة داخلية (قراءة في قاعة المكتبة)' : 'استعارة خارجية'} لكتاب "${book.title}" (باركود: ${book.barcode}).`
+      }
+    }).catch(() => {});
+
+    return { success: true, request: newReq };
+  }
+
+  async getBorrowRequests(status?: string): Promise<DBBorrowRequest[]> {
+    await this.init();
+    let list = this.localRequests;
+    if (status && status !== 'all') {
+      list = this.localRequests.filter((r) => r.status === status);
+    }
+    return list.map((r) => {
+      const book = this.localBooks.find((b) => b.id === r.book_id || b.barcode === r.book_barcode);
+      return {
+        ...r,
+        available_copies: book ? book.available_copies : (r.available_copies ?? 0),
+        total_copies: book ? book.total_copies : (r.total_copies ?? 1),
+        shelf_location: book ? book.shelf_location : r.shelf_location,
+      };
+    });
+  }
+
+  async getStudentBorrowRequests(userId: number): Promise<DBBorrowRequest[]> {
+    await this.init();
+    return this.localRequests
+      .filter((r) => r.user_id === userId)
+      .map((r) => {
+        const book = this.localBooks.find((b) => b.id === r.book_id || b.barcode === r.book_barcode);
+        return {
+          ...r,
+          available_copies: book ? book.available_copies : (r.available_copies ?? 0),
+          total_copies: book ? book.total_copies : (r.total_copies ?? 1),
+          shelf_location: book ? book.shelf_location : r.shelf_location,
+        };
+      });
+  }
+
+  async approveBorrowRequest(
+    requestId: number,
+    processedBy = 'مشرف المكتبة',
+    days?: number,
+    callerRole: 'admin' | 'manager' | 'librarian' = 'manager',
+    callerId?: number,
+    overrideLoanType?: 'external' | 'internal'
+  ): Promise<{ success: boolean; loan?: DBBorrowRecord; error?: string }> {
+    await this.init();
+    const req = this.localRequests.find((r) => r.id === requestId);
+    if (!req) return { success: false, error: 'طلب الاستعارة غير موجود' };
+    if (req.status !== 'pending') {
+      return { success: false, error: `الطلب تمت معالجته مسبقاً بحالة: ${req.status}` };
+    }
+
+    const book = await this.getBookById(req.book_id);
+    if (!book || book.available_copies <= 0) {
+      return { success: false, error: 'عذراً، لا توجد نسخ متوفرة حالياً من هذا الكتاب لإتمام الإعارة' };
+    }
+
+    const finalLoanType = overrideLoanType || req.loan_type || 'external';
+    const finalDays = days !== undefined ? days : (finalLoanType === 'internal' ? 0 : 14);
+
+    // Process checkout loan
+    const loanResult = await this.borrowBook(
+      book.barcode,
+      req.user_student_id || req.user_id,
+      finalDays,
+      processedBy,
+      req.user_phone,
+      callerRole,
+      callerId,
+      false, // don't duplicate direct borrow log since we log approveBorrowRequest with full metadata below
+      finalLoanType
+    );
+
+    if (!loanResult.success) {
+      return { success: false, error: loanResult.message };
+    }
+
+    req.status = 'approved';
+    req.processed_by = processedBy;
+    req.processed_at = new Date().toISOString();
+    this.saveLocalStore();
+
+    // Log request approval with full details requested by user:
+    // (من المستعير، من المعير، ايش الكتاب، متى انشئ طلب الاستعارة، متى تم قبول طلب الاستعارة)
+    this.addLog({
+      action_type: 'borrow_request_approved',
+      actor_id: callerId,
+      actor_name: processedBy,
+      actor_role: callerRole,
+      target_type: 'request',
+      target_id: req.id,
+      target_title: book.title,
+      details: {
+        loan_type: finalLoanType,
+        loan_type_label: finalLoanType === 'internal' ? 'استعارة داخلية (قاعة المكتبة)' : 'استعارة خارجية',
+        borrower_name: req.user_name,
+        borrower_id: req.user_student_id || req.user_id,
+        borrower_role: 'طالب',
+        borrower_phone: req.user_phone,
+        borrower_grade: req.user_grade,
+        lender_name: processedBy,
+        lender_role: callerRole,
+        book_title: book.title,
+        book_barcode: book.barcode,
+        book_shelf: book.shelf_location,
+        book_category: book.category_name,
+        request_created_at: req.request_date,
+        request_approved_at: req.processed_at,
+        loan_days: finalDays,
+        due_date: loanResult.record?.due_date,
+        summary: `قام المعير (${processedBy}) باعتماد وقبول طلب ال${finalLoanType === 'internal' ? 'استعارة الداخلية (قاعة المكتبة)' : 'استعارة الخارجية'} لكتاب "${book.title}" للطالب "${req.user_name}". تاريخ إنشاء الطلب: ${req.request_date.split('T')[0]} وتاريخ الاعتماد: ${req.processed_at.split('T')[0]}.`
+      }
+    }).catch(() => {});
+
+    return { success: true, loan: loanResult.record };
+  }
+
+  async rejectBorrowRequest(
+    requestId: number,
+    rejectReason: string,
+    processedBy = 'مشرف المكتبة',
+    callerRole: 'admin' | 'manager' | 'librarian' = 'manager',
+    callerId?: number
+  ): Promise<{ success: boolean; error?: string }> {
+    await this.init();
+    const req = this.localRequests.find((r) => r.id === requestId);
+    if (!req) return { success: false, error: 'طلب الاستعارة غير موجود' };
+    req.status = 'rejected';
+    req.reject_reason = rejectReason || 'تم الاعتذار عن الطلب لعدم توفر النسخة حالياً أو تجاوز الحد';
+    req.processed_by = processedBy;
+    req.processed_at = new Date().toISOString();
+    this.saveLocalStore();
+
+    this.addLog({
+      action_type: 'borrow_request_rejected',
+      actor_id: callerId,
+      actor_name: processedBy,
+      actor_role: callerRole,
+      target_type: 'request',
+      target_id: req.id,
+      target_title: req.book_title,
+      details: {
+        borrower_name: req.user_name,
+        borrower_id: req.user_student_id || req.user_id,
+        borrower_role: 'طالب',
+        borrower_phone: req.user_phone,
+        borrower_grade: req.user_grade,
+        lender_name: processedBy,
+        lender_role: callerRole,
+        book_title: req.book_title,
+        book_barcode: req.book_barcode,
+        request_created_at: req.request_date,
+        request_rejected_at: req.processed_at,
+        rejection_reason: req.reject_reason,
+        summary: `رفض المعير (${processedBy}) طلب استعارة كتاب "${req.book_title}" للطالب "${req.user_name}". السبب: ${req.reject_reason}`
+      }
+    }).catch(() => {});
+
+    return { success: true };
+  }
+
+  // --- Supervisor Alerts (خانة تنبيهات المشرف للإشعارات المهمة) ---
+  async getSupervisorAlerts() {
+    await this.init();
+    const pendingRequests = this.localRequests.filter((r) => r.status === 'pending');
+    const activeLoans = await this.getActiveLoans();
+    const todayStr = new Date().toISOString().split('T')[0];
+    const overdueLoans = activeLoans.filter((l) => l.due_date < todayStr || l.status === 'overdue');
+    const books = await this.getBooks();
+    const lowStockBooks = books.filter((b) => b.available_copies <= 1);
+    const patrons = await this.getPatrons();
+    const suspendedStudents = patrons.filter((p) => p.status === 'suspended');
+
+    const alerts: Array<{
+      id: string;
+      type: 'borrow_request' | 'overdue_loan' | 'low_stock' | 'patron_issue';
+      severity: 'urgent' | 'warning' | 'info';
+      title: string;
+      message: string;
+      timestamp: string;
+      metadata: any;
+    }> = [];
+
+    // 1. Pending Borrow Requests (عاجل للمشرف)
+    for (const req of pendingRequests) {
+      alerts.push({
+        id: `req-${req.id}`,
+        type: 'borrow_request',
+        severity: 'urgent',
+        title: `طلب استعارة جديد ينتظر المراجعة والاعتماد (#${req.id})`,
+        message: `الطالب: ${req.user_name} (الصف: ${req.user_grade}) طلب استعارة كتاب: "${req.book_title}"`,
+        timestamp: req.request_date,
+        metadata: req
+      });
+    }
+
+    // 2. Overdue loans
+    for (const loan of overdueLoans) {
+      alerts.push({
+        id: `overdue-${loan.id}`,
+        type: 'overdue_loan',
+        severity: 'urgent',
+        title: `تأخير في إعادة كتاب (${loan.book_title})`,
+        message: `المستعير ${loan.user_name} (${loan.user_grade}) تجاوز موعد التسليم المحدد (${loan.due_date}). إعارة رقم: #${loan.id}`,
+        timestamp: loan.due_date,
+        metadata: loan
+      });
+    }
+
+    // 3. Low stock books
+    for (const book of lowStockBooks) {
+      alerts.push({
+        id: `stock-${book.id}`,
+        type: 'low_stock',
+        severity: book.available_copies === 0 ? 'warning' : 'info',
+        title: book.available_copies === 0 ? `نفاد نسخ الكتاب: ${book.title}` : `نسخة وحيدة متبقية: ${book.title}`,
+        message: `المتوفر حالياً بالمكتبة: ${book.available_copies} من أصل ${book.total_copies} نسخ. موقع الرف: ${book.shelf_location || 'جناح الكتب'}`,
+        timestamp: new Date().toISOString(),
+        metadata: book
+      });
+    }
+
+    // 4. Suspended student accounts
+    for (const patron of suspendedStudents) {
+      alerts.push({
+        id: `patron-${patron.id}`,
+        type: 'patron_issue',
+        severity: 'warning',
+        title: `تنبيه: حساب مستعير موقوف عن الاستعارة (${patron.full_name})`,
+        message: `اسم المستخدم: ${patron.username || patron.student_id} - الصف والشعبة: ${patron.grade_section}`,
+        timestamp: patron.created_at,
+        metadata: patron
+      });
+    }
+
+    return {
+      counts: {
+        total: alerts.length,
+        urgent: alerts.filter((a) => a.severity === 'urgent').length,
+        pending_requests: pendingRequests.length,
+        overdue_loans: overdueLoans.length,
+        low_stock: lowStockBooks.length,
+        suspended_patrons: suspendedStudents.length
+      },
+      alerts
+    };
+  }
+
+  // --- Settings ---
+  async getSettings() {
+    await this.init();
+    return this.localSettings;
+  }
+
+  async updateSettings(
+    settings: Record<string, string>,
+    callerInfo?: { name?: string; role?: any; id?: number }
+  ) {
+    await this.init();
+    if (callerInfo && (callerInfo.role === 'librarian' || (callerInfo.role !== 'admin' && callerInfo.role !== 'manager' && callerInfo.role !== 'system'))) {
+      throw new Error('غير مصرح لأمين المكتبة بتعديل إعدادات النظام والمكتبة. الصلاحية للمشرف العام ومدير المكتبة فقط.');
+    }
+    this.localSettings = { ...this.localSettings, ...settings };
+    this.saveLocalStore();
+
+    if (callerInfo) {
+      this.addLog({
+        action_type: 'settings_updated',
+        actor_id: callerInfo.id,
+        actor_name: callerInfo.name || 'المشرف العام',
+        actor_role: callerInfo.role && callerInfo.role !== 'system' ? callerInfo.role : 'admin',
+        target_type: 'system',
+        details: {
+          summary: `تم تحديث وضبط إعدادات وقواعد المكتبة بواسطة (${callerInfo.name || 'المشرف العام'}).`
+        }
+      }).catch(() => {});
+    }
+
+    return this.localSettings;
+  }
+
+  async restoreBackup(backupData: any, callerInfo?: { name?: string; role?: any; id?: number }) {
+    await this.init();
+    if (!backupData || typeof backupData !== 'object') {
+      throw new Error('ملف النسخة الاحتياطية غير صالح أو تالف');
+    }
+
+    let restoredBooks = 0;
+    let restoredCategories = 0;
+    let restoredLoans = 0;
+    let restoredRequests = 0;
+
+    if (Array.isArray(backupData.books) && backupData.books.length > 0) {
+      this.localBooks = backupData.books;
+      restoredBooks = backupData.books.length;
+    }
+    if (Array.isArray(backupData.categories) && backupData.categories.length > 0) {
+      this.localCategories = backupData.categories;
+      restoredCategories = backupData.categories.length;
+    }
+    if (Array.isArray(backupData.loans)) {
+      this.localLoans = backupData.loans;
+      restoredLoans = backupData.loans.length;
+    }
+    if (Array.isArray(backupData.requests)) {
+      this.localRequests = backupData.requests;
+      restoredRequests = backupData.requests.length;
+    }
+    if (backupData.settings && typeof backupData.settings === 'object') {
+      this.localSettings = { ...this.localSettings, ...backupData.settings };
+    }
+    const patronsList = Array.isArray(backupData.patrons) ? backupData.patrons : (Array.isArray(backupData.users) ? backupData.users : []);
+    let restoredPatrons = 0;
+    if (patronsList.length > 0) {
+      for (const p of patronsList) {
+        const idx = this.localUsers.findIndex((u) => u.id === p.id || (u.student_id && u.student_id === p.student_id) || (u.username && u.username === p.username));
+        if (idx >= 0) {
+          this.localUsers[idx] = { ...this.localUsers[idx], ...p };
+        } else {
+          this.localUsers.push(p);
+        }
+        restoredPatrons++;
+      }
+    }
+
+    this.saveLocalStore();
+
+    if (callerInfo) {
+      this.addLog({
+        action_type: 'settings_updated',
+        actor_id: callerInfo.id,
+        actor_name: callerInfo.name || 'المشرف العام',
+        actor_role: callerInfo.role && callerInfo.role !== 'system' ? callerInfo.role : 'admin',
+        target_type: 'system',
+        details: {
+          summary: `تمت استعادة نسخة احتياطية للنظام بواسطة (${callerInfo.name || 'المشرف العام'}). الكتب: ${restoredBooks}، التصنيفات: ${restoredCategories}، الإعارات: ${restoredLoans}، المستعيرون: ${restoredPatrons}.`
+        }
+      }).catch(() => {});
+    }
+
+    return {
+      success: true,
+      restoredBooks,
+      restoredCategories,
+      restoredLoans,
+      restoredRequests,
+      restoredPatrons,
+      settings: this.localSettings,
+    };
+  }
+
+  // --- Kiosk Devices Management (Hardware & Multi-Storage Session Lock) ---
+  async registerKioskDevice(
+    deviceId: string,
+    userId: number,
+    ip?: string,
+    userAgent?: string
+  ): Promise<DBKioskDevice | null> {
+    await this.init();
+    const user = await this.getUserById(userId);
+    if (!user) return null;
+
+    const existingIndex = this.localKioskDevices.findIndex((d) => d.device_id === deviceId);
+    const now = new Date().toISOString();
+    const record: DBKioskDevice = {
+      device_id: deviceId,
+      user_id: user.id,
+      username: user.username,
+      user_full_name: user.full_name,
+      ip: ip || (existingIndex >= 0 ? this.localKioskDevices[existingIndex].ip : undefined),
+      user_agent: userAgent,
+      registered_at: existingIndex >= 0 ? this.localKioskDevices[existingIndex].registered_at : now,
+      last_seen_at: now,
+      active: true,
+    };
+
+    if (existingIndex >= 0) {
+      this.localKioskDevices[existingIndex] = record;
+    } else {
+      this.localKioskDevices.push(record);
+    }
+    this.saveLocalStore();
+    return record;
+  }
+
+  async getKioskDevice(deviceId?: string, ip?: string): Promise<DBKioskDevice | null> {
+    await this.init();
+    this.reloadLocalStore();
+    if (deviceId) {
+      const found = this.localKioskDevices.find((d) => d.device_id === deviceId && d.active);
+      if (found) {
+        found.last_seen_at = new Date().toISOString();
+        if (ip) found.ip = ip;
+        return found;
+      }
+    }
+    if (ip && ip !== '127.0.0.1' && ip !== '::1') {
+      const foundByIp = this.localKioskDevices.find((d) => d.ip === ip && d.active);
+      if (foundByIp) {
+        foundByIp.last_seen_at = new Date().toISOString();
+        return foundByIp;
+      }
+    }
+    return null;
+  }
+
+  async deactivateKioskDevice(deviceId?: string, ip?: string): Promise<boolean> {
+    await this.init();
+    let updated = false;
+    for (const d of this.localKioskDevices) {
+      if ((deviceId && d.device_id === deviceId) || (ip && d.ip === ip)) {
+        d.active = false;
+        updated = true;
+      }
+    }
+    if (updated) {
+      this.saveLocalStore();
+    }
+    return updated;
+  }
+
+  async getActiveKiosks(): Promise<DBKioskDevice[]> {
+    await this.init();
+    this.reloadLocalStore();
+    return this.localKioskDevices.filter((d) => d.active);
+  }
+}
+
+export const db = new DatabaseManager();

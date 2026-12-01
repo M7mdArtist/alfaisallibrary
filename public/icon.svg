@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1e3a8a" />
+      <stop offset="50%" stop-color="#1d4ed8" />
+      <stop offset="100%" stop-color="#0f172a" />
+    </linearGradient>
+    <linearGradient id="goldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fbbf24" />
+      <stop offset="100%" stop-color="#d97706" />
+    </linearGradient>
+    <linearGradient id="pageGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" />
+      <stop offset="100%" stop-color="#f1f5f9" />
+    </linearGradient>
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="8" stdDeviation="12" flood-color="#000000" flood-opacity="0.35" />
+    </filter>
+  </defs>
+
+  <!-- Background rounded squircle -->
+  <rect width="512" height="512" rx="100" fill="url(#bgGrad)" />
+
+  <!-- Outer subtle ring -->
+  <circle cx="256" cy="256" r="215" fill="none" stroke="#60a5fa" stroke-width="3" stroke-dasharray="12 8" opacity="0.4" />
+
+  <!-- Main Open Book Icon -->
+  <g filter="url(#shadow)" transform="translate(0, 15)">
+    <!-- Book Spine & Shadow Base -->
+    <path d="M 256 345 L 256 185" stroke="#94a3b8" stroke-width="4" stroke-linecap="round" />
+    
+    <!-- Left Page -->
+    <path d="M 256 195 C 220 175 160 175 110 190 C 102 192 98 198 98 206 L 98 335 C 98 344 106 350 114 348 C 160 335 220 338 256 355 Z" 
+          fill="url(#pageGrad)" stroke="#cbd5e1" stroke-width="3" />
+    
+    <!-- Right Page -->
+    <path d="M 256 195 C 292 175 352 175 402 190 C 410 192 414 198 414 206 L 414 335 C 414 344 406 350 398 348 C 352 335 292 338 256 355 Z" 
+          fill="url(#pageGrad)" stroke="#cbd5e1" stroke-width="3" />
+
+    <!-- Left Page Lines -->
+    <line x1="130" y1="230" x2="230" y2="225" stroke="#94a3b8" stroke-width="4" stroke-linecap="round" />
+    <line x1="130" y1="260" x2="230" y2="255" stroke="#94a3b8" stroke-width="4" stroke-linecap="round" />
+    <line x1="130" y1="290" x2="210" y2="285" stroke="#94a3b8" stroke-width="4" stroke-linecap="round" />
+
+    <!-- Right Page Lines -->
+    <line x1="282" y1="225" x2="382" y2="230" stroke="#94a3b8" stroke-width="4" stroke-linecap="round" />
+    <line x1="282" y1="255" x2="382" y2="260" stroke="#94a3b8" stroke-width="4" stroke-linecap="round" />
+    <line x1="302" y1="285" x2="382" y2="290" stroke="#94a3b8" stroke-width="4" stroke-linecap="round" />
+
+    <!-- Torch / Knowledge Flame at Top -->
+    <path d="M 256 115 C 242 140 236 155 245 170 C 250 178 256 182 256 182 C 256 182 262 178 267 170 C 276 155 270 140 256 115 Z" 
+          fill="url(#goldGrad)" filter="url(#shadow)" />
+    <circle cx="256" cy="158" r="5" fill="#fef3c7" />
+
+    <!-- Small Bookmark Ribbon -->
+    <path d="M 250 350 L 250 395 L 256 388 L 262 395 L 262 350 Z" fill="#ef4444" />
+  </g>
+
+  <!-- Faisal High School Academic Badge / Star -->
+  <circle cx="256" cy="425" r="16" fill="url(#goldGrad)" />
+  <path d="M 256 415 L 259 422 L 266 423 L 261 428 L 262 435 L 256 431 L 250 435 L 251 428 L 246 423 L 253 422 Z" fill="#ffffff" />
+</svg>

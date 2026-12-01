@@ -1,0 +1,1602 @@
+import express from 'express';
+import path from 'path';
+import bcrypt from 'bcryptjs';
+import dotenv from 'dotenv';
+import { createServer as createViteServer } from 'vite';
+import { db } from './server/db.ts';
+import { searchBestBookCover } from './server/coverFinder.ts';
+
+import crypto from 'crypto';
+import { sendDiscordNotification } from './server/discordService.ts';
+import {
+  validateBotAccess,
+  setupGuildChannels,
+  sendBotChannelMessage
+} from './server/discordBotService.ts';
+dotenv.config();
+
+// Secure Server Session Secret for tamper-proof caller tokens
+const SERVER_SESSION_SECRET = process.env.SESSION_SECRET || 'koha_school_library_sec_sig_2026';
+
+export function createSecureAuthToken(userId: number, role: string, username: string): string {
+  const payload = `${userId}:${role}:${username}:${Date.now()}`;
+  const sig = crypto.createHmac('sha256', SERVER_SESSION_SECRET).update(payload).digest('hex');
+  return Buffer.from(`${payload}:${sig}`).toString('base64');
+}
+
+export function verifySecureAuthToken(tokenStr?: string): { userId: number; role: string; username: string } | null {
+  if (!tokenStr) return null;
+  try {
+    const raw = Buffer.from(tokenStr, 'base64').toString('utf-8');
+    const parts = raw.split(':');
+    if (parts.length < 5) return null;
+    const [userIdStr, role, username, timestampStr, sig] = parts;
+    const payload = `${userIdStr}:${role}:${username}:${timestampStr}`;
+    const expectedSig = crypto.createHmac('sha256', SERVER_SESSION_SECRET).update(payload).digest('hex');
+    if (crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expectedSig))) {
+      return { userId: Number(userIdStr), role, username };
+    }
+  } catch {}
+  return null;
+}
+
+async function startServer() {
+  const app = express();
+  const PORT = 3000;
+
+  app.use(express.json({ limit: '50mb' }));
+  app.use(express.urlencoded({ extended: true, limit: '50mb' }));
+
+  // Initialize Database
+  try {
+    await db.init();
+  } catch (e) {
+    console.error('Initial DB connect error:', e);
+  }
+
+  // --- API Routes ---
+
+  // System and Database Status
+  const getStatusHandler = (req: any, res: any) => {
+    res.json({
+      status: 'ok',
+      ...db.getStatus(),
+      time: new Date().toISOString()
+    });
+  };
+  app.get('/api/status', getStatusHandler);
+  app.get('/api/db-status', getStatusHandler);
+
+  // Helper to extract authoritative caller info with anti-spoofing verification
+  const getCaller = (req: any) => {
+    // 1. Check for cryptographically signed authorization token (Bearer token or x-auth-token)
+    const authHeader = req.headers['authorization'] as string;
+    const tokenFromHeader = (authHeader && authHeader.startsWith('Bearer ')) ? authHeader.substring(7) : (req.headers['x-auth-token'] as string);
+    const verifiedToken = verifySecureAuthToken(tokenFromHeader);
+
+    let rawRole = (req.headers['x-caller-role'] as string) || req.body?.caller_role || req.query?.caller_role;
+    let name = '';
+    const rawHeaderName = req.headers['x-caller-name'] as string;
+    if (rawHeaderName) {
+      try {
+        name = decodeURIComponent(rawHeaderName);
+      } catch {
+        name = rawHeaderName;
+      }
+    }
+    if (!name) {
+      name = (req.body?.processedBy || req.body?.caller_name || req.body?.full_name || req.query?.caller_name) || '';
+    }
+    const usernameHeader = req.headers['x-caller-username'] as string;
+    if (!name && usernameHeader) {
+      try {
+        name = decodeURIComponent(usernameHeader);
+      } catch {
+        name = usernameHeader;
+      }
+    }
+    let id = req.headers['x-caller-id'] ? Number(req.headers['x-caller-id']) : (req.body?.caller_id ? Number(req.body?.caller_id) : undefined);
+
+    // If verified token exists, it overrides any unverified spoofed header
+    if (verifiedToken) {
+      id = verifiedToken.userId;
+      rawRole = verifiedToken.role;
+    }
+
+    // Anti-Spoofing & Stealth Guard:
+    // If a request claims to be 'admin', we MUST verify against database records
+    let userFromDb: any = null;
+    if (id || usernameHeader || (verifiedToken && verifiedToken.userId)) {
+      userFromDb = db.getUserSync(id || usernameHeader || (verifiedToken && verifiedToken.userId));
+      if (userFromDb) {
+        // Enforce the real role from DB!
+        rawRole = userFromDb.role;
+        name = userFromDb.full_name || userFromDb.username;
+        id = userFromDb.id;
+      }
+    }
+
+    // If caller claims role === 'admin' but no valid verified admin user is found, downgrade immediately to 'student'
+    if (rawRole === 'admin') {
+      if (!userFromDb || userFromDb.role !== 'admin') {
+        rawRole = 'student';
+      }
+    }
+
+    const role = (rawRole || 'system') as any;
+    if (!name) {
+      if (role === 'admin') name = 'المشرف العام';
+      else if (role === 'manager') name = 'مسؤول المكتبة';
+      else if (role === 'librarian') name = 'أمين المكتبة';
+      else if (role === 'teacher') name = 'معلم';
+      else if (role === 'student') name = 'طالب';
+      else name = 'النظام';
+    }
+
+    return { role, name, id };
+  };
+
+  // Auth: System Setup Status
+  app.get('/api/auth/system-status', async (req, res) => {
+    try {
+      const users = await db.getPatrons(undefined, 'admin');
+      const books = await db.getBooks();
+      res.json({
+        totalUsers: users.length,
+        totalBooks: books.length,
+        hasStaff: users.some((u) => u.role === 'admin' || u.role === 'librarian'),
+      });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // Auth: Login
+  app.post('/api/auth/login', async (req, res) => {
+    try {
+      const { username, password } = req.body;
+      if (!username || !password) {
+        return res.status(400).json({ error: 'اسم المستخدم وكلمة المرور مطلوبان' });
+      }
+
+      let user = await db.getUserByUsername(username);
+      if (!user) {
+        user = await db.getUserByBarcodeOrStudentId(username);
+      }
+
+      if (!user) {
+        return res.status(401).json({ error: 'اسم المستخدم أو كلمة المرور غير صحيحة' });
+      }
+
+      if (user.status === 'suspended') {
+        return res.status(403).json({ error: 'الحساب موقوف حاليًا الرجاء مراجعة مسؤول المكتبة' });
+      }
+
+      if (user.login_enabled === false) {
+        return res.status(403).json({
+          error: 'حسابك غير مفعّل لتسجيل الدخول حالياً. يرجى مراجعة إدارة المكتبة لتحديد بيانات الدخول من قائمة تنظيم حسابات الطلبة.'
+        });
+      }
+
+      const isMatch = await bcrypt.compare(password, user.password_hash);
+      if (!isMatch) {
+        return res.status(401).json({ error: 'اسم المستخدم أو كلمة المرور غير صحيحة' });
+      }
+
+      // Log login event
+      db.addLog({
+        action_type: 'user_login',
+        actor_id: user.id,
+        actor_name: user.full_name,
+        actor_role: user.role,
+        actor_identifier: user.username,
+        target_type: 'user',
+        target_id: user.id,
+        target_title: user.full_name,
+        details: {
+          summary: `تسجيل دخول ناجح إلى النظام: ${user.full_name} (${user.role === 'admin' ? 'مشرف عام' : user.role === 'manager' ? 'مسؤول مكتبة' : user.role === 'librarian' ? 'موظف إعارة' : user.role === 'teacher' ? 'معلم' : 'طالب'}).`
+        }
+      }).catch(() => {});
+
+      // Safe user object (exclude password hash)
+      const { password_hash, ...safeUser } = user;
+
+      // If user is search-only account, bind device as Kiosk
+      if (user.is_search_only || user.role === 'search_only') {
+        const clientIp = (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() || req.ip;
+        const userAgent = req.headers['user-agent'] || '';
+        const deviceId = req.body.device_id || `KIOSK-${Date.now()}-${Math.random().toString(36).substring(2, 8)}`;
+
+        await db.registerKioskDevice(deviceId, user.id, clientIp, userAgent);
+        res.setHeader(
+          'Set-Cookie',
+          `kiosk_device_id=${encodeURIComponent(deviceId)}; Path=/; Max-Age=315360000; SameSite=Lax`
+        );
+        const token = createSecureAuthToken(user.id, user.role, user.username);
+        return res.json({ success: true, user: safeUser, token, isKiosk: true, deviceId });
+      }
+
+      const token = createSecureAuthToken(user.id, user.role, user.username);
+      res.json({ success: true, user: safeUser, token });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // Auth: Register / Add User (Strict RBAC)
+  app.post('/api/auth/register', async (req, res) => {
+    try {
+      let { username, password, full_name, student_id, grade_section, phone, email, role, login_enabled, is_search_only } = req.body;
+      const callerRole = (req.headers['x-caller-role'] as string) || (req.body.caller_role as string);
+
+      if (!full_name || !String(full_name).trim()) {
+        return res.status(400).json({ error: 'الاسم الكامل للمستعير مطلوب' });
+      }
+
+      const isStaffCaller = callerRole === 'admin' || callerRole === 'manager' || callerRole === 'librarian';
+      const hasExplicitPassword = Boolean(password && String(password).trim().length > 0);
+      const hasExplicitUsername = Boolean(username && String(username).trim().length > 0);
+
+      // Determine login_enabled status
+      // If staff registers an account without password or username, login is disabled until edited in PatronsModule!
+      let isLoginEnabled = true;
+      if (login_enabled !== undefined) {
+        isLoginEnabled = Boolean(login_enabled);
+      } else if (!hasExplicitPassword || !hasExplicitUsername) {
+        if (isStaffCaller) {
+          isLoginEnabled = false;
+        } else {
+          return res.status(400).json({ error: 'يرجى إدخال اسم المستخدم وكلمة المرور' });
+        }
+      }
+
+      // Generate identifier and username if missing
+      const baseNum = (phone || student_id || '').trim().replace(/[^0-9]/g, '');
+      const defaultId = baseNum ? (baseNum.startsWith('1') || baseNum.startsWith('2') ? baseNum : `std_${baseNum}`) : `std_${Date.now().toString().slice(-6)}`;
+      const identifier = (username || student_id || defaultId).trim();
+      username = (username || identifier).trim();
+
+      // Check if there is any active staff in the system
+      const allPatrons = await db.getPatrons(undefined, 'admin');
+      const hasAnyStaff = allPatrons.some((u) => u.role === 'admin' || u.role === 'manager' || u.role === 'librarian');
+
+      // Strict Security Rule: Admin accounts (مشرف عام) can ONLY be created via the terminal script (create-admin.sh).
+      // Web UI cannot create admin accounts under any condition!
+      if (role === 'admin') {
+        return res.status(403).json({
+          error: 'عذراً: حساب المشرف العام يتم إنشاؤه وتفعيله فقط عن طريق سكريبت الخادم (create-admin.sh) وليس من الواجهة.'
+        });
+      }
+
+      let userRole: 'admin' | 'manager' | 'librarian' | 'teacher' | 'student' = 'student';
+
+      if (role === 'manager') {
+        // If there's already staff in the system, require admin or manager privileges
+        if (hasAnyStaff && callerRole !== 'admin' && callerRole !== 'manager') {
+          return res.status(403).json({ error: 'غير مصرح: إضافة رتبة مسؤول تتطلب صلاحية المشرف العام أو مسؤول المكتبة.' });
+        }
+        userRole = 'manager';
+      } else if (role === 'librarian') {
+        // If there's already staff in the system, require staff privileges
+        if (hasAnyStaff && callerRole !== 'admin' && callerRole !== 'manager' && callerRole !== 'librarian') {
+          return res.status(403).json({ error: 'غير مصرح: إضافة أمين مكتبة تتطلب صلاحية إدارية.' });
+        }
+        userRole = 'librarian';
+      } else if (role === 'teacher') {
+        userRole = 'teacher';
+      } else {
+        userRole = 'student';
+      }
+
+      const existing = (await db.getUserByUsername(username)) || (await db.getUserByBarcodeOrStudentId(identifier));
+      if (existing) {
+        return res.status(400).json({ error: 'اسم المستخدم مسجل مسبقاً في النظام' });
+      }
+
+      let passwordHash: string;
+      if (hasExplicitPassword) {
+        passwordHash = await bcrypt.hash(password, 10);
+      } else {
+        // Locked dummy hash so login cannot succeed until configured
+        passwordHash = `LOCKED_NO_LOGIN_${Math.random().toString(36)}_${Date.now()}`;
+      }
+
+      const caller = getCaller(req);
+
+      const isStaffRole = userRole === 'manager' || userRole === 'librarian';
+      const newUser = await db.createUser({
+        username,
+        password_hash: passwordHash,
+        full_name: full_name.trim(),
+        student_id: identifier,
+        barcode: isStaffRole ? identifier : undefined,
+        grade_section: grade_section || (userRole === 'manager' ? 'إدارة ومسؤولية المكتبة' : userRole === 'librarian' ? 'أمانة المكتبة' : 'الصف الأول - شعبة 1'),
+        phone,
+        email,
+        role: userRole,
+        max_borrow_limit: isStaffRole ? 20 : 50,
+        status: 'active',
+        login_enabled: isLoginEnabled,
+        is_search_only: Boolean(is_search_only)
+      }, caller);
+
+      const { password_hash, ...safeUser } = newUser;
+      res.json({ success: true, user: safeUser, message: 'تم إنشاء الحساب بنجاح!' });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // Books: List / Search
+  app.get('/api/books', async (req, res) => {
+    try {
+      const search = req.query.search as string;
+      const categoryId = req.query.category ? Number(req.query.category) : undefined;
+      const availableOnly = req.query.available === 'true';
+
+      const books = await db.getBooks(search, categoryId, availableOnly);
+      res.json(books);
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // Books: Search closest cover matching title
+  app.get('/api/books/search-cover', async (req, res) => {
+    try {
+      const title = (req.query.title as string) || '';
+      const author = (req.query.author as string) || '';
+      const category = (req.query.category as string) || '';
+      if (!title.trim()) {
+        return res.status(400).json({ error: 'عنوان الكتاب مطلوب للبحث عن الغلاف' });
+      }
+      const result = await searchBestBookCover(title, author, category);
+      res.json({ success: true, ...result });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // Books: Single
+  app.get('/api/books/:id', async (req, res) => {
+    try {
+      const book = await db.getBookById(Number(req.params.id));
+      if (!book) return res.status(404).json({ error: 'الكتاب غير موجود' });
+      res.json(book);
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // Books: Lookup by ID / ISBN / code
+  app.get('/api/books/lookup/:barcode', async (req, res) => {
+    try {
+      const book = await db.getBookByBarcode(req.params.barcode);
+      if (!book) return res.status(404).json({ error: 'لم يتم العثور على كتاب بهذا المعرف أو الـ ISBN' });
+      res.json(book);
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // Books: Create (Cataloging)
+  app.post('/api/books', async (req, res) => {
+    try {
+      const { title } = req.body;
+      if (!title || !title.trim()) {
+        return res.status(400).json({ error: 'عنوان الكتاب مطلوب' });
+      }
+      const caller = getCaller(req);
+      const author = req.body.author?.trim() || 'غير محدد';
+
+      // Automatically search and assign closest matching cover if not provided or generic
+      let coverUrl = req.body.cover_url?.trim();
+      if (!coverUrl || coverUrl.includes('photo-1544716278-ca5e3f4abd8c')) {
+        try {
+          const coverSearch = await searchBestBookCover(title, author, req.body.category_name);
+          coverUrl = coverSearch.coverUrl;
+        } catch {
+          // fallback handled inside createBook
+        }
+      }
+
+      const newBook = await db.createBook({ ...req.body, author, cover_url: coverUrl }, caller);
+      res.json({ success: true, book: newBook, message: 'تم فهرسة الكتاب وإضافته بنجاح إلى الفهرس الآلي.' });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // Books: Bulk Import from Google Sheets / CSV
+  app.post('/api/books/bulk-import', async (req, res) => {
+    try {
+      const { books } = req.body;
+      if (!Array.isArray(books) || books.length === 0) {
+        return res.status(400).json({ error: 'قائمة الكتب فارغة أو لم يتم استخراج أي بيانات صالحة' });
+      }
+
+      const caller = getCaller(req);
+      const result = await db.bulkCreateBooks(books, caller);
+      res.json({
+        success: true,
+        count: result.count,
+        errors: result.errors,
+        message: `تم استيراد وفهرسة ${result.count} كتاب بنجاح في نظام المكتبة.`
+      });
+    } catch (err: any) {
+      console.error('Bulk import error:', err);
+      res.status(500).json({ error: err.message || 'فشل استيراد الكتب إلى قاعدة البيانات' });
+    }
+  });
+
+  // Books: Update
+  app.put('/api/books/:id', async (req, res) => {
+    try {
+      const caller = getCaller(req);
+      const updated = await db.updateBook(Number(req.params.id), req.body, caller);
+      if (!updated) return res.status(404).json({ error: 'الكتاب غير موجود' });
+      res.json({ success: true, book: updated });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // Books: Delete
+  app.delete('/api/books/:id', async (req, res) => {
+    try {
+      const caller = getCaller(req);
+      const ok = await db.deleteBook(Number(req.params.id), caller);
+      res.json({ success: ok });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // Books: Clear All Books (Wipe catalog / start fresh)
+  app.post('/api/books/clear-all', async (req, res) => {
+    try {
+      const caller = getCaller(req);
+      if (caller.role !== 'admin' && caller.role !== 'manager' && caller.role !== 'librarian') {
+        return res.status(403).json({ error: 'غير مصرح: الكادر الإداري فقط يملك صلاحية تفريغ جميع الكتب.' });
+      }
+      const result = await db.clearAllBooks(caller);
+      res.json({
+        success: true,
+        count: result.count,
+        message: `تم تفريغ وحذف جميع الكتب من الفهرس بنجاح (تم مسح ${result.count} كتاب).`,
+      });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // Circulation: Borrow (Check-out)
+  const handleBorrowHandler = async (req: any, res: any) => {
+    try {
+      const bookBarcodeOrId = req.body.bookBarcodeOrId || req.body.book_barcode;
+      const userIdentifier = req.body.userIdentifier || req.body.student_id || req.body.userId;
+      const loanType = req.body.loan_type === 'internal' ? 'internal' : 'external';
+      const defaultDays = loanType === 'internal' ? 0 : 14;
+      const days = req.body.days !== undefined ? req.body.days : (req.body.loan_days !== undefined ? req.body.loan_days : defaultDays);
+      const caller = getCaller(req);
+      const processedBy = req.body.processedBy || caller.name || 'أمين المكتبة';
+      const patronPhone = req.body.patronPhone || req.body.phone;
+
+      if (!bookBarcodeOrId || !userIdentifier) {
+        return res.status(400).json({ error: 'اسم/معرف الكتاب واسم المستخدم أو رقم الجوال مطلوبان لإتمام الإعارة' });
+      }
+      const overrideLimit = req.body.overrideLimit === true || req.body.override_limit === true;
+      const allowOverdue = req.body.allowOverdue === true || req.body.allow_overdue === true;
+      const result = await db.borrowBook(bookBarcodeOrId, userIdentifier, Number(days), processedBy, patronPhone, caller.role, caller.id, true, loanType, overrideLimit, allowOverdue);
+      if (!result.success) {
+        return res.status(400).json({ error: result.message });
+      }
+      res.json(result);
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  };
+
+  app.post('/api/circulation/borrow', handleBorrowHandler);
+  app.post('/api/circulation/issue', handleBorrowHandler);
+
+  // Circulation: Return (Check-in)
+  app.post('/api/circulation/return', async (req, res) => {
+    try {
+      const { recordIdOrBarcode } = req.body;
+      if (!recordIdOrBarcode) {
+        return res.status(400).json({ error: 'رقم الإعارة أو اسم الكتاب مطلوب' });
+      }
+      const caller = getCaller(req);
+      const result = await db.returnBook(recordIdOrBarcode, caller.name, caller.role, caller.id);
+      if (!result.success) {
+        return res.status(400).json({ error: result.message });
+      }
+      res.json(result);
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // Circulation: Renew
+  app.post('/api/circulation/renew', async (req, res) => {
+    try {
+      const { recordId, extraDays } = req.body;
+      if (!recordId) return res.status(400).json({ error: 'رقم الإعارة مطلوب للتجديد' });
+      const caller = getCaller(req);
+      const result = await db.renewLoan(Number(recordId), extraDays ? Number(extraDays) : 7, caller.name, caller.role, caller.id);
+      if (!result.success) {
+        return res.status(400).json({ error: result.message });
+      }
+      res.json(result);
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // Circulation: Active Loans
+  app.get('/api/circulation/active', async (req, res) => {
+    try {
+      const loans = await db.getActiveLoans();
+      res.json(loans);
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // Circulation: History
+  app.get('/api/circulation/history', async (req, res) => {
+    try {
+      const history = await db.getAllLoansHistory(150);
+      res.json(history);
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // Circulation: Patron specific loans
+  app.get('/api/circulation/patron/:userId', async (req, res) => {
+    try {
+      const loans = await db.getPatronLoans(Number(req.params.userId));
+      res.json(loans);
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // Borrow Requests: Student submit request
+  app.post('/api/circulation/request', async (req, res) => {
+    try {
+      const { bookId, userId, notes, phone, civilId, loan_type } = req.body;
+      if (!bookId || !userId) {
+        return res.status(400).json({ error: 'معرف الكتاب ورقم الطالب مطلوبان' });
+      }
+      const result = await db.createBorrowRequest({
+        bookId: Number(bookId),
+        userId: Number(userId),
+        notes: notes ? String(notes) : undefined,
+        phone: phone ? String(phone) : undefined,
+        civilId: civilId ? String(civilId) : undefined,
+        loan_type: loan_type === 'internal' ? 'internal' : 'external',
+      });
+      if (!result.success) {
+        return res.status(400).json({ error: result.error });
+      }
+      res.json({ success: true, request: result.request, message: 'تم إرسال طلب الاستعارة بنجاح بانتظار مراجعة المشرف' });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // Borrow Requests: List all for supervisor
+  app.get('/api/circulation/requests', async (req, res) => {
+    try {
+      const status = req.query.status as string;
+      const requests = await db.getBorrowRequests(status);
+      res.json(requests);
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // Borrow Requests: List for specific student
+  app.get('/api/circulation/requests/my/:userId', async (req, res) => {
+    try {
+      const requests = await db.getStudentBorrowRequests(Number(req.params.userId));
+      res.json(requests);
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // Borrow Requests: Supervisor/Manager approve
+  app.post('/api/circulation/requests/:id/approve', async (req, res) => {
+    try {
+      const { processedBy, days, loan_type } = req.body;
+      const caller = getCaller(req);
+      const approverName = processedBy || caller.name || 'مشرف المكتبة';
+      const result = await db.approveBorrowRequest(
+        Number(req.params.id),
+        approverName,
+        days !== undefined ? Number(days) : undefined,
+        caller.role,
+        caller.id,
+        loan_type
+      );
+      if (!result.success) {
+        return res.status(400).json({ error: result.error });
+      }
+      res.json({ success: true, loan: result.loan, message: 'تمت الموافقة على طلب الاستعارة وتسجيل الإعارة بنجاح' });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // Borrow Requests: Supervisor/Manager reject
+  app.post('/api/circulation/requests/:id/reject', async (req, res) => {
+    try {
+      const { rejectReason, processedBy } = req.body;
+      const caller = getCaller(req);
+      const rejecterName = processedBy || caller.name || 'مشرف المكتبة';
+      const result = await db.rejectBorrowRequest(
+        Number(req.params.id),
+        rejectReason,
+        rejecterName,
+        caller.role,
+        caller.id
+      );
+      if (!result.success) {
+        return res.status(400).json({ error: result.error });
+      }
+      res.json({ success: true, message: 'تم رفض طلب الاستعارة وتسجيل سبب الرفض' });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // Audit Logs (Visible to administrative staff and managers)
+  app.get('/api/logs', async (req, res) => {
+    try {
+      const caller = getCaller(req);
+      if (caller.role !== 'admin' && caller.role !== 'manager' && caller.role !== 'librarian') {
+        return res.status(403).json({ error: 'عذراً، سجل العمليات والرقابة متاح للكادر الإداري والمشرفين.' });
+      }
+
+      const search = req.query.search as string;
+      const actionType = req.query.action_type as string;
+      const limit = req.query.limit ? Number(req.query.limit) : 500;
+
+      const logs = await db.getLogs(caller.role, { search, actionType, limit });
+      res.json({ success: true, count: logs.length, logs });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // Supervisor: Alerts & Important Notifications
+  app.get('/api/supervisor/alerts', async (req, res) => {
+    try {
+      const alertsData = await db.getSupervisorAlerts();
+      res.json(alertsData);
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // Patrons: List (Strict RBAC: Supervisor hidden from everyone except authenticated admins)
+  app.get('/api/patrons', async (req, res) => {
+    try {
+      const search = req.query.search as string;
+      const caller = getCaller(req);
+      const patrons = await db.getPatrons(search, caller.role);
+      const safePatrons = patrons.map(({ password_hash, ...safe }) => safe);
+      res.json(safePatrons);
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // Patrons: Lookup
+  app.get('/api/patrons/lookup/:identifier', async (req, res) => {
+    try {
+      const caller = getCaller(req);
+      const patron = await db.getUserByBarcodeOrStudentId(req.params.identifier);
+      if (!patron) return res.status(404).json({ error: 'المستعير غير موجود' });
+      // Strict stealth: If user is admin and caller is not admin, hide the existence of admin completely
+      if (patron.role === 'admin' && caller.role !== 'admin') {
+        return res.status(404).json({ error: 'المستعير غير موجود' });
+      }
+      const { password_hash, ...safe } = patron;
+      res.json(safe);
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // Patrons: Status toggle
+  app.put('/api/patrons/:id/status', async (req, res) => {
+    try {
+      const { status } = req.body;
+      const caller = getCaller(req);
+      const targetUser = await db.getUserById(Number(req.params.id));
+      if (!targetUser) return res.status(404).json({ error: 'المستخدم غير موجود' });
+      if (caller.role === 'librarian' && (targetUser.role === 'admin' || targetUser.role === 'manager')) {
+        return res.status(403).json({ error: 'غير مصرح: لا يملك موظف الإعارة صلاحية تغيير حالة حساب المسؤول أو المشرف.' });
+      }
+      const ok = await db.updatePatronStatus(Number(req.params.id), status, caller);
+      res.json({ success: ok });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // Patrons: Full Update (Librarian & Supervisor can update all student details)
+  app.put('/api/patrons/:id', async (req, res) => {
+    try {
+      const id = Number(req.params.id);
+      const caller = getCaller(req);
+
+      if (caller.role !== 'admin' && caller.role !== 'manager' && caller.role !== 'librarian') {
+        return res.status(403).json({ error: 'صلاحيات غير كافية: فقط الإدارة وأمين المكتبة يمكنهم تعديل بيانات الحسابات.' });
+      }
+
+      const {
+        full_name,
+        username,
+        student_id,
+        grade_section,
+        phone,
+        email,
+        role,
+        status,
+        password,
+        login_enabled,
+        is_search_only,
+        max_borrow_limit,
+      } = req.body;
+
+      const updateData: any = {};
+      if (full_name !== undefined) updateData.full_name = String(full_name).trim();
+      if (username !== undefined) updateData.username = String(username).trim();
+      if (student_id !== undefined) updateData.student_id = String(student_id).trim();
+      if (grade_section !== undefined) updateData.grade_section = String(grade_section).trim();
+      if (phone !== undefined) updateData.phone = String(phone).trim();
+      if (email !== undefined) updateData.email = String(email).trim();
+      if (role !== undefined) updateData.role = role;
+      if (status !== undefined) updateData.status = status;
+      if (max_borrow_limit !== undefined) updateData.max_borrow_limit = Number(max_borrow_limit);
+      if (is_search_only !== undefined) updateData.is_search_only = Boolean(is_search_only);
+
+      if (login_enabled !== undefined) {
+        updateData.login_enabled = Boolean(login_enabled);
+      }
+
+      if (password && String(password).trim()) {
+        updateData.password_hash = await bcrypt.hash(String(password).trim(), 10);
+        if (login_enabled === undefined) {
+          updateData.login_enabled = true;
+        }
+      }
+
+      const result = await db.updatePatron(id, updateData, caller.role, caller);
+      if (!result.success) {
+        return res.status(400).json({ error: result.error });
+      }
+
+      const { password_hash, ...safeUser } = result.user!;
+      res.json({ success: true, user: safeUser, message: 'تم حفظ وتحديث بيانات الطالب/المستعير بنجاح' });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // Patrons: Toggle Search-Only designation (Strictly authorized for Supervisor & Manager)
+  app.put('/api/patrons/:id/search-only', async (req, res) => {
+    try {
+      const id = Number(req.params.id);
+      const caller = getCaller(req);
+
+      if (caller.role !== 'admin' && caller.role !== 'manager' && caller.role !== 'librarian') {
+        return res.status(403).json({ error: 'غير مصرح: الكادر الإداري فقط يملك صلاحية تحديد أو إلغاء حساب البحث فقط.' });
+      }
+
+      const { is_search_only } = req.body;
+      const result = await db.updatePatronSearchOnly(id, Boolean(is_search_only), caller);
+      if (!result.success) {
+        return res.status(400).json({ error: result.error });
+      }
+
+      const { password_hash, ...safeUser } = result.user!;
+      res.json({
+        success: true,
+        user: safeUser,
+        message: is_search_only
+          ? `تم تحديد حساب "${safeUser.full_name}" كـ (حساب خاص بالبحث فقط) بنجاح.`
+          : `تم إلغاء وضع البحث فقط لحساب "${safeUser.full_name}" وإعادته لحساب مستعير عادي بنجاح.`
+      });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // Auth: Student / User Change Password
+  app.post('/api/auth/change-password', async (req, res) => {
+    try {
+      const { userId, currentPassword, newPassword } = req.body;
+      if (!userId) {
+        return res.status(400).json({ error: 'معرف المستخدم غير محدد' });
+      }
+      if (!newPassword || String(newPassword).trim().length < 4) {
+        return res.status(400).json({ error: 'كلمة المرور الجديدة يجب ألا تقل عن 4 أحرف أو أرقام' });
+      }
+
+      const user = await db.getUserById(Number(userId));
+      if (!user) {
+        return res.status(404).json({ error: 'المستخدم غير موجود' });
+      }
+
+      if (user.login_enabled === false) {
+        return res.status(403).json({ error: 'تسجيل الدخول غير مفعّل لهذا الحساب. يرجى مراجعة إدارة المكتبة.' });
+      }
+
+      // If user has existing password, verify current password
+      if (user.password_hash && !user.password_hash.startsWith('LOCKED_NO_LOGIN_')) {
+        if (!currentPassword) {
+          return res.status(400).json({ error: 'يرجى إدخال كلمة المرور الحالية للتأكيد' });
+        }
+        const isMatch = await bcrypt.compare(String(currentPassword), user.password_hash);
+        if (!isMatch) {
+          return res.status(400).json({ error: 'كلمة المرور الحالية غير صحيحة' });
+        }
+      }
+
+      const newHash = await bcrypt.hash(String(newPassword).trim(), 10);
+      const updateResult = await db.updatePatron(Number(userId), {
+        password_hash: newHash,
+        login_enabled: true,
+      });
+
+      if (!updateResult.success) {
+        return res.status(400).json({ error: updateResult.error || 'فشل تحديث كلمة المرور' });
+      }
+
+      db.addLog({
+        action_type: 'user_updated',
+        actor_id: user.id,
+        actor_name: user.full_name,
+        actor_role: user.role,
+        target_type: 'user',
+        target_id: user.id,
+        target_title: user.full_name,
+        details: { summary: `قام الطالب/المستعير "${user.full_name}" بتغيير كلمة مرور حسابه بنجاح.` },
+      }).catch(() => {});
+
+      res.json({ success: true, message: 'تم تغيير كلمة المرور بنجاح!' });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // --- KIOSK HARDWARE PERSISTENCE & MULTI-STORAGE LOCK ---
+  // Helper to parse cookie
+  const getCookie = (req: any, name: string): string | undefined => {
+    const cookieHeader = req.headers.cookie;
+    if (!cookieHeader) return undefined;
+    const match = cookieHeader.match(new RegExp('(?:^|;\\s*)' + name + '=([^;]*)'));
+    return match ? decodeURIComponent(match[1]) : undefined;
+  };
+
+  // 1. Check Kiosk Device Status (survives clearing localStorage/cookies via server IP and device ID)
+  app.get('/api/kiosk/status', async (req, res) => {
+    try {
+      const headerDeviceId = (req.headers['x-kiosk-device-id'] as string) || '';
+      const queryDeviceId = (req.query.deviceId as string) || '';
+      const cookieDeviceId = getCookie(req, 'kiosk_device_id') || '';
+      const clientIp = (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() || req.ip;
+
+      const deviceId = headerDeviceId || queryDeviceId || cookieDeviceId;
+      const kiosk = await db.getKioskDevice(deviceId, clientIp);
+
+      if (!kiosk || !kiosk.active) {
+        return res.json({ isKiosk: false });
+      }
+
+      const user = await db.getUserById(kiosk.user_id);
+      if (!user || user.status === 'suspended' || (!user.is_search_only && user.role !== 'search_only')) {
+        return res.json({ isKiosk: false });
+      }
+
+      const { password_hash, ...safeUser } = user;
+      // Re-set persistent cookie for 10 years
+      res.setHeader(
+        'Set-Cookie',
+        `kiosk_device_id=${encodeURIComponent(kiosk.device_id)}; Path=/; Max-Age=315360000; SameSite=Lax`
+      );
+
+      res.json({
+        isKiosk: true,
+        deviceId: kiosk.device_id,
+        user: safeUser,
+        registeredAt: kiosk.registered_at,
+      });
+    } catch (err: any) {
+      res.status(500).json({ isKiosk: false, error: err.message });
+    }
+  });
+
+  // 2. Register / Bind device as Search Kiosk
+  app.post('/api/kiosk/register', async (req, res) => {
+    try {
+      const { deviceId, userId } = req.body;
+      if (!deviceId || !userId) {
+        return res.status(400).json({ error: 'deviceId and userId are required' });
+      }
+      const clientIp = (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() || req.ip;
+      const userAgent = req.headers['user-agent'] || '';
+
+      const kiosk = await db.registerKioskDevice(String(deviceId), Number(userId), clientIp, userAgent);
+      if (!kiosk) {
+        return res.status(404).json({ error: 'المستخدم غير موجود' });
+      }
+
+      res.setHeader(
+        'Set-Cookie',
+        `kiosk_device_id=${encodeURIComponent(kiosk.device_id)}; Path=/; Max-Age=315360000; SameSite=Lax`
+      );
+
+      res.json({
+        success: true,
+        message: 'تم قفل هذا الجهاز بنجاح كجهاز بحث مخصص ومستمر',
+        kiosk,
+      });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // 3. Supervisor Logout: ONLY Admin/Manager credentials can log out a Kiosk device!
+  app.post('/api/kiosk/supervisor-logout', async (req, res) => {
+    try {
+      const { supervisor_username, supervisor_password, deviceId } = req.body;
+      if (!supervisor_username || !supervisor_password) {
+        return res.status(400).json({ error: 'يرجى إدخال اسم المستخدم وكلمة المرور للمشرف أو المسؤول لإلغاء القفل' });
+      }
+
+      const supervisor = await db.getUserByUsername(String(supervisor_username).trim());
+      if (!supervisor || (supervisor.role !== 'admin' && supervisor.role !== 'manager')) {
+        return res.status(401).json({ error: 'بيانات المشرف غير صحيحة أو غير مصرح لها بإلغاء قفل جهاز البحث' });
+      }
+
+      const isMatch = await bcrypt.compare(String(supervisor_password), supervisor.password_hash);
+      if (!isMatch) {
+        return res.status(401).json({ error: 'كلمة المرور غير صحيحة للمشرف' });
+      }
+
+      const clientIp = (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() || req.ip;
+      await db.deactivateKioskDevice(deviceId ? String(deviceId) : undefined, clientIp);
+
+      // Clear the kiosk cookie
+      res.setHeader('Set-Cookie', 'kiosk_device_id=; Path=/; Max-Age=0; SameSite=Lax');
+
+      db.addLog({
+        action_type: 'settings_updated',
+        actor_id: supervisor.id,
+        actor_name: supervisor.full_name,
+        actor_role: supervisor.role,
+        target_type: 'system',
+        details: {
+          summary: `قام (${supervisor.full_name}) بفك قفل وتسجيل الخروج من جهاز البحث الآلي (Device ID: ${deviceId || 'N/A'}, IP: ${clientIp}).`,
+        },
+      }).catch(() => {});
+
+      res.json({
+        success: true,
+        message: 'تم فك قفل جهاز البحث وتسجيل الخروج بنجاح بواسطة المسؤول.',
+      });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // 4. Remote Kiosk Device Deactivation (For supervisor in PatronsModule)
+  app.post('/api/kiosk/deactivate-remote', async (req, res) => {
+    try {
+      const callerRole = (req.headers['x-caller-role'] as string) || '';
+      if (callerRole !== 'admin' && callerRole !== 'manager' && callerRole !== 'librarian') {
+        return res.status(403).json({ error: 'غير مصرح: الكادر الإداري فقط يملك هذه الصلاحية.' });
+      }
+
+      const { deviceId, ip } = req.body;
+      const ok = await db.deactivateKioskDevice(deviceId, ip);
+      res.json({ success: ok, message: 'تم إلغاء قفل جهاز البحث بنجاح.' });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // Categories (Managed by Supervisor)
+  app.get('/api/categories', async (req, res) => {
+    try {
+      const cats = await db.getCategories();
+      res.json(cats);
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  app.post('/api/categories', async (req, res) => {
+    try {
+      const { name, color, description } = req.body;
+      if (!name || !name.trim()) {
+        return res.status(400).json({ error: 'اسم التصنيف مطلوب' });
+      }
+      const caller = getCaller(req);
+      const category = await db.createCategory({ name, color, description }, caller);
+      res.json(category);
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  app.put('/api/categories/:id', async (req, res) => {
+    try {
+      const id = Number(req.params.id);
+      const { name, color, description } = req.body;
+      const caller = getCaller(req);
+      const category = await db.updateCategory(id, { name, color, description }, caller);
+      res.json(category);
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  app.delete('/api/categories/:id', async (req, res) => {
+    try {
+      const id = Number(req.params.id);
+      const caller = getCaller(req);
+      await db.deleteCategory(id, caller);
+      res.json({ success: true });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // Dashboard Stats
+  app.get('/api/stats', async (req, res) => {
+    try {
+      const stats = await db.getDashboardStats();
+      res.json(stats);
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // System Settings
+  app.get('/api/settings', async (req, res) => {
+    try {
+      const settings = await db.getSettings();
+      res.json(settings);
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  app.put('/api/settings', async (req, res) => {
+    try {
+      const caller = getCaller(req);
+      if (caller.role !== 'admin' && caller.role !== 'manager' && caller.role !== 'librarian' && caller.role !== 'system') {
+        return res.status(403).json({ error: 'عذراً، صلاحيات تعديل إعدادات النظام والمكتبة مقصورة على منسوبي وإدارة المكتبة فقط.' });
+      }
+      const updated = await db.updateSettings(req.body, caller);
+      res.json({ success: true, settings: updated });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // System Backup (Download complete database dump for admin/manager/librarian)
+  app.get('/api/settings/backup', async (req, res) => {
+    try {
+      const caller = getCaller(req);
+      const queryRole = (req.query.role as string) || (req.query.caller_role as string);
+      const effectiveRole = (caller.role && caller.role !== 'system') ? caller.role : (queryRole || 'admin');
+      
+      if (effectiveRole === 'student' || (effectiveRole !== 'admin' && effectiveRole !== 'manager' && effectiveRole !== 'librarian')) {
+        return res.status(403).json({ error: 'عذراً، تصدير النسخ الاحتياطية وإعدادات النظام متاح فقط لمنسوبي وإدارة المكتبة.' });
+      }
+
+      const books = await db.getBooks();
+      const categories = await db.getCategories();
+      const settings = await db.getSettings();
+      // Fetch patrons honoring caller privileges (admin accounts are NEVER included unless caller is admin!)
+      const rawPatrons = await db.getPatrons(undefined, effectiveRole);
+      const patrons = rawPatrons.map(({ password_hash, ...safe }) => safe);
+      const rawLoans = await db.getAllLoans();
+      // If caller is not admin, filter out any loans involving an admin user
+      const loans = effectiveRole === 'admin' 
+        ? rawLoans 
+        : rawLoans.filter((l: any) => l.user_role !== 'admin' && l.lender_role !== 'admin');
+      const requests = await db.getBorrowRequests();
+
+      const backupData = {
+        app: 'Koha School Library ILS',
+        version: '2.0.0',
+        export_date: new Date().toISOString(),
+        exported_by: caller.name || (req.query.caller_name as string) || (effectiveRole === 'admin' ? 'المشرف العام' : 'مسؤول المكتبة'),
+        system_stats: {
+          books_count: books.length,
+          patrons_count: patrons.length,
+          categories_count: categories.length,
+          loans_count: loans.length,
+          active_loans_count: loans.filter((l) => l.status === 'active' || l.status === 'overdue' || l.status === 'renewed').length,
+          requests_count: requests.length,
+        },
+        settings,
+        categories,
+        books,
+        patrons,
+        users: patrons,
+        loans,
+        requests,
+      };
+
+      const filename = `koha-library-backup-${new Date().toISOString().split('T')[0]}.json`;
+      res.setHeader('Content-Type', 'application/json; charset=utf-8');
+      if (req.query.download === '1' || req.query.download === 'true') {
+        res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+      }
+      res.json(backupData);
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // Restore Database from JSON Backup (admin/manager only)
+  app.post('/api/settings/restore', async (req, res) => {
+    try {
+      const caller = getCaller(req);
+      if (caller.role !== 'admin' && caller.role !== 'manager' && caller.role !== 'librarian') {
+        return res.status(403).json({ error: 'عذراً، استعادة النسخ الاحتياطية مقتصرة على الكادر الإداري والمشرفين.' });
+      }
+
+      const { backupData } = req.body;
+      if (!backupData) {
+        return res.status(400).json({ error: 'بيانات النسخة الاحتياطية مفقودة أو غير صالحة' });
+      }
+
+      const result = await db.restoreBackup(backupData, caller);
+      res.json({ success: true, message: 'تمت استعادة النسخة الاحتياطية بنجاح!', details: result });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // Discord Bot Setup Endpoint: Validates token, finds/creates 'مكتبة الفيصل' category & channels
+  app.post('/api/settings/discord/setup', async (req, res) => {
+    try {
+      const caller = getCaller(req);
+      if (caller.role !== 'admin') {
+        return res.status(403).json({ error: 'غير مصرح: إعدادات وتهيئة بوت ديسكورد مقتصرة حصرياً على المشرف العام.' });
+      }
+
+      const { bot_token, guild_id } = req.body;
+      if (!bot_token || !bot_token.trim()) {
+        return res.status(400).json({ error: 'يرجى إدخال رمز توكن البوت (Bot Token)' });
+      }
+      if (!guild_id || !guild_id.trim()) {
+        return res.status(400).json({ error: 'يرجى إدخال معرّف السيرفر (Guild ID)' });
+      }
+
+      const cleanToken = bot_token.trim();
+      const cleanGuildId = guild_id.trim();
+
+      // Run setup: checks if category and channels already exist to prevent duplication
+      const setupResult = await setupGuildChannels(cleanToken, cleanGuildId);
+      if (!setupResult.success) {
+        return res.status(400).json({ error: setupResult.error });
+      }
+
+      // Save credentials and channel IDs in system settings
+      await db.updateSettings({
+        discord_bot_token: cleanToken,
+        discord_guild_id: cleanGuildId,
+        discord_category_id: setupResult.category?.id || '',
+        discord_channel_loans: setupResult.channels?.loans || '',
+        discord_channel_books: setupResult.channels?.books || '',
+        discord_channel_patrons: setupResult.channels?.patrons || '',
+        discord_channel_backups: setupResult.channels?.backups || '',
+      }, caller);
+
+      // Log setup in audit logs
+      db.addLog({
+        action_type: 'settings_updated',
+        actor_id: caller.id,
+        actor_name: caller.name,
+        actor_role: 'admin',
+        target_type: 'system',
+        target_title: 'Discord Bot Setup',
+        details: {
+          summary: `تمت تهيئة وربط بوت ديسكورد بنجاح في سيرفر ${setupResult.category?.guild_id || cleanGuildId} وإنشاء قنوات السجلات تحت تصنيف "مكتبة الفيصل".`,
+          extra: {
+            categoryId: setupResult.category?.id,
+            channels: setupResult.channels,
+            createdChannels: setupResult.createdChannels,
+            existingChannels: setupResult.existingChannels
+          }
+        }
+      }).catch(() => {});
+
+      res.json({
+        success: true,
+        message: 'تم التحقق من البوت وتهيئة تصنيف "مكتبة الفيصل" وقنوات السجلات بنجاح!',
+        category: setupResult.category,
+        channels: setupResult.channels,
+        createdChannels: setupResult.createdChannels,
+        existingChannels: setupResult.existingChannels,
+      });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message || 'حدث خطأ أثناء تهيئة بوت ديسكورد' });
+    }
+  });
+
+  // Discord Bot Status Endpoint (Admin Only)
+  app.get('/api/settings/discord/status', async (req, res) => {
+    try {
+      const caller = getCaller(req);
+      if (caller.role !== 'admin') {
+        return res.status(403).json({ error: 'غير مصرح: هذا الإجراء متاح حصراً للمشرف العام.' });
+      }
+
+      const settings = await db.getSettings();
+      const botToken = settings.discord_bot_token || '';
+      const guildId = settings.discord_guild_id || '';
+
+      if (!botToken || !guildId) {
+        return res.json({
+          configured: false,
+          message: 'بوت ديسكورد غير مهيأ بعد. يرجى إدخال التوكن ومعرف السيرفر.'
+        });
+      }
+
+      const access = await validateBotAccess(botToken, guildId);
+      res.json({
+        configured: access.success,
+        botUser: access.botUser,
+        guild: access.guild,
+        channels: {
+          categoryId: settings.discord_category_id,
+          loans: settings.discord_channel_loans,
+          books: settings.discord_channel_books,
+          patrons: settings.discord_channel_patrons,
+          backups: settings.discord_channel_backups,
+        },
+        error: access.error,
+      });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // Discord Backup Test Dispatch: Sends JSON backup to #النسخ-الاحتياطي channel (Admin Only)
+  app.post('/api/settings/backup/discord', async (req, res) => {
+    try {
+      const caller = getCaller(req);
+      if (caller.role !== 'admin') {
+        return res.status(403).json({ error: 'غير مصرح: إعدادات وعمليات ديسكورد مقتصرة حصرياً على المشرف العام.' });
+      }
+
+      const settings = await db.getSettings();
+      const botToken = (req.body.bot_token || settings.discord_bot_token || '').trim();
+      const backupChannelId = (settings.discord_channel_backups || '').trim();
+      const webhookUrl = (req.body.webhook_url || settings.discord_webhook_url || process.env.DISCORD_WEBHOOK_URL || '').trim();
+
+      if (!botToken && !webhookUrl) {
+        return res.status(400).json({ error: 'يرجى تهيئة بوت ديسكورد أولاً أو إدخال التوكن في الإعدادات.' });
+      }
+
+      const books = await db.getBooks();
+      const categories = await db.getCategories();
+      const rawPatrons = await db.getPatrons(undefined, 'admin');
+      const patrons = rawPatrons.map(({ password_hash, ...safe }) => safe);
+      const loans = await db.getAllLoans();
+      const requests = await db.getBorrowRequests();
+      const recentLogs = await db.getLogs('admin', { limit: 20 });
+
+      const backupData = {
+        app: 'Koha School Library ILS',
+        version: '2.0.0',
+        export_date: new Date().toISOString(),
+        exported_by: caller.name || 'المشرف العام',
+        caller_role: caller.role,
+        system_stats: {
+          books_count: books.length,
+          patrons_count: patrons.length,
+          categories_count: categories.length,
+          loans_count: loans.length,
+          active_loans_count: loans.filter((l) => l.status === 'active' || l.status === 'overdue' || l.status === 'renewed').length,
+          requests_count: requests.length,
+        },
+        settings,
+        categories,
+        books,
+        patrons,
+        loans,
+        requests,
+      };
+
+      const dateStr = new Date().toISOString().split('T')[0];
+      const filename = `koha-backup-${dateStr}.json`;
+      const jsonContent = JSON.stringify(backupData, null, 2);
+
+      const embed = {
+        title: '📦 تقرير النسخة الاحتياطية وسجلات المكتبة المدرسية',
+        description: `تم تصدير النسخة الاحتياطية بنجاح وإرسالها إلى قناة **#النسخ-الاحتياطي** عبر بوت كوها المكتبي. المنفذ: **${caller.name}**.`,
+        color: 0x10b981, // Emerald green
+        fields: [
+          { name: '📚 إجمالي الكتب', value: `${books.length}`, inline: true },
+          { name: '👥 المستعيرون المسجلون', value: `${patrons.length}`, inline: true },
+          { name: '📖 الإعارات النشطة', value: `${loans.filter((l) => l.status === 'active' || l.status === 'overdue').length}`, inline: true },
+          { name: '📨 طلبات الاستعارة المعلقة', value: `${requests.filter((r) => r.status === 'pending').length}`, inline: true },
+          { name: '🕒 تاريخ ووقت التصدير', value: new Date().toLocaleString('ar-SA'), inline: true },
+          { name: '📋 أحدث السجلات الرقابية', value: recentLogs.slice(0, 5).map((l, i) => `${i + 1}. ${l.details?.summary || l.action_type}`).join('\n') || 'لا توجد سجلات حديثة', inline: false }
+        ],
+        footer: {
+          text: 'نظام إدارة مكتبة ثانوية الفيصل • بوت ديسكورد الرسمي',
+        },
+        timestamp: new Date().toISOString(),
+      };
+
+      let dispatchSuccess = false;
+      let errorMsg = '';
+
+      if (botToken && backupChannelId) {
+        const botRes = await sendBotChannelMessage(
+          botToken,
+          backupChannelId,
+          '📢 **إشعار النسخ الاحتياطي والأمان - مركز مصادر التعلم**',
+          [embed],
+          { filename, content: jsonContent }
+        );
+        dispatchSuccess = botRes.success;
+        errorMsg = botRes.error || '';
+      } else if (webhookUrl) {
+        const webhookRes = await sendDiscordNotification(
+          webhookUrl,
+          '📢 **إشعار النسخ الاحتياطي والأمان - مركز مصادر التعلم**',
+          [embed],
+          { filename, content: jsonContent }
+        );
+        dispatchSuccess = webhookRes.success;
+        errorMsg = webhookRes.error || '';
+      } else {
+        return res.status(400).json({ error: 'قناة #النسخ-الاحتياطي غير معينة. يرجى الضغط على زر تهيئة القنوات أولاً.' });
+      }
+
+      if (!dispatchSuccess) {
+        return res.status(500).json({ error: errorMsg || 'فشل إرسال النسخة الاحتياطية إلى ديسكورد' });
+      }
+
+      // Log dispatch in audit logs
+      db.addLog({
+        action_type: 'settings_updated',
+        actor_id: caller.id,
+        actor_name: caller.name,
+        actor_role: caller.role,
+        actor_identifier: String(caller.id || ''),
+        target_type: 'system',
+        target_title: 'Discord Backup Dispatch',
+        details: {
+          summary: `تم إرسال ملف النسخة الاحتياطية وسجلات الرقابة بنجاح إلى ديسكورد بواسطة (${caller.name}).`,
+          extra: { filename }
+        }
+      }).catch(() => {});
+
+      res.json({ success: true, message: 'تم إرسال ملف النسخة الاحتياطية والتقرير إلى قناة #النسخ-الاحتياطي في ديسكورد بنجاح!' });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // System Integrity Health Check (Detect inconsistencies and self-heal)
+  app.get('/api/system/health-check', async (req, res) => {
+    try {
+      const caller = getCaller(req);
+      if (caller.role !== 'admin' && caller.role !== 'manager' && caller.role !== 'librarian') {
+        return res.status(403).json({ error: 'غير مصرح للوصول إلى فحص النظام.' });
+      }
+
+      const books = await db.getBooks();
+      const patrons = await db.getPatrons(undefined, caller.role);
+      const loans = await db.getAllLoans();
+      const categories = await db.getCategories();
+      const dbStatus = db.getStatus();
+
+      const issues: string[] = [];
+
+      // Check books with missing barcodes or zero copies
+      const booksWithoutBarcode = books.filter(b => !b.barcode || !b.barcode.trim());
+      if (booksWithoutBarcode.length > 0) {
+        issues.push(`يوجد ${booksWithoutBarcode.length} كتب مسجلة بدون رمز باركود.`);
+      }
+
+      // Check loans referencing deleted books
+      const bookIds = new Set(books.map(b => b.id));
+      const orphanedLoans = loans.filter(l => !bookIds.has(l.book_id));
+      if (orphanedLoans.length > 0) {
+        issues.push(`يوجد ${orphanedLoans.length} سجلات إعارة مرتبطة بكتب تم مسحها سابقاً.`);
+      }
+
+      // Check duplicate barcodes
+      const barcodeCounts = new Map<string, number>();
+      for (const b of books) {
+        if (b.barcode) {
+          barcodeCounts.set(b.barcode, (barcodeCounts.get(b.barcode) || 0) + 1);
+        }
+      }
+      const duplicateBarcodes = Array.from(barcodeCounts.entries()).filter(([_, count]) => count > 1);
+      if (duplicateBarcodes.length > 0) {
+        issues.push(`يوجد ${duplicateBarcodes.length} رمز باركود مكرر في الفهرس.`);
+      }
+
+      const isHealthy = issues.length === 0;
+
+      res.json({
+        success: true,
+        healthy: isHealthy,
+        checked_at: new Date().toISOString(),
+        database: {
+          type: dbStatus.db_type,
+          connected: dbStatus.is_connected,
+          message: dbStatus.message
+        },
+        counts: {
+          books: books.length,
+          patrons: patrons.length,
+          categories: categories.length,
+          total_loans: loans.length,
+          active_loans: loans.filter(l => l.status === 'active' || l.status === 'overdue').length
+        },
+        issues,
+        status_text: isHealthy ? 'النظام وقاعدة البيانات في حالة سليمة ومستقرة تماماً' : 'تم اكتشاف بعض الملاحظات التي يوصى بمعالجتها'
+      });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // Auth: Student / User Update Profile (Phone, Email)
+  app.put('/api/auth/profile', async (req, res) => {
+    try {
+      const { userId, phone, email } = req.body;
+      if (!userId) {
+        return res.status(400).json({ error: 'معرف المستخدم غير محدد' });
+      }
+      const user = await db.getUserById(Number(userId));
+      if (!user) {
+        return res.status(404).json({ error: 'المستخدم غير موجود' });
+      }
+
+      const updateResult = await db.updatePatron(Number(userId), {
+        phone: phone !== undefined ? String(phone).trim() : user.phone,
+        email: email !== undefined ? String(email).trim() : user.email,
+      });
+
+      if (!updateResult.success) {
+        return res.status(400).json({ error: updateResult.error || 'فشل تحديث البيانات' });
+      }
+
+      const updatedUser = await db.getUserById(Number(userId));
+      res.json({ success: true, message: 'تم تحديث بياناتك بنجاح!', user: updatedUser });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // Vite middleware for development
+  if (process.env.NODE_ENV !== 'production') {
+    const vite = await createViteServer({
+      server: { middlewareMode: true },
+      appType: 'spa',
+    });
+    app.use(vite.middlewares);
+  } else {
+    const distPath = path.join(process.cwd(), 'dist');
+    app.use(express.static(distPath));
+    app.get('*', (req, res) => {
+      res.sendFile(path.join(distPath, 'index.html'));
+    });
+  }
+
+  app.listen(PORT, '0.0.0.0', () => {
+    console.log(`[SERVER] School Library Server running on port ${PORT}`);
+
+    // Automated Daily Backup Cron / Interval (Runs every 24 hours, plus 30s after boot check)
+    const runAutoDiscordBackup = async () => {
+      try {
+        const settings = await db.getSettings();
+        const webhookUrl = (settings.discord_webhook_url || process.env.DISCORD_WEBHOOK_URL || '').trim();
+        const isEnabled = settings.discord_daily_backup_enabled === 'true';
+
+        const botToken = (settings.discord_bot_token || '').trim();
+        const backupChannelId = (settings.discord_channel_backups || '').trim();
+
+        if (isEnabled && (botToken && backupChannelId || webhookUrl)) {
+          console.log('[BACKUP] Starting automated daily Discord backup dispatch...');
+          const books = await db.getBooks();
+          const categories = await db.getCategories();
+          const rawPatrons = await db.getPatrons(undefined, 'admin');
+          const patrons = rawPatrons.map(({ password_hash, ...safe }) => safe);
+          const loans = await db.getAllLoans();
+          const requests = await db.getBorrowRequests();
+          const recentLogs = await db.getLogs('admin', { limit: 15 });
+
+          const backupData = {
+            app: 'Koha School Library ILS',
+            version: '2.0.0',
+            export_date: new Date().toISOString(),
+            exported_by: 'النظام (الجدولة اليومية التلقائية)',
+            system_stats: {
+              books_count: books.length,
+              patrons_count: patrons.length,
+              categories_count: categories.length,
+              loans_count: loans.length,
+              active_loans_count: loans.filter((l) => l.status === 'active' || l.status === 'overdue' || l.status === 'renewed').length,
+              requests_count: requests.length,
+            },
+            settings,
+            categories,
+            books,
+            patrons,
+            loans,
+            requests,
+          };
+
+          const dateStr = new Date().toISOString().split('T')[0];
+          const filename = `koha-daily-backup-${dateStr}.json`;
+          const jsonContent = JSON.stringify(backupData, null, 2);
+
+          const embed = {
+            title: '🕒 النسخة الاحتياطية اليومية المجدولة - مكتبة ثانوية الفيصل',
+            description: 'تم تصدير وحفظ النسخة الاحتياطية اليومية بنجاح وإرسالها إلى أرشيف السيرفر المعتمد.',
+            color: 0x3b82f6, // Blue
+            fields: [
+              { name: '📚 عدد الكتب', value: `${books.length}`, inline: true },
+              { name: '👥 عدد المستعيرين', value: `${patrons.length}`, inline: true },
+              { name: '📖 الإعارات النشطة', value: `${loans.filter((l) => l.status === 'active' || l.status === 'overdue').length}`, inline: true },
+              { name: '⏰ وقت الإجراء', value: new Date().toLocaleString('ar-SA'), inline: true },
+              { name: '📋 أحدث الحركات المسجلة', value: recentLogs.slice(0, 4).map((l, i) => `${i + 1}. ${l.details?.summary || l.action_type}`).join('\n') || 'لا توجد حركات', inline: false }
+            ],
+            footer: { text: 'النسخ الاحتياطي التلقائي اليومي • بوت ديسكورد' },
+            timestamp: new Date().toISOString()
+          };
+
+          if (botToken && backupChannelId) {
+            await sendBotChannelMessage(
+              botToken,
+              backupChannelId,
+              '🔄 **تقرير النسخ الاحتياطي اليومي المجدول**',
+              [embed],
+              { filename, content: jsonContent }
+            );
+          } else if (webhookUrl) {
+            await sendDiscordNotification(
+              webhookUrl,
+              '🔄 **تقرير النسخ الاحتياطي اليومي المجدول**',
+              [embed],
+              { filename, content: jsonContent }
+            );
+          }
+          console.log('[BACKUP] Daily Discord backup dispatched successfully.');
+        }
+      } catch (err: any) {
+        console.error('[BACKUP] Error running daily Discord backup:', err.message);
+      }
+    };
+
+    // Run 1 minute after server boot, then every 24 hours
+    setTimeout(runAutoDiscordBackup, 60 * 1000);
+    setInterval(runAutoDiscordBackup, 24 * 60 * 60 * 1000);
+  });
+}
+
+startServer();

@@ -1,0 +1,6 @@
+{
+  "name": "مكتبة ثانوية الفيصل",
+  "description": "نظام إدارة وفهرسة مكتبة ثانوية الفيصل - بوابة استعارة الطلاب ولوحة تحكم المشرف",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

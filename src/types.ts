@@ -1,0 +1,227 @@
+export type UserRole = 'admin' | 'manager' | 'librarian' | 'student' | 'teacher' | 'search_only';
+export type UserStatus = 'active' | 'suspended';
+export type LoanStatus = 'active' | 'returned' | 'overdue' | 'renewed';
+
+export interface User {
+  id: number;
+  username: string;
+  full_name: string;
+  role: UserRole;
+  student_id?: string;
+  grade_section?: string;
+  phone?: string;
+  email?: string;
+  barcode?: string;
+  max_borrow_limit: number;
+  status: UserStatus;
+  login_enabled?: boolean;
+  is_search_only?: boolean;
+  created_at: string;
+}
+
+export interface Category {
+  id: number;
+  name: string;
+  dewey_code?: string;
+  description?: string;
+  color?: string;
+}
+
+export interface Book {
+  id: number;
+  isbn?: string;
+  title: string;
+  author: string;
+  publisher?: string;
+  publish_year?: number;
+  category_id?: number;
+  category_name?: string;
+  dewey_code?: string;
+  shelf_location?: string;
+  total_copies: number;
+  available_copies: number;
+  barcode: string;
+  cover_url?: string;
+  description?: string;
+  pages?: number;
+  language?: string;
+  created_at: string;
+}
+
+export type LoanType = 'external' | 'internal';
+
+export interface BorrowRecord {
+  id: number;
+  book_id: number;
+  book_title: string;
+  book_barcode: string;
+  book_author?: string;
+  loan_type?: LoanType;
+  user_id: number;
+  user_name: string;
+  user_student_id?: string;
+  user_phone?: string;
+  user_grade?: string;
+  borrow_date: string;
+  due_date: string;
+  return_date?: string | null;
+  status: LoanStatus;
+  renewal_count: number;
+  fine_amount: number;
+  notes?: string;
+  processed_by?: string;
+  days_remaining?: number;
+}
+
+export interface Reservation {
+  id: number;
+  book_id: number;
+  book_title: string;
+  user_id: number;
+  user_name: string;
+  request_date: string;
+  status: 'pending' | 'ready' | 'completed' | 'cancelled';
+  notes?: string;
+}
+
+export interface SystemSettings {
+  school_name: string;
+  library_name: string;
+  default_loan_days: number;
+  max_books_per_student: number;
+  max_renewals: number;
+  fine_per_day: number;
+}
+
+export interface DashboardStats {
+  total_titles: number;
+  total_copies: number;
+  active_loans: number;
+  overdue_loans: number;
+  total_patrons: number;
+  active_students: number;
+  total_categories: number;
+}
+
+export interface DatabaseStatus {
+  db_type: 'mysql' | 'local_fallback';
+  is_connected: boolean;
+  host: string;
+  database: string;
+  message: string;
+}
+
+export type BorrowRequestStatus = 'pending' | 'approved' | 'rejected' | 'completed';
+
+export interface BorrowRequest {
+  id: number;
+  book_id: number;
+  book_title: string;
+  book_barcode: string;
+  book_author?: string;
+  book_cover_url?: string;
+  loan_type?: LoanType;
+  available_copies?: number;
+  total_copies?: number;
+  shelf_location?: string;
+  user_id: number;
+  user_name: string;
+  user_student_id: string;
+  user_grade: string;
+  user_phone?: string;
+  request_date: string;
+  status: BorrowRequestStatus;
+  notes?: string;
+  reject_reason?: string;
+  processed_by?: string;
+  processed_at?: string;
+}
+
+export interface SupervisorAlert {
+  id: string;
+  type: 'borrow_request' | 'overdue_loan' | 'low_stock' | 'patron_issue';
+  severity: 'urgent' | 'warning' | 'info';
+  title: string;
+  message: string;
+  timestamp: string;
+  metadata: any;
+}
+
+export interface SupervisorAlertsResponse {
+  counts: {
+    total: number;
+    urgent: number;
+    pending_requests: number;
+    overdue_loans: number;
+    low_stock: number;
+    suspended_patrons: number;
+  };
+  alerts: SupervisorAlert[];
+}
+
+export type LogActionType =
+  | 'borrow_request_created'   // إنشاء طلب استعارة
+  | 'borrow_request_approved'  // اعتماد وقبول طلب استعارة
+  | 'borrow_request_rejected'  // رفض طلب استعارة
+  | 'book_borrowed'            // إعارة فورية من المكتب
+  | 'book_returned'            // استلام وإرجاع كتاب
+  | 'loan_renewed'             // تجديد فترة إعارة
+  | 'book_created'             // فهرسة وإضافة كتاب جديد
+  | 'book_updated'             // تعديل بيانات كتاب
+  | 'book_deleted'             // حذف كتاب من الفهرس
+  | 'books_bulk_imported'      // استيراد كتب جماعي من قوقل شيت
+  | 'user_created'             // تسجيل مستخدم/طالب جديد
+  | 'user_updated'             // تعديل بيانات مستخدم
+  | 'user_status_changed'      // تجميد / تنشيط حساب مستخدم
+  | 'user_deleted'             // حذف حساب مستخدم
+  | 'category_created'         // إنشاء تصنيف/قسم جديد
+  | 'category_updated'         // تعديل بيانات تصنيف/قسم
+  | 'category_deleted'         // حذف تصنيف/قسم
+  | 'settings_updated'         // تعديل قواعد وإعدادات النظام
+  | 'user_login';              // تسجيل دخول إلى النظام
+
+export interface AuditLogDetails {
+  borrower_name?: string;
+  borrower_id?: string | number;
+  borrower_role?: string;
+  borrower_phone?: string;
+  borrower_grade?: string;
+
+  lender_name?: string;
+  lender_role?: string;
+
+  book_title?: string;
+  book_barcode?: string;
+  book_shelf?: string;
+  book_category?: string;
+
+  request_created_at?: string;
+  request_approved_at?: string;
+  request_rejected_at?: string;
+  rejection_reason?: string;
+
+  loan_days?: number;
+  due_date?: string;
+  return_date?: string;
+  is_overdue?: boolean;
+  days_overdue?: number;
+  fine_amount?: number;
+
+  summary: string;
+  extra?: Record<string, any>;
+}
+
+export interface AuditLog {
+  id: string;
+  timestamp: string;
+  action_type: LogActionType;
+  actor_id?: number;
+  actor_name: string;
+  actor_role: UserRole | 'system';
+  actor_identifier?: string;
+  target_type?: 'circulation' | 'request' | 'book' | 'user' | 'category' | 'system';
+  target_id?: string | number;
+  target_title?: string;
+  details: AuditLogDetails;
+}
+

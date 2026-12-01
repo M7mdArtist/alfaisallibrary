@@ -1,0 +1,3341 @@
+import React, { useState, useEffect, useRef } from 'react';
+import {
+  Settings,
+  Shield,
+  BookOpen,
+  Save,
+  CheckCircle2,
+  AlertCircle,
+  Download,
+  RotateCcw,
+  Sliders,
+  Bell,
+  Printer,
+  Database,
+  Building,
+  Calendar,
+  Sparkles,
+  Info,
+  Clock,
+  Layers,
+  FileCheck,
+  Upload,
+  MessageSquare,
+  Copy,
+  Check,
+  Ban,
+  Tag,
+  HelpCircle,
+  Eye,
+  AlertTriangle,
+  Palette,
+  UserCheck,
+  Zap,
+  Repeat,
+  FileText,
+  Smartphone,
+  Phone,
+  Layout,
+  Award,
+  Star,
+  Lock,
+  Volume2,
+  Table,
+  CheckSquare,
+  Bookmark,
+  Users,
+  X,
+  Search,
+  KeyRound,
+  CreditCard,
+  Target,
+  User,
+  Unlock,
+  EyeOff,
+  Send,
+  Bot,
+  Hash,
+  FolderTree,
+  ExternalLink
+} from 'lucide-react';
+import { User as UserType } from '../types';
+
+interface SettingsModuleProps {
+  currentUser: UserType | null;
+  onRefreshData?: () => void;
+}
+
+export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onRefreshData }) => {
+  const [activeSubTab, setActiveSubTab] = useState<
+    'circulation' | 'branding' | 'portal_control' | 'student_settings' | 'registration' | 'schedule' | 'overdue' | 'templates' | 'labels' | 'backup'
+  >('circulation');
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [saveSuccess, setSaveSuccess] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  // File input ref for restore
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [isRestoring, setIsRestoring] = useState(false);
+  const [isExportingBackup, setIsExportingBackup] = useState(false);
+  const [backupExportSuccess, setBackupExportSuccess] = useState(false);
+  const [backupDataPreview, setBackupDataPreview] = useState<any | null>(null);
+  const [showBackupModal, setShowBackupModal] = useState(false);
+  const [copiedBackupJson, setCopiedBackupJson] = useState(false);
+  const [backupActiveFilter, setBackupActiveFilter] = useState<'loans' | 'patrons' | 'books' | 'json'>('loans');
+  const [restoreResult, setRestoreResult] = useState<{
+    success: boolean;
+    restoredBooks?: number;
+    restoredCategories?: number;
+    restoredLoans?: number;
+    restoredPatrons?: number;
+    message?: string;
+  } | null>(null);
+
+  // 1. Circulation & Numeric Freedom Settings
+  const [schoolName, setSchoolName] = useState('ثانوية الفيصل');
+  const [libraryName, setLibraryName] = useState('مكتبة ثانوية الفيصل');
+  const [defaultLoanDays, setDefaultLoanDays] = useState('14');
+  const [maxBooksPerStudent, setMaxBooksPerStudent] = useState('3');
+  const [maxRenewals, setMaxRenewals] = useState('2');
+  const [finePerDay, setFinePerDay] = useState('0');
+  const [allowInternalLoans, setAllowInternalLoans] = useState('true');
+  const [reservationHoldDays, setReservationHoldDays] = useState('3');
+  const [allowStudentSelfRenewal, setAllowStudentSelfRenewal] = useState('true');
+  const [instantAutoApprove, setInstantAutoApprove] = useState('false');
+  const [allowWeekendBorrow, setAllowWeekendBorrow] = useState('true');
+  const [allowReserveUnavailable, setAllowReserveUnavailable] = useState('true');
+  const [minReturnHours, setMinReturnHours] = useState('0');
+  const [conductPointsFine, setConductPointsFine] = useState('0');
+
+  // 2. Branding, Theme & School Emblem Freedom
+  const [libraryAccentColor, setLibraryAccentColor] = useState<'blue' | 'emerald' | 'indigo' | 'rose' | 'purple' | 'slate'>('blue');
+  const [schoolEmblemIcon, setSchoolEmblemIcon] = useState<'falcon' | 'book' | 'pen' | 'palm' | 'cap'>('falcon');
+  const [bannerAlertStyle, setBannerAlertStyle] = useState<'info' | 'warning' | 'emerald' | 'urgent'>('info');
+  const [libraryHeroTitle, setLibraryHeroTitle] = useState('ابحث في مكتبة ثانوية الفيصل');
+  const [libraryHeroSubtitle, setLibraryHeroSubtitle] = useState('ابحث عن الكتب والمراجع المدرسية، واكتشف أماكن الرفوف وتوفر النسخ فورياً');
+  const [libraryWhatsappContact, setLibraryWhatsappContact] = useState('');
+  const [libraryEmailContact, setLibraryEmailContact] = useState('');
+  const [borrowingTermsPledge, setBorrowingTermsPledge] = useState('أتعهد بالمحافظة على سلامة الكتاب المعار وإعادته للمكتبة قبل انتهاء موعد الاستحقاق.');
+
+  // 3. Portal Control & Student Feature Permissions Freedom (NEW!)
+  const [portalAllowCardPrint, setPortalAllowCardPrint] = useState('true');
+  const [portalAllowRatings, setPortalAllowRatings] = useState('true');
+  const [portalAllowRecommendations, setPortalAllowRecommendations] = useState('true');
+  const [portalAllowReadingCertificate, setPortalAllowReadingCertificate] = useState('true');
+  const [portalSoundEffects, setPortalSoundEffects] = useState('true');
+  const [portalShowShelfLocation, setPortalShowShelfLocation] = useState('true');
+  const [portalShowCopiesCount, setPortalShowCopiesCount] = useState('true');
+
+  // Student Settings Visibility & Detailed Permissions (Controlled by Admins!)
+  const [studentShowSettingsBtn, setStudentShowSettingsBtn] = useState('true');
+  const [studentShowProfile, setStudentShowProfile] = useState('true');
+  const [studentAllowProfileEdit, setStudentAllowProfileEdit] = useState('true');
+  const [studentShowGoals, setStudentShowGoals] = useState('true');
+  const [studentAllowGoalsEdit, setStudentAllowGoalsEdit] = useState('true');
+  const [studentShowTheme, setStudentShowTheme] = useState('true');
+  const [studentAllowThemeChange, setStudentAllowThemeChange] = useState('true');
+  const [studentAllowDensityChange, setStudentAllowDensityChange] = useState('true');
+  const [studentAllowDeweyToggle, setStudentAllowDeweyToggle] = useState('true');
+  const [studentShowPreferences, setStudentShowPreferences] = useState('true');
+  const [studentAllowLoanType, setStudentAllowLoanType] = useState('true');
+  const [studentAllowReminderDays, setStudentAllowReminderDays] = useState('true');
+  const [studentAllowSoundToggle, setStudentAllowSoundToggle] = useState('true');
+  const [studentShowCard, setStudentShowCard] = useState('true');
+  const [studentAllowCardCustomization, setStudentAllowCardCustomization] = useState('true');
+  const [studentShowPassport, setStudentShowPassport] = useState('true');
+  const [studentShowPassword, setStudentShowPassword] = useState('true');
+  const [studentAllowPasswordChange, setStudentAllowPasswordChange] = useState('true');
+
+  const applyStudentSettingsPreset = (preset: 'all' | 'balanced' | 'strict' | 'hidden') => {
+    if (preset === 'all') {
+      setStudentShowSettingsBtn('true');
+      setStudentShowProfile('true');
+      setStudentAllowProfileEdit('true');
+      setStudentShowGoals('true');
+      setStudentAllowGoalsEdit('true');
+      setStudentShowTheme('true');
+      setStudentAllowThemeChange('true');
+      setStudentAllowDensityChange('true');
+      setStudentAllowDeweyToggle('true');
+      setStudentShowPreferences('true');
+      setStudentAllowLoanType('true');
+      setStudentAllowReminderDays('true');
+      setStudentAllowSoundToggle('true');
+      setStudentShowCard('true');
+      setStudentAllowCardCustomization('true');
+      setPortalAllowCardPrint('true');
+      setStudentShowPassport('true');
+      setPortalAllowReadingCertificate('true');
+      setStudentShowPassword('true');
+      setStudentAllowPasswordChange('true');
+    } else if (preset === 'balanced') {
+      setStudentShowSettingsBtn('true');
+      setStudentShowProfile('true');
+      setStudentAllowProfileEdit('false');
+      setStudentShowGoals('true');
+      setStudentAllowGoalsEdit('true');
+      setStudentShowTheme('true');
+      setStudentAllowThemeChange('true');
+      setStudentAllowDensityChange('true');
+      setStudentAllowDeweyToggle('true');
+      setStudentShowPreferences('true');
+      setStudentAllowLoanType('true');
+      setStudentAllowReminderDays('true');
+      setStudentAllowSoundToggle('true');
+      setStudentShowCard('true');
+      setStudentAllowCardCustomization('false');
+      setPortalAllowCardPrint('true');
+      setStudentShowPassport('true');
+      setPortalAllowReadingCertificate('true');
+      setStudentShowPassword('false');
+      setStudentAllowPasswordChange('false');
+    } else if (preset === 'strict') {
+      setStudentShowSettingsBtn('true');
+      setStudentShowProfile('true');
+      setStudentAllowProfileEdit('false');
+      setStudentShowGoals('true');
+      setStudentAllowGoalsEdit('false');
+      setStudentShowTheme('false');
+      setStudentAllowThemeChange('false');
+      setStudentAllowDensityChange('false');
+      setStudentAllowDeweyToggle('false');
+      setStudentShowPreferences('false');
+      setStudentAllowLoanType('false');
+      setStudentAllowReminderDays('false');
+      setStudentAllowSoundToggle('false');
+      setStudentShowCard('true');
+      setStudentAllowCardCustomization('false');
+      setPortalAllowCardPrint('false');
+      setStudentShowPassport('true');
+      setPortalAllowReadingCertificate('false');
+      setStudentShowPassword('false');
+      setStudentAllowPasswordChange('false');
+    } else if (preset === 'hidden') {
+      setStudentShowSettingsBtn('false');
+      setStudentShowProfile('false');
+      setStudentShowGoals('false');
+      setStudentShowTheme('false');
+      setStudentShowPreferences('false');
+      setStudentShowCard('false');
+      setStudentShowPassport('false');
+      setStudentShowPassword('false');
+    }
+  };
+
+  // 4. Student Registration & Account Policies
+  const [allowStudentSelfRegistration, setAllowStudentSelfRegistration] = useState('true');
+  const [requireCivilId, setRequireCivilId] = useState('false');
+  const [requirePhone, setRequirePhone] = useState('true');
+  const [allowStudentEditPhone, setAllowStudentEditPhone] = useState('true');
+
+  // 5. Schedule & Library Status
+  const [libraryStatus, setLibraryStatus] = useState<'open' | 'inventory' | 'exams' | 'closed'>('open');
+  const [showStatusBanner, setShowStatusBanner] = useState('true');
+  const [statusBannerMessage, setStatusBannerMessage] = useState(
+    'أهلاً بكم في مركز مصادر التعلم بثانوية الفيصل. الاستعارة متاحة يومياً خلال الفسحة وحصص الأنشطة.'
+  );
+  const [freezeDuringExams, setFreezeDuringExams] = useState('false');
+  const [openDuringFirstBreak, setOpenDuringFirstBreak] = useState('true');
+  const [openDuringSecondBreak, setOpenDuringSecondBreak] = useState('true');
+  const [openDuringFreePeriods, setOpenDuringFreePeriods] = useState('true');
+
+  // 6. Overdue & Sanctions Policies
+  const [autoBlockOverdue, setAutoBlockOverdue] = useState('true');
+  const [lowStockThreshold, setLowStockThreshold] = useState('1');
+  const [noticeGraceDays, setNoticeGraceDays] = useState('3');
+  const [urgentNoticeDays, setUrgentNoticeDays] = useState('7');
+  const [notifyOnNewRequest, setNotifyOnNewRequest] = useState('true');
+
+  // 7. Templates & WhatsApp Messaging
+  const [officialMinistryHeader, setOfficialMinistryHeader] = useState('المملكة العربية السعودية - وزارة التعليم');
+  const [librarianSignatureName, setLibrarianSignatureName] = useState('أ. فهد القحطاني');
+  const [whatsappReminderTemplate, setWhatsappReminderTemplate] = useState(
+    'عزيزي ولي أمر الطالب {اسم_الطالب}، نود تذكيركم بموعد إعادة كتاب ({عنوان_الكتاب}) لمكتبة {اسم_المكتبة} والمقرر في تاريخ {موعد_الإرجاع}. شاكرين حرصكم واهتمامكم.'
+  );
+  const [copiedTemplate, setCopiedTemplate] = useState(false);
+
+  // 8. Spine Labels & Dewey Decimal Stickers
+  const [spineLabelFontSize, setSpineLabelFontSize] = useState('medium');
+  const [deweyStickerPrefix, setDeweyStickerPrefix] = useState('م.ف');
+  const [deweyStickerSize, setDeweyStickerSize] = useState<'standard' | 'compact' | 'large'>('standard');
+  const [deweyStickerBarcode, setDeweyStickerBarcode] = useState('true');
+  const [deweyStickerAuthorLetters, setDeweyStickerAuthorLetters] = useState('true');
+
+  // 9. Discord Bot & Multi-Channel Reliability Settings (Super Admin Only)
+  const [discordBotToken, setDiscordBotToken] = useState('');
+  const [discordGuildId, setDiscordGuildId] = useState('');
+  const [showBotToken, setShowBotToken] = useState(false);
+  const [discordCategoryId, setDiscordCategoryId] = useState('');
+  const [discordChannelLoans, setDiscordChannelLoans] = useState('');
+  const [discordChannelBooks, setDiscordChannelBooks] = useState('');
+  const [discordChannelPatrons, setDiscordChannelPatrons] = useState('');
+  const [discordChannelBackups, setDiscordChannelBackups] = useState('');
+  const [discordWebhookUrl, setDiscordWebhookUrl] = useState('');
+  const [discordDailyBackupEnabled, setDiscordDailyBackupEnabled] = useState('false');
+  const [discordSendLogs, setDiscordSendLogs] = useState('true');
+  const [isSettingUpDiscordBot, setIsSettingUpDiscordBot] = useState(false);
+  const [discordSetupResult, setDiscordSetupResult] = useState<any | null>(null);
+  const [isSendingDiscordBackup, setIsSendingDiscordBackup] = useState(false);
+  const [discordDispatchMessage, setDiscordDispatchMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  // System Health Check state
+  const [isCheckingHealth, setIsCheckingHealth] = useState(false);
+  const [healthCheckData, setHealthCheckData] = useState<any | null>(null);
+
+  // Load settings on mount
+  useEffect(() => {
+    let isMounted = true;
+    setLoading(true);
+    fetch('/api/settings')
+      .then((res) => (res.ok ? res.json() : {}))
+      .then((data: Record<string, any>) => {
+        if (!isMounted) return;
+        if (data.school_name) setSchoolName(data.school_name);
+        if (data.library_name) setLibraryName(data.library_name);
+        if (data.default_loan_days) setDefaultLoanDays(String(data.default_loan_days));
+        if (data.max_books_per_student) setMaxBooksPerStudent(String(data.max_books_per_student));
+        if (data.max_renewals) setMaxRenewals(String(data.max_renewals));
+        if (data.fine_per_day !== undefined) setFinePerDay(String(data.fine_per_day));
+        if (data.allow_internal_loans !== undefined) setAllowInternalLoans(String(data.allow_internal_loans));
+        if (data.reservation_hold_days) setReservationHoldDays(String(data.reservation_hold_days));
+        if (data.allow_student_self_renewal !== undefined) setAllowStudentSelfRenewal(String(data.allow_student_self_renewal));
+        if (data.instant_auto_approve !== undefined) setInstantAutoApprove(String(data.instant_auto_approve));
+        if (data.allow_weekend_borrow !== undefined) setAllowWeekendBorrow(String(data.allow_weekend_borrow));
+        if (data.allow_reserve_unavailable !== undefined) setAllowReserveUnavailable(String(data.allow_reserve_unavailable));
+        if (data.min_return_hours !== undefined) setMinReturnHours(String(data.min_return_hours));
+        if (data.conduct_points_fine !== undefined) setConductPointsFine(String(data.conduct_points_fine));
+
+        if (data.library_accent_color) setLibraryAccentColor(data.library_accent_color as any);
+        if (data.school_emblem_icon) setSchoolEmblemIcon(data.school_emblem_icon as any);
+        if (data.banner_alert_style) setBannerAlertStyle(data.banner_alert_style as any);
+        if (data.library_hero_title) setLibraryHeroTitle(data.library_hero_title);
+        if (data.library_hero_subtitle) setLibraryHeroSubtitle(data.library_hero_subtitle);
+        if (data.library_whatsapp_contact !== undefined) setLibraryWhatsappContact(data.library_whatsapp_contact);
+        if (data.library_email_contact !== undefined) setLibraryEmailContact(data.library_email_contact);
+        if (data.borrowing_terms_pledge) setBorrowingTermsPledge(data.borrowing_terms_pledge);
+
+        if (data.portal_allow_card_print !== undefined) setPortalAllowCardPrint(String(data.portal_allow_card_print));
+        if (data.portal_allow_ratings !== undefined) setPortalAllowRatings(String(data.portal_allow_ratings));
+        if (data.portal_allow_recommendations !== undefined) setPortalAllowRecommendations(String(data.portal_allow_recommendations));
+        if (data.portal_allow_reading_certificate !== undefined) setPortalAllowReadingCertificate(String(data.portal_allow_reading_certificate));
+        if (data.portal_sound_effects !== undefined) setPortalSoundEffects(String(data.portal_sound_effects));
+        if (data.portal_show_shelf_location !== undefined) setPortalShowShelfLocation(String(data.portal_show_shelf_location));
+        if (data.portal_show_copies_count !== undefined) setPortalShowCopiesCount(String(data.portal_show_copies_count));
+
+        if (data.student_show_settings_btn !== undefined) setStudentShowSettingsBtn(String(data.student_show_settings_btn));
+        if (data.student_show_profile !== undefined) setStudentShowProfile(String(data.student_show_profile));
+        if (data.student_allow_profile_edit !== undefined) setStudentAllowProfileEdit(String(data.student_allow_profile_edit));
+        if (data.student_show_goals !== undefined) setStudentShowGoals(String(data.student_show_goals));
+        if (data.student_allow_goals_edit !== undefined) setStudentAllowGoalsEdit(String(data.student_allow_goals_edit));
+        if (data.student_show_theme !== undefined) setStudentShowTheme(String(data.student_show_theme));
+        if (data.student_allow_theme_change !== undefined) setStudentAllowThemeChange(String(data.student_allow_theme_change));
+        if (data.student_allow_density_change !== undefined) setStudentAllowDensityChange(String(data.student_allow_density_change));
+        if (data.student_allow_dewey_toggle !== undefined) setStudentAllowDeweyToggle(String(data.student_allow_dewey_toggle));
+        if (data.student_show_preferences !== undefined) setStudentShowPreferences(String(data.student_show_preferences));
+        if (data.student_allow_loan_type !== undefined) setStudentAllowLoanType(String(data.student_allow_loan_type));
+        if (data.student_allow_reminder_days !== undefined) setStudentAllowReminderDays(String(data.student_allow_reminder_days));
+        if (data.student_allow_sound_toggle !== undefined) setStudentAllowSoundToggle(String(data.student_allow_sound_toggle));
+        if (data.student_show_card !== undefined) setStudentShowCard(String(data.student_show_card));
+        if (data.student_allow_card_customization !== undefined) setStudentAllowCardCustomization(String(data.student_allow_card_customization));
+        if (data.student_show_passport !== undefined) setStudentShowPassport(String(data.student_show_passport));
+        if (data.student_show_password !== undefined) setStudentShowPassword(String(data.student_show_password));
+        if (data.student_allow_password_change !== undefined) setStudentAllowPasswordChange(String(data.student_allow_password_change));
+
+        if (data.allow_student_self_registration !== undefined) setAllowStudentSelfRegistration(String(data.allow_student_self_registration));
+        if (data.require_civil_id !== undefined) setRequireCivilId(String(data.require_civil_id));
+        if (data.require_phone !== undefined) setRequirePhone(String(data.require_phone));
+        if (data.allow_student_edit_phone !== undefined) setAllowStudentEditPhone(String(data.allow_student_edit_phone));
+
+        if (data.library_status) setLibraryStatus(data.library_status as any);
+        if (data.show_status_banner !== undefined) setShowStatusBanner(String(data.show_status_banner));
+        if (data.status_banner_message) setStatusBannerMessage(data.status_banner_message);
+        if (data.freeze_during_exams !== undefined) setFreezeDuringExams(String(data.freeze_during_exams));
+        if (data.open_during_first_break !== undefined) setOpenDuringFirstBreak(String(data.open_during_first_break));
+        if (data.open_during_second_break !== undefined) setOpenDuringSecondBreak(String(data.open_during_second_break));
+        if (data.open_during_free_periods !== undefined) setOpenDuringFreePeriods(String(data.open_during_free_periods));
+
+        if (data.auto_block_overdue !== undefined) setAutoBlockOverdue(String(data.auto_block_overdue));
+        if (data.low_stock_threshold) setLowStockThreshold(String(data.low_stock_threshold));
+        if (data.notice_grace_days) setNoticeGraceDays(String(data.notice_grace_days));
+        if (data.urgent_notice_days) setUrgentNoticeDays(String(data.urgent_notice_days));
+        if (data.notify_on_new_request !== undefined) setNotifyOnNewRequest(String(data.notify_on_new_request));
+
+        if (data.official_ministry_header) setOfficialMinistryHeader(data.official_ministry_header);
+        if (data.librarian_signature_name) setLibrarianSignatureName(data.librarian_signature_name);
+        if (data.whatsapp_reminder_template) setWhatsappReminderTemplate(data.whatsapp_reminder_template);
+
+        if (data.spine_label_font_size) setSpineLabelFontSize(data.spine_label_font_size);
+        if (data.dewey_sticker_prefix) setDeweyStickerPrefix(data.dewey_sticker_prefix);
+        if (data.dewey_sticker_size) setDeweyStickerSize(data.dewey_sticker_size as any);
+        if (data.dewey_sticker_barcode !== undefined) setDeweyStickerBarcode(String(data.dewey_sticker_barcode));
+        if (data.dewey_sticker_author_letters !== undefined) setDeweyStickerAuthorLetters(String(data.dewey_sticker_author_letters));
+
+        if (data.discord_bot_token !== undefined) setDiscordBotToken(data.discord_bot_token);
+        if (data.discord_guild_id !== undefined) setDiscordGuildId(data.discord_guild_id);
+        if (data.discord_category_id !== undefined) setDiscordCategoryId(data.discord_category_id);
+        if (data.discord_channel_loans !== undefined) setDiscordChannelLoans(data.discord_channel_loans);
+        if (data.discord_channel_books !== undefined) setDiscordChannelBooks(data.discord_channel_books);
+        if (data.discord_channel_patrons !== undefined) setDiscordChannelPatrons(data.discord_channel_patrons);
+        if (data.discord_channel_backups !== undefined) setDiscordChannelBackups(data.discord_channel_backups);
+        if (data.discord_webhook_url !== undefined) setDiscordWebhookUrl(data.discord_webhook_url);
+        if (data.discord_daily_backup_enabled !== undefined) setDiscordDailyBackupEnabled(String(data.discord_daily_backup_enabled));
+        if (data.discord_send_logs !== undefined) setDiscordSendLogs(String(data.discord_send_logs));
+      })
+      .catch((err) => {
+        console.error('Error fetching settings:', err);
+      })
+      .finally(() => {
+        if (isMounted) setLoading(false);
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  const handleSaveSettings = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    setSaving(true);
+    setSaveSuccess(false);
+    setErrorMessage(null);
+
+    const payload = {
+      school_name: schoolName.trim(),
+      library_name: libraryName.trim(),
+      default_loan_days: defaultLoanDays,
+      max_books_per_student: maxBooksPerStudent,
+      max_renewals: maxRenewals,
+      fine_per_day: finePerDay,
+      allow_internal_loans: allowInternalLoans,
+      reservation_hold_days: reservationHoldDays,
+      allow_student_self_renewal: allowStudentSelfRenewal,
+      instant_auto_approve: instantAutoApprove,
+      allow_weekend_borrow: allowWeekendBorrow,
+      allow_reserve_unavailable: allowReserveUnavailable,
+      min_return_hours: minReturnHours,
+      conduct_points_fine: conductPointsFine,
+
+      library_accent_color: libraryAccentColor,
+      school_emblem_icon: schoolEmblemIcon,
+      banner_alert_style: bannerAlertStyle,
+      library_hero_title: libraryHeroTitle.trim(),
+      library_hero_subtitle: libraryHeroSubtitle.trim(),
+      library_whatsapp_contact: libraryWhatsappContact.trim(),
+      library_email_contact: libraryEmailContact.trim(),
+      borrowing_terms_pledge: borrowingTermsPledge.trim(),
+
+      portal_allow_card_print: portalAllowCardPrint,
+      portal_allow_ratings: portalAllowRatings,
+      portal_allow_recommendations: portalAllowRecommendations,
+      portal_allow_reading_certificate: portalAllowReadingCertificate,
+      portal_sound_effects: portalSoundEffects,
+      portal_show_shelf_location: portalShowShelfLocation,
+      portal_show_copies_count: portalShowCopiesCount,
+
+      student_show_settings_btn: studentShowSettingsBtn,
+      student_show_profile: studentShowProfile,
+      student_allow_profile_edit: studentAllowProfileEdit,
+      student_show_goals: studentShowGoals,
+      student_allow_goals_edit: studentAllowGoalsEdit,
+      student_show_theme: studentShowTheme,
+      student_allow_theme_change: studentAllowThemeChange,
+      student_allow_density_change: studentAllowDensityChange,
+      student_allow_dewey_toggle: studentAllowDeweyToggle,
+      student_show_preferences: studentShowPreferences,
+      student_allow_loan_type: studentAllowLoanType,
+      student_allow_reminder_days: studentAllowReminderDays,
+      student_allow_sound_toggle: studentAllowSoundToggle,
+      student_show_card: studentShowCard,
+      student_allow_card_customization: studentAllowCardCustomization,
+      student_show_passport: studentShowPassport,
+      student_show_password: studentShowPassword,
+      student_allow_password_change: studentAllowPasswordChange,
+
+      allow_student_self_registration: allowStudentSelfRegistration,
+      require_civil_id: requireCivilId,
+      require_phone: requirePhone,
+      allow_student_edit_phone: allowStudentEditPhone,
+
+      library_status: libraryStatus,
+      show_status_banner: showStatusBanner,
+      status_banner_message: statusBannerMessage.trim(),
+      freeze_during_exams: freezeDuringExams,
+      open_during_first_break: openDuringFirstBreak,
+      open_during_second_break: openDuringSecondBreak,
+      open_during_free_periods: openDuringFreePeriods,
+
+      auto_block_overdue: autoBlockOverdue,
+      low_stock_threshold: lowStockThreshold,
+      notice_grace_days: noticeGraceDays,
+      urgent_notice_days: urgentNoticeDays,
+      notify_on_new_request: notifyOnNewRequest,
+
+      official_ministry_header: officialMinistryHeader.trim(),
+      librarian_signature_name: librarianSignatureName.trim(),
+      whatsapp_reminder_template: whatsappReminderTemplate.trim(),
+
+      spine_label_font_size: spineLabelFontSize,
+      dewey_sticker_prefix: deweyStickerPrefix.trim(),
+      dewey_sticker_size: deweyStickerSize,
+      dewey_sticker_barcode: deweyStickerBarcode,
+      dewey_sticker_author_letters: deweyStickerAuthorLetters,
+      show_shelf_to_students: portalShowShelfLocation,
+      show_copies_count_to_students: portalShowCopiesCount,
+
+      discord_bot_token: discordBotToken.trim(),
+      discord_guild_id: discordGuildId.trim(),
+      discord_category_id: discordCategoryId,
+      discord_channel_loans: discordChannelLoans,
+      discord_channel_books: discordChannelBooks,
+      discord_channel_patrons: discordChannelPatrons,
+      discord_channel_backups: discordChannelBackups,
+      discord_webhook_url: discordWebhookUrl.trim(),
+      discord_daily_backup_enabled: discordDailyBackupEnabled,
+      discord_send_logs: discordSendLogs,
+    };
+
+    try {
+      const res = await fetch('/api/settings', {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-caller-name': encodeURIComponent(currentUser?.full_name || currentUser?.username || 'مشرف المكتبة'),
+          'x-caller-role': currentUser?.role || 'admin',
+          'x-caller-id': String(currentUser?.id || 0),
+        },
+        body: JSON.stringify(payload),
+      });
+
+      if (!res.ok) {
+        const err = await res.json();
+        throw new Error(err.error || 'فشل حفظ الإعدادات');
+      }
+
+      setSaveSuccess(true);
+      if (onRefreshData) onRefreshData();
+      setTimeout(() => setSaveSuccess(false), 4000);
+    } catch (err: any) {
+      setErrorMessage(err.message || 'حدث خطأ أثناء حفظ الإعدادات');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const fetchLatestBackupData = async () => {
+    const callerRole = currentUser?.role || 'admin';
+    const callerName = currentUser?.full_name || currentUser?.username || 'مشرف المكتبة';
+    const callerId = String(currentUser?.id || 0);
+
+    const res = await fetch(
+      `/api/settings/backup?caller_role=${callerRole}&caller_name=${encodeURIComponent(callerName)}`,
+      {
+        headers: {
+          'x-caller-name': encodeURIComponent(callerName),
+          'x-caller-role': callerRole,
+          'x-caller-id': callerId,
+        },
+      }
+    );
+
+    if (!res.ok) {
+      const errJson = await res.json().catch(() => ({}));
+      throw new Error(errJson.error || 'فشل تحميل النسخة الاحتياطية من الخادم');
+    }
+
+    const backupJson = await res.json();
+    setBackupDataPreview(backupJson);
+    return backupJson;
+  };
+
+  const handleDownloadBackup = async () => {
+    try {
+      setIsExportingBackup(true);
+      setErrorMessage(null);
+      setBackupExportSuccess(false);
+
+      const backupJson = await fetchLatestBackupData();
+      const jsonStr = JSON.stringify(backupJson, null, 2);
+
+      // 1. Attempt programmatic file download
+      let downloadTriggered = false;
+      try {
+        const blob = new Blob([jsonStr], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `koha-library-backup-${new Date().toISOString().split('T')[0]}.json`;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        setTimeout(() => URL.revokeObjectURL(url), 2000);
+        downloadTriggered = true;
+      } catch (e) {
+        console.warn('Programmatic download failed or blocked in iframe:', e);
+      }
+
+      // 2. Also try writing to clipboard for immediate convenience
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(jsonStr);
+          setCopiedBackupJson(true);
+          setTimeout(() => setCopiedBackupJson(false), 5000);
+        }
+      } catch {
+        // clipboard requires permission
+      }
+
+      setBackupExportSuccess(true);
+      setShowBackupModal(true);
+      setTimeout(() => setBackupExportSuccess(false), 6000);
+    } catch (err: any) {
+      setErrorMessage(err.message || 'حدث خطأ أثناء تصدير النسخة الاحتياطية');
+    } finally {
+      setIsExportingBackup(false);
+    }
+  };
+
+  const handleCopyBackupToClipboard = async () => {
+    try {
+      setIsExportingBackup(true);
+      setErrorMessage(null);
+
+      const backupJson = backupDataPreview || (await fetchLatestBackupData());
+      const jsonStr = JSON.stringify(backupJson, null, 2);
+
+      await navigator.clipboard.writeText(jsonStr);
+      setCopiedBackupJson(true);
+      setBackupExportSuccess(true);
+      setTimeout(() => setCopiedBackupJson(false), 5000);
+      setTimeout(() => setBackupExportSuccess(false), 5000);
+    } catch (err: any) {
+      setErrorMessage(err.message || 'فشل نسخ كود النسخة الاحتياطية للحافظة');
+    } finally {
+      setIsExportingBackup(false);
+    }
+  };
+
+  const handleOpenBackupInspector = async () => {
+    try {
+      setIsExportingBackup(true);
+      setErrorMessage(null);
+      await fetchLatestBackupData();
+      setShowBackupModal(true);
+    } catch (err: any) {
+      setErrorMessage(err.message || 'فشل جلب تفاصيل النسخة الاحتياطية');
+    } finally {
+      setIsExportingBackup(false);
+    }
+  };
+
+  const handleExportCatalogCSV = async () => {
+    try {
+      const res = await fetch('/api/books');
+      if (!res.ok) throw new Error('فشل جلب قائمة الكتب');
+      const booksData = await res.json();
+      const headers = ['المعرف', 'عنوان الكتاب', 'المؤلف', 'التصنيف', 'النسخ المتوفرة', 'إجمالي النسخ', 'موقع الرف', 'الرقم التسلسلي'];
+      const rows = booksData.map((b: any) => [
+        b.id,
+        `"${(b.title || '').replace(/"/g, '""')}"`,
+        `"${(b.author || '').replace(/"/g, '""')}"`,
+        `"${(b.category_name || '').replace(/"/g, '""')}"`,
+        b.available_copies,
+        b.total_copies,
+        `"${(b.shelf_location || '').replace(/"/g, '""')}"`,
+        `"${(b.barcode || '').replace(/"/g, '""')}"`
+      ]);
+      const csvContent = '\uFEFF' + [headers.join(','), ...rows.map((r: any) => r.join(','))].join('\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.setAttribute('href', url);
+      link.setAttribute('download', `koha-books-catalog-${new Date().toISOString().split('T')[0]}.csv`);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    } catch (e: any) {
+      setErrorMessage(e.message || 'فشل تصدير الفهرس');
+    }
+  };
+
+  const handleRestoreFileSelected = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = async (evt) => {
+      try {
+        setIsRestoring(true);
+        setRestoreResult(null);
+        setErrorMessage(null);
+
+        const content = evt.target?.result as string;
+        const backupJson = JSON.parse(content);
+
+        const res = await fetch('/api/settings/restore', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-caller-name': encodeURIComponent(currentUser?.full_name || currentUser?.username || 'مشرف المكتبة'),
+            'x-caller-role': currentUser?.role || 'admin',
+            'x-caller-id': String(currentUser?.id || 0),
+          },
+          body: JSON.stringify({ backupData: backupJson }),
+        });
+
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.error || 'فشلت استعادة النسخة الاحتياطية');
+        }
+
+        setRestoreResult({
+          success: true,
+          restoredBooks: data.details?.restoredBooks,
+          restoredCategories: data.details?.restoredCategories,
+          restoredLoans: data.details?.restoredLoans,
+          restoredPatrons: data.details?.restoredPatrons,
+          message: 'تمت استعادة النسخة الاحتياطية بنجاح وتحديث كافة السجلات والبيانات!',
+        });
+
+        if (onRefreshData) onRefreshData();
+      } catch (err: any) {
+        setErrorMessage(err.message || 'ملف النسخة الاحتياطية غير صالح أو تالف');
+      } finally {
+        setIsRestoring(false);
+        if (fileInputRef.current) fileInputRef.current.value = '';
+      }
+    };
+    reader.readAsText(file);
+  };
+
+  const handleSetupDiscordBot = async () => {
+    if (!discordBotToken.trim()) {
+      setDiscordDispatchMessage({ type: 'error', text: 'يرجى إدخال رمز توكن البوت (Bot Token) أولاً' });
+      return;
+    }
+    if (!discordGuildId.trim()) {
+      setDiscordDispatchMessage({ type: 'error', text: 'يرجى إدخال معرّف السيرفر (Server / Guild ID) أولاً' });
+      return;
+    }
+
+    setIsSettingUpDiscordBot(true);
+    setDiscordDispatchMessage(null);
+    setDiscordSetupResult(null);
+
+    try {
+      const res = await fetch('/api/settings/discord/setup', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-caller-role': currentUser?.role || 'admin',
+          'x-caller-name': encodeURIComponent(currentUser?.full_name || currentUser?.username || 'المشرف العام'),
+          'x-caller-id': String(currentUser?.id || 0),
+        },
+        body: JSON.stringify({
+          bot_token: discordBotToken.trim(),
+          guild_id: discordGuildId.trim(),
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || 'فشل تهيئة قنوات بوت ديسكورد');
+      }
+
+      setDiscordSetupResult(data);
+      if (data.channels) {
+        setDiscordCategoryId(data.channels.categoryId || '');
+        setDiscordChannelLoans(data.channels.loans || '');
+        setDiscordChannelBooks(data.channels.books || '');
+        setDiscordChannelPatrons(data.channels.patrons || '');
+        setDiscordChannelBackups(data.channels.backups || '');
+      }
+
+      setDiscordDispatchMessage({
+        type: 'success',
+        text: '✓ تم التحقق بنجاح! تم اعتماد تصنيف "📁 مكتبة الفيصل" وتجهيز قنوات السجلات بدون تكرار.',
+      });
+    } catch (err: any) {
+      setDiscordDispatchMessage({
+        type: 'error',
+        text: err.message || 'حدث خطأ أثناء الاتصال بديسكورد أو تهيئة القنوات',
+      });
+    } finally {
+      setIsSettingUpDiscordBot(false);
+    }
+  };
+
+  const handleSendDiscordBackup = async () => {
+    if (!discordBotToken.trim() && !discordWebhookUrl.trim()) {
+      setDiscordDispatchMessage({
+        type: 'error',
+        text: 'يرجى تهيئة بوت ديسكورد أولاً أو إدخال رابط Webhook قبل إجراء الاختبار.'
+      });
+      return;
+    }
+
+    setIsSendingDiscordBackup(true);
+    setDiscordDispatchMessage(null);
+    try {
+      const res = await fetch('/api/settings/backup/discord', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-caller-name': encodeURIComponent(currentUser?.full_name || currentUser?.username || 'المشرف العام'),
+          'x-caller-role': currentUser?.role || 'admin',
+          'x-caller-id': String(currentUser?.id || 0),
+        },
+        body: JSON.stringify({
+          bot_token: discordBotToken.trim(),
+          webhook_url: discordWebhookUrl.trim(),
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || 'فشل إرسال النسخة الاحتياطية إلى ديسكورد');
+      }
+
+      setDiscordDispatchMessage({
+        type: 'success',
+        text: '✓ تم إرسال ملف النسخة الاحتياطية والتقرير الإحصائي إلى قناة #النسخ-الاحتياطي في ديسكورد بنجاح!'
+      });
+    } catch (err: any) {
+      setDiscordDispatchMessage({
+        type: 'error',
+        text: err.message || 'حدث خطأ أثناء الاتصال بسيرفر ديسكورد'
+      });
+    } finally {
+      setIsSendingDiscordBackup(false);
+    }
+  };
+
+  const handleRunHealthCheck = async () => {
+    setIsCheckingHealth(true);
+    try {
+      const res = await fetch('/api/system/health-check', {
+        headers: {
+          'x-caller-name': encodeURIComponent(currentUser?.full_name || currentUser?.username || 'مشرف المكتبة'),
+          'x-caller-role': currentUser?.role || 'admin',
+          'x-caller-id': String(currentUser?.id || 0),
+        }
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setHealthCheckData(data);
+      }
+    } catch (err) {
+      console.error('Health check error:', err);
+    } finally {
+      setIsCheckingHealth(false);
+    }
+  };
+
+  const handleResetToStandard = () => {
+    setSchoolName('ثانوية الفيصل');
+    setLibraryName('مكتبة ثانوية الفيصل');
+    setDefaultLoanDays('14');
+    setMaxBooksPerStudent('3');
+    setMaxRenewals('2');
+    setFinePerDay('0');
+    setAllowInternalLoans('true');
+    setReservationHoldDays('3');
+    setAllowStudentSelfRenewal('true');
+    setInstantAutoApprove('false');
+    setAllowWeekendBorrow('true');
+    setAllowReserveUnavailable('true');
+    setMinReturnHours('0');
+    setConductPointsFine('0');
+
+    setLibraryAccentColor('blue');
+    setSchoolEmblemIcon('falcon');
+    setBannerAlertStyle('info');
+    setLibraryHeroTitle('ابحث في مكتبة ثانوية الفيصل');
+    setLibraryHeroSubtitle('ابحث عن الكتب والمراجع المدرسية، واكتشف أماكن الرفوف وتوفر النسخ فورياً');
+    setBorrowingTermsPledge('أتعهد بالمحافظة على سلامة الكتاب المعار وإعادته للمكتبة قبل انتهاء موعد الاستحقاق.');
+
+    setPortalAllowCardPrint('true');
+    setPortalAllowRatings('true');
+    setPortalAllowRecommendations('true');
+    setPortalAllowReadingCertificate('true');
+    setPortalSoundEffects('true');
+    setPortalShowShelfLocation('true');
+    setPortalShowCopiesCount('true');
+
+    setAllowStudentSelfRegistration('true');
+    setRequireCivilId('false');
+    setRequirePhone('true');
+    setAllowStudentEditPhone('true');
+
+    setLibraryStatus('open');
+    setShowStatusBanner('true');
+    setStatusBannerMessage('أهلاً بكم في مركز مصادر التعلم بثانوية الفيصل. الاستعارة متاحة يومياً.');
+    setFreezeDuringExams('false');
+    setOpenDuringFirstBreak('true');
+    setOpenDuringSecondBreak('true');
+    setOpenDuringFreePeriods('true');
+
+    setAutoBlockOverdue('true');
+    setLowStockThreshold('1');
+    setNoticeGraceDays('3');
+    setUrgentNoticeDays('7');
+    setNotifyOnNewRequest('true');
+
+    setOfficialMinistryHeader('المملكة العربية السعودية - وزارة التعليم');
+    setLibrarianSignatureName('أ. فهد القحطاني');
+    setSpineLabelFontSize('medium');
+    setDeweyStickerPrefix('ف');
+    setDeweyStickerSize('standard');
+    setDeweyStickerBarcode('true');
+    setDeweyStickerAuthorLetters('true');
+  };
+
+  const copySampleWhatsapp = () => {
+    const sample = whatsappReminderTemplate
+      .replace('{اسم_الطالب}', 'محمد خالد العتيبي')
+      .replace('{عنوان_الكتاب}', 'تاريخ المملكة العربية السعودية')
+      .replace('{موعد_الإرجاع}', '1447/09/20هـ')
+      .replace('{اسم_المكتبة}', libraryName);
+
+    navigator.clipboard.writeText(sample);
+    setCopiedTemplate(true);
+    setTimeout(() => setCopiedTemplate(false), 2500);
+  };
+
+  if (loading) {
+    return (
+      <div className="flex flex-col items-center justify-center py-20 space-y-3">
+        <div className="w-10 h-10 border-4 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
+        <p className="text-xs font-semibold text-slate-500">جاري قراءة إعدادات وسياسات المكتبة...</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6 animate-in fade-in duration-200">
+      {/* Top Banner */}
+      <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="flex items-center gap-4">
+          <div className="w-14 h-14 rounded-2xl bg-blue-600 text-white flex items-center justify-center shadow-lg shadow-blue-500/20 shrink-0">
+            <Settings className="w-7 h-7" />
+          </div>
+          <div>
+            <div className="flex items-center gap-2 flex-wrap">
+              <h2 className="text-lg font-black text-slate-900">إعدادات النظام والسياسات المتقدمة</h2>
+              <span className="text-[11px] bg-blue-50 text-blue-700 font-bold px-2.5 py-0.5 rounded-full border border-blue-200">
+                حرية تحكم وتخصيص كامل 100%
+              </span>
+            </div>
+            <p className="text-xs text-slate-500 mt-1">
+              تحكم مطلق في مدد وسياسات الإعارة، صلاحيات بوابة الطلاب، الهوية المدرسية، وقوالب الرسائل والنسخ الاحتياطي.
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={handleResetToStandard}
+            className="px-3.5 py-2.5 rounded-xl text-xs font-bold text-slate-600 hover:text-slate-900 hover:bg-slate-100 border border-slate-200 transition flex items-center gap-1.5 cursor-pointer"
+            title="استعادة القيم الموصى بها لوزارة التعليم"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">القواعد المعيارية</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleSaveSettings()}
+            disabled={saving}
+            className="bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold px-5 py-2.5 rounded-xl transition flex items-center gap-2 shadow-xs cursor-pointer disabled:bg-slate-300"
+          >
+            {saving ? (
+              <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+            ) : (
+              <Save className="w-4 h-4" />
+            )}
+            <span>حفظ كافة الإعدادات</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Notifications */}
+      {saveSuccess && (
+        <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold flex items-center gap-2 animate-in fade-in">
+          <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+          <span>تم حفظ الإعدادات وتحديث قواعد النظام بنجاح! تم تسجيل التعديل في سجل الرقابة المدرسية.</span>
+        </div>
+      )}
+
+      {backupExportSuccess && (
+        <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold flex items-center gap-2 animate-in fade-in">
+          <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+          <span>تم تصدير وتحميل ملف النسخة الاحتياطية بنجاح إلى جهازك!</span>
+        </div>
+      )}
+
+      {errorMessage && (
+        <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-bold flex items-center gap-2 animate-in fade-in">
+          <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+          <span>{errorMessage}</span>
+        </div>
+      )}
+
+      {restoreResult && (
+        <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold flex items-center gap-2 animate-in fade-in">
+          <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+          <span>
+            {restoreResult.message} (تمت استعادة {restoreResult.restoredBooks || 0} كتاباً و{' '}
+            {restoreResult.restoredCategories || 0} قسماً).
+          </span>
+        </div>
+      )}
+
+      {/* Sub Tabs Navigation */}
+      <div className="flex items-center gap-2 border-b border-slate-200 bg-white p-2 rounded-2xl shadow-xs overflow-x-auto">
+        <button
+          onClick={() => setActiveSubTab('circulation')}
+          className={`flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-bold transition whitespace-nowrap cursor-pointer ${
+            activeSubTab === 'circulation'
+              ? 'bg-blue-600 text-white shadow-xs'
+              : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+          }`}
+        >
+          <Sliders className="w-4 h-4" />
+          <span>قواعد وسياسات الإعارة</span>
+        </button>
+
+        <button
+          onClick={() => setActiveSubTab('branding')}
+          className={`flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-bold transition whitespace-nowrap cursor-pointer ${
+            activeSubTab === 'branding'
+              ? 'bg-blue-600 text-white shadow-xs'
+              : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+          }`}
+        >
+          <Palette className="w-4 h-4" />
+          <span>الهوية والمظهر والتصميم</span>
+        </button>
+
+        <button
+          onClick={() => setActiveSubTab('portal_control')}
+          className={`flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-bold transition whitespace-nowrap cursor-pointer ${
+            activeSubTab === 'portal_control'
+              ? 'bg-blue-600 text-white shadow-xs'
+              : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+          }`}
+        >
+          <Shield className="w-4 h-4" />
+          <span>صلاحيات بوابة الطلاب</span>
+        </button>
+
+        <button
+          onClick={() => setActiveSubTab('student_settings')}
+          className={`flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-bold transition whitespace-nowrap cursor-pointer ${
+            activeSubTab === 'student_settings'
+              ? 'bg-blue-600 text-white shadow-xs'
+              : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+          }`}
+        >
+          <Sliders className="w-4 h-4" />
+          <span>تخصيص إعدادات الطلاب</span>
+          <span className="text-[10px] bg-amber-400 text-slate-950 px-1.5 py-0.5 rounded-full font-black">
+            تحكم الإدارة
+          </span>
+        </button>
+
+        <button
+          onClick={() => setActiveSubTab('registration')}
+          className={`flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-bold transition whitespace-nowrap cursor-pointer ${
+            activeSubTab === 'registration'
+              ? 'bg-blue-600 text-white shadow-xs'
+              : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+          }`}
+        >
+          <UserCheck className="w-4 h-4" />
+          <span>شروط وحسابات الطلاب</span>
+        </button>
+
+        <button
+          onClick={() => setActiveSubTab('schedule')}
+          className={`flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-bold transition whitespace-nowrap cursor-pointer ${
+            activeSubTab === 'schedule'
+              ? 'bg-blue-600 text-white shadow-xs'
+              : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+          }`}
+        >
+          <Clock className="w-4 h-4" />
+          <span>أوقات العمل وحالة المركز</span>
+        </button>
+
+        <button
+          onClick={() => setActiveSubTab('overdue')}
+          className={`flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-bold transition whitespace-nowrap cursor-pointer ${
+            activeSubTab === 'overdue'
+              ? 'bg-blue-600 text-white shadow-xs'
+              : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+          }`}
+        >
+          <Ban className="w-4 h-4" />
+          <span>سياسات التأخير والرقابة</span>
+        </button>
+
+        <button
+          onClick={() => setActiveSubTab('templates')}
+          className={`flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-bold transition whitespace-nowrap cursor-pointer ${
+            activeSubTab === 'templates'
+              ? 'bg-blue-600 text-white shadow-xs'
+              : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+          }`}
+        >
+          <MessageSquare className="w-4 h-4" />
+          <span>قوالب الرسائل والواتساب</span>
+        </button>
+
+        <button
+          onClick={() => setActiveSubTab('labels')}
+          className={`flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-bold transition whitespace-nowrap cursor-pointer ${
+            activeSubTab === 'labels'
+              ? 'bg-blue-600 text-white shadow-xs'
+              : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+          }`}
+        >
+          <Tag className="w-4 h-4" />
+          <span>كعوب الكتب وتصنيف ديوي</span>
+        </button>
+
+        <button
+          onClick={() => setActiveSubTab('backup')}
+          className={`flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-bold transition whitespace-nowrap cursor-pointer ${
+            activeSubTab === 'backup'
+              ? 'bg-blue-600 text-white shadow-xs'
+              : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+          }`}
+        >
+          <Database className="w-4 h-4" />
+          <span>النسخ الاحتياطي وإدارة البيانات</span>
+        </button>
+      </div>
+
+      {/* SUB-TAB 1: Circulation Policies & Numeric Freedom */}
+      {activeSubTab === 'circulation' && (
+        <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-6">
+          <div className="border-b border-slate-100 pb-4 flex items-center justify-between">
+            <div>
+              <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                <Sliders className="w-4 h-4 text-blue-600" />
+                <span>حرية ضبط مدد الإعارة والحدود الأكاديمية (أدخل أي قيمة مرغوبة)</span>
+              </h3>
+              <p className="text-xs text-slate-500 mt-0.5">
+                يمكنك كتابة أي عدد من الأيام أو الكتب بحرية كاملة دون التقيد باختيارات محددة.
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {/* 1. Default Loan Days */}
+            <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200/80 space-y-2">
+              <label className="block text-xs font-bold text-slate-800">
+                مدة الإعارة الخارجية (بالأيام)
+              </label>
+              <div className="flex items-center gap-2">
+                <input
+                  type="number"
+                  min="1"
+                  max="365"
+                  value={defaultLoanDays}
+                  onChange={(e) => setDefaultLoanDays(e.target.value)}
+                  className="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-xs font-bold text-slate-900 outline-none focus:ring-2 focus:ring-blue-500"
+                />
+                <span className="text-xs font-bold text-slate-500 shrink-0">يوماً</span>
+              </div>
+              <div className="flex items-center gap-1 pt-1 flex-wrap">
+                {['7', '14', '21', '30'].map((d) => (
+                  <button
+                    key={d}
+                    type="button"
+                    onClick={() => setDefaultLoanDays(d)}
+                    className="text-[10px] bg-white border border-slate-200 px-2 py-0.5 rounded-lg text-slate-600 hover:bg-slate-100"
+                  >
+                    {d} يوم
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* 2. Max Books Per Student */}
+            <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200/80 space-y-2">
+              <label className="block text-xs font-bold text-slate-800">
+                الحد الأقصى للكتب المستعارة للطالب
+              </label>
+              <div className="flex items-center gap-2">
+                <input
+                  type="number"
+                  min="1"
+                  max="50"
+                  value={maxBooksPerStudent}
+                  onChange={(e) => setMaxBooksPerStudent(e.target.value)}
+                  className="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-xs font-bold text-slate-900 outline-none focus:ring-2 focus:ring-blue-500"
+                />
+                <span className="text-xs font-bold text-slate-500 shrink-0">كتب</span>
+              </div>
+              <div className="flex items-center gap-1 pt-1 flex-wrap">
+                {['1', '2', '3', '5'].map((b) => (
+                  <button
+                    key={b}
+                    type="button"
+                    onClick={() => setMaxBooksPerStudent(b)}
+                    className="text-[10px] bg-white border border-slate-200 px-2 py-0.5 rounded-lg text-slate-600 hover:bg-slate-100"
+                  >
+                    {b} كتب
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* 3. Max Renewals */}
+            <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200/80 space-y-2">
+              <label className="block text-xs font-bold text-slate-800">
+                مرات التجديد المسموحة للكتاب
+              </label>
+              <div className="flex items-center gap-2">
+                <input
+                  type="number"
+                  min="0"
+                  max="10"
+                  value={maxRenewals}
+                  onChange={(e) => setMaxRenewals(e.target.value)}
+                  className="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-xs font-bold text-slate-900 outline-none focus:ring-2 focus:ring-blue-500"
+                />
+                <span className="text-xs font-bold text-slate-500 shrink-0">مرات</span>
+              </div>
+              <span className="text-[10px] text-slate-400 block">0 = لا يُسمح بالتجديد نهائياً</span>
+            </div>
+
+            {/* 4. Reservation Hold Days */}
+            <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200/80 space-y-2">
+              <label className="block text-xs font-bold text-slate-800">
+                مهلة حجز الكتاب قبل إلغاء الطلب
+              </label>
+              <div className="flex items-center gap-2">
+                <input
+                  type="number"
+                  min="1"
+                  max="30"
+                  value={reservationHoldDays}
+                  onChange={(e) => setReservationHoldDays(e.target.value)}
+                  className="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-xs font-bold text-slate-900 outline-none focus:ring-2 focus:ring-blue-500"
+                />
+                <span className="text-xs font-bold text-slate-500 shrink-0">أيام</span>
+              </div>
+              <span className="text-[10px] text-slate-400 block">مدة إبقاء الكتاب محجوزاً للطالب بعد الاعتماد</span>
+            </div>
+          </div>
+
+          {/* Toggle Switches */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 pt-2">
+            <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200/80 flex items-center justify-between">
+              <div>
+                <strong className="text-xs font-bold text-slate-800 block">السماح بالإعارة الداخلية (قاعة المكتبة)</strong>
+                <span className="text-[10px] text-slate-400">للمطالعة داخل المدرسة أثناء الدوام</span>
+              </div>
+              <select
+                value={allowInternalLoans}
+                onChange={(e) => setAllowInternalLoans(e.target.value)}
+                className="bg-white border border-slate-300 rounded-xl px-2 py-1 text-xs font-bold"
+              >
+                <option value="true">مفعّل</option>
+                <option value="false">معطّل</option>
+              </select>
+            </div>
+
+            <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200/80 flex items-center justify-between">
+              <div>
+                <strong className="text-xs font-bold text-slate-800 block">السماح بالإعارة خلال نهاية الأسبوع</strong>
+                <span className="text-[10px] text-slate-400">إمكانية رفع الطلبات في الإجازات</span>
+              </div>
+              <select
+                value={allowWeekendBorrow}
+                onChange={(e) => setAllowWeekendBorrow(e.target.value)}
+                className="bg-white border border-slate-300 rounded-xl px-2 py-1 text-xs font-bold"
+              >
+                <option value="true">مسموح</option>
+                <option value="false">فقط أثناء الدوام</option>
+              </select>
+            </div>
+
+            <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200/80 flex items-center justify-between">
+              <div>
+                <strong className="text-xs font-bold text-slate-800 block">قائمة الانتظار وحجز الكتب المنتهية</strong>
+                <span className="text-[10px] text-slate-400">حجز الكتب عند نفاد النسخ المتاحة</span>
+              </div>
+              <select
+                value={allowReserveUnavailable}
+                onChange={(e) => setAllowReserveUnavailable(e.target.value)}
+                className="bg-white border border-slate-300 rounded-xl px-2 py-1 text-xs font-bold"
+              >
+                <option value="true">مسموح</option>
+                <option value="false">معطّل</option>
+              </select>
+            </div>
+
+            <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200/80 flex items-center justify-between">
+              <div>
+                <strong className="text-xs font-bold text-slate-800 block">الاعتماد التلقائي الفوري للطلبات</strong>
+                <span className="text-[10px] text-slate-400">بدون الحاجة لموافقة المشرف مسبقاً</span>
+              </div>
+              <select
+                value={instantAutoApprove}
+                onChange={(e) => setInstantAutoApprove(e.target.value)}
+                className="bg-white border border-slate-300 rounded-xl px-2 py-1 text-xs font-bold"
+              >
+                <option value="false">يتطلب مراجعة المشرف</option>
+                <option value="true">اعتماد فوري تلقائي</option>
+              </select>
+            </div>
+
+            <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200/80 flex items-center justify-between">
+              <div>
+                <strong className="text-xs font-bold text-slate-800 block">خصم نقاط السلوك عند التأخير</strong>
+                <span className="text-[10px] text-slate-400">حسم رمزي من درجات المواظبة</span>
+              </div>
+              <select
+                value={conductPointsFine}
+                onChange={(e) => setConductPointsFine(e.target.value)}
+                className="bg-white border border-slate-300 rounded-xl px-2 py-1 text-xs font-bold"
+              >
+                <option value="0">بدون حسم نقاط</option>
+                <option value="1">حسم نصف درجة يومياً</option>
+                <option value="2">حسم درجة كاملة يومياً</option>
+              </select>
+            </div>
+
+            <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200/80 flex items-center justify-between">
+              <div>
+                <strong className="text-xs font-bold text-slate-800 block">الحد الأدنى لزمن الإبقاء على الكتاب</strong>
+                <span className="text-[10px] text-slate-400">قبل إمكانية تأكيد الإرجاع</span>
+              </div>
+              <select
+                value={minReturnHours}
+                onChange={(e) => setMinReturnHours(e.target.value)}
+                className="bg-white border border-slate-300 rounded-xl px-2 py-1 text-xs font-bold"
+              >
+                <option value="0">فوري ومباشر</option>
+                <option value="1">بعد ساعة واحدة</option>
+                <option value="24">بعد 24 ساعة (يوم كامل)</option>
+              </select>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* SUB-TAB 2: Branding, Design & School Mascot Freedom */}
+      {activeSubTab === 'branding' && (
+        <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-6">
+          <div className="border-b border-slate-100 pb-4">
+            <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+              <Palette className="w-4 h-4 text-blue-600" />
+              <span>هوية المدرسة، ألوان المركز، وشعار الواجهة</span>
+            </h3>
+            <p className="text-xs text-slate-500 mt-0.5">
+              تخصيص الاسم الرسمي للمدرسة، ألوان الواجهة، والرسائل الترحيبية المعروضة للطلاب.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200/80 space-y-2">
+              <label className="block text-xs font-bold text-slate-800">الاسم الرسمي للمدرسة</label>
+              <input
+                type="text"
+                value={schoolName}
+                onChange={(e) => setSchoolName(e.target.value)}
+                placeholder="ثانوية الفيصل"
+                className="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-xs font-bold text-slate-800 outline-none focus:ring-2 focus:ring-blue-500"
+              />
+            </div>
+
+            <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200/80 space-y-2">
+              <label className="block text-xs font-bold text-slate-800">مسمى مركز مصادر التعلم / المكتبة</label>
+              <input
+                type="text"
+                value={libraryName}
+                onChange={(e) => setLibraryName(e.target.value)}
+                placeholder="مكتبة ثانوية الفيصل"
+                className="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-xs font-bold text-slate-800 outline-none focus:ring-2 focus:ring-blue-500"
+              />
+            </div>
+          </div>
+
+          {/* School Emblem Mascot Selector */}
+          <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200/80 space-y-3">
+            <label className="block text-xs font-bold text-slate-800">أيقونة وشعار المدرسة المعتمد</label>
+            <div className="grid grid-cols-5 gap-2">
+              {[
+                { id: 'falcon', label: 'صقر الفيصل', icon: Award },
+                { id: 'book', label: 'كتاب المعرفة', icon: BookOpen },
+                { id: 'pen', label: 'ريشة العلم', icon: FileText },
+                { id: 'palm', label: 'نخلة وسيفين', icon: Shield },
+                { id: 'cap', label: 'قبعة التخرج', icon: Sparkles },
+              ].map((item) => {
+                const IconComponent = item.icon;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setSchoolEmblemIcon(item.id as any)}
+                    className={`p-3 rounded-xl border text-center transition cursor-pointer flex flex-col items-center gap-1.5 ${
+                      schoolEmblemIcon === item.id
+                        ? 'border-blue-600 bg-white text-blue-900 font-bold shadow-xs'
+                        : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-100'
+                    }`}
+                  >
+                    <IconComponent className="w-5 h-5 text-blue-600" />
+                    <span className="text-[11px]">{item.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Color & Alert Style */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200/80 space-y-2">
+              <label className="block text-xs font-bold text-slate-800">اللون المميز للمكتبة (Accent Color)</label>
+              <select
+                value={libraryAccentColor}
+                onChange={(e) => setLibraryAccentColor(e.target.value as any)}
+                className="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-xs font-bold text-slate-800"
+              >
+                <option value="blue">أزرق فيصلي ملكي (افتراضي)</option>
+                <option value="emerald">أخضر زمردي تعليمي</option>
+                <option value="indigo">نيلي أكاديمي وقور</option>
+                <option value="purple">أرجواني إبداعي</option>
+                <option value="rose">ياقوتي عصري</option>
+                <option value="slate">رمادي حديث هادئ</option>
+              </select>
+            </div>
+
+            <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200/80 space-y-2">
+              <label className="block text-xs font-bold text-slate-800">طراز شريط إعلانات الواجهة</label>
+              <select
+                value={bannerAlertStyle}
+                onChange={(e) => setBannerAlertStyle(e.target.value as any)}
+                className="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-xs font-bold text-slate-800"
+              >
+                <option value="info">إرشادي معلوماتي (أزرق هادئ)</option>
+                <option value="warning">تنبيه مواعيد مهمة (ذهبي عنبري)</option>
+                <option value="emerald">احتفائي ومسابقات (أخضر زمردي)</option>
+                <option value="urgent">إغلاق طارئ أو اختبارات (وردي تحذيري)</option>
+              </select>
+            </div>
+          </div>
+
+          {/* Hero Titles */}
+          <div className="space-y-3">
+            <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200/80 space-y-2">
+              <label className="block text-xs font-bold text-slate-800">عنوان الترحيب الرئيسي في البوابة</label>
+              <input
+                type="text"
+                value={libraryHeroTitle}
+                onChange={(e) => setLibraryHeroTitle(e.target.value)}
+                placeholder="ابحث في مكتبة ثانوية الفيصل"
+                className="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-xs font-bold text-slate-800 outline-none focus:ring-2 focus:ring-blue-500"
+              />
+            </div>
+
+            <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200/80 space-y-2">
+              <label className="block text-xs font-bold text-slate-800">الوصف الفرعي أسفل العنوان</label>
+              <input
+                type="text"
+                value={libraryHeroSubtitle}
+                onChange={(e) => setLibraryHeroSubtitle(e.target.value)}
+                placeholder="ابحث عن الكتب والمراجع المدرسية، واكتشف أماكن الرفوف وتوفر النسخ فورياً"
+                className="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-xs text-slate-800 outline-none focus:ring-2 focus:ring-blue-500"
+              />
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* SUB-TAB 3: Student Portal Control & Permissions Freedom (NEW!) */}
+      {activeSubTab === 'portal_control' && (
+        <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-6">
+          <div className="border-b border-slate-100 pb-4">
+            <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+              <Shield className="w-4 h-4 text-blue-600" />
+              <span>التحكم في صلاحيات وخيارات بوابة الطلاب</span>
+            </h3>
+            <p className="text-xs text-slate-500 mt-0.5">
+              حرية كاملة لتمكين أو تعطيل المزايا المتاحة للطلاب في واجهتهم وتجربة استخدامهم.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200 flex items-center justify-between">
+              <div>
+                <strong className="text-xs font-bold text-slate-800 block">طباعة بطاقة الاستعارة الرقمية</strong>
+                <span className="text-[10px] text-slate-400">إتاحة تنزيل وطباعة البطاقة المدرسية</span>
+              </div>
+              <select
+                value={portalAllowCardPrint}
+                onChange={(e) => setPortalAllowCardPrint(e.target.value)}
+                className="bg-white border border-slate-300 rounded-xl px-2 py-1 text-xs font-bold"
+              >
+                <option value="true">مسموح للطلاب</option>
+                <option value="false">معطّل</option>
+              </select>
+            </div>
+
+            <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200 flex items-center justify-between">
+              <div>
+                <strong className="text-xs font-bold text-slate-800 block">طباعة شهادة إنجاز القراءة</strong>
+                <span className="text-[10px] text-slate-400">شهادة تقدير رسمية للطلاب الملتزمين</span>
+              </div>
+              <select
+                value={portalAllowReadingCertificate}
+                onChange={(e) => setPortalAllowReadingCertificate(e.target.value)}
+                className="bg-white border border-slate-300 rounded-xl px-2 py-1 text-xs font-bold"
+              >
+                <option value="true">مسموح للطلاب</option>
+                <option value="false">معطّل</option>
+              </select>
+            </div>
+
+            <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200 flex items-center justify-between">
+              <div>
+                <strong className="text-xs font-bold text-slate-800 block">إظهار موقع الرف في الفهرس</strong>
+                <span className="text-[10px] text-slate-400">عرض موقع الكتاب الفعلي على الرف</span>
+              </div>
+              <select
+                value={portalShowShelfLocation}
+                onChange={(e) => setPortalShowShelfLocation(e.target.value)}
+                className="bg-white border border-slate-300 rounded-xl px-2 py-1 text-xs font-bold"
+              >
+                <option value="true">إظهار للطلاب</option>
+                <option value="false">إخفاء</option>
+              </select>
+            </div>
+
+            <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200 flex items-center justify-between">
+              <div>
+                <strong className="text-xs font-bold text-slate-800 block">إظهار عدد النسخ المتاحة</strong>
+                <span className="text-[10px] text-slate-400">عرض أرقام النسخ المتوفرة حالياً</span>
+              </div>
+              <select
+                value={portalShowCopiesCount}
+                onChange={(e) => setPortalShowCopiesCount(e.target.value)}
+                className="bg-white border border-slate-300 rounded-xl px-2 py-1 text-xs font-bold"
+              >
+                <option value="true">إظهار للطلاب</option>
+                <option value="false">إخفاء</option>
+              </select>
+            </div>
+
+            <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200 flex items-center justify-between">
+              <div>
+                <strong className="text-xs font-bold text-slate-800 block">تجديد الإعارة الذاتي للطلاب</strong>
+                <span className="text-[10px] text-slate-400">التجديد من حساب الطالب بضغطة زر</span>
+              </div>
+              <select
+                value={allowStudentSelfRenewal}
+                onChange={(e) => setAllowStudentSelfRenewal(e.target.value)}
+                className="bg-white border border-slate-300 rounded-xl px-2 py-1 text-xs font-bold"
+              >
+                <option value="true">مسموح للطلاب</option>
+                <option value="false">معطّل (مراجعة المشرف)</option>
+              </select>
+            </div>
+
+            <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200 flex items-center justify-between">
+              <div>
+                <strong className="text-xs font-bold text-slate-800 block">المؤثرات الصوتية التفاعلية</strong>
+                <span className="text-[10px] text-slate-400">أصوات تأكيد لطيفة عند الاستعارة</span>
+              </div>
+              <select
+                value={portalSoundEffects}
+                onChange={(e) => setPortalSoundEffects(e.target.value)}
+                className="bg-white border border-slate-300 rounded-xl px-2 py-1 text-xs font-bold"
+              >
+                <option value="true">مفعّل</option>
+                <option value="false">صامت كلياً</option>
+              </select>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* SUB-TAB: Student Settings Visibility & Detailed Permissions (NEW!) */}
+      {activeSubTab === 'student_settings' && (
+        <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-6">
+          <div className="border-b border-slate-100 pb-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div>
+              <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                <Sliders className="w-4 h-4 text-blue-600" />
+                <span>تحديد وتخصيص الإعدادات التي تظهر لدى الطلاب</span>
+                <span className="text-[10px] bg-blue-100 text-blue-800 font-bold px-2 py-0.5 rounded-full">
+                  صلاحيات حصرية للإدارة
+                </span>
+              </h3>
+              <p className="text-xs text-slate-500 mt-0.5">
+                يمكن للإداريين هنا تحديد أي من أقسام وتبويبات شاشة الإعدادات تظهر للطلاب في بوابتهم، وتحديد ما إذا كان يُسمح لهم بتعديلها أو الاكتفاء بالقراءة، أو إخفائها بالكامل.
+              </p>
+            </div>
+
+            {/* Save Button shortcut */}
+            <button
+              type="button"
+              onClick={() => handleSaveSettings()}
+              disabled={saving}
+              className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-xs shrink-0 cursor-pointer self-start md:self-auto"
+            >
+              {saving ? (
+                <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+              ) : (
+                <Save className="w-3.5 h-3.5" />
+              )}
+              <span>حفظ خيارات الطلاب</span>
+            </button>
+          </div>
+
+          {/* Quick Presets Bar */}
+          <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200/80 space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                <Sparkles className="w-4 h-4 text-amber-500" />
+                <span>أوضاع جاهزة بضغطة زر واحدة (Presets):</span>
+              </span>
+              <span className="text-[10px] text-slate-400">انقر لتطبيق النمط فوراً ثم اضغط حفظ الإعدادات</span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+              <button
+                type="button"
+                onClick={() => applyStudentSettingsPreset('all')}
+                className="p-3 rounded-xl border border-slate-200 bg-white hover:border-emerald-500 hover:bg-emerald-50/40 text-right transition cursor-pointer flex flex-col justify-between group"
+              >
+                <div className="flex items-center justify-between mb-1">
+                  <span className="text-xs font-bold text-slate-900 group-hover:text-emerald-700">حرية كاملة وشاملة</span>
+                  <span className="text-xs">🌟</span>
+                </div>
+                <span className="text-[10px] text-slate-500">إظهار كافة التبويبات والسماح بتعديل المظهر، الأهداف، البطاقة، وتغيير كلمة المرور.</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => applyStudentSettingsPreset('balanced')}
+                className="p-3 rounded-xl border border-blue-200 bg-blue-50/50 hover:border-blue-500 hover:bg-blue-50 text-right transition cursor-pointer flex flex-col justify-between group"
+              >
+                <div className="flex items-center justify-between mb-1">
+                  <span className="text-xs font-bold text-blue-900">الوضع المتوازن (موصى به)</span>
+                  <span className="text-xs">🎓</span>
+                </div>
+                <span className="text-[10px] text-slate-500">إظهار الأهداف والمظهر والبطاقة والشهادة، مع قفل تغيير كلمة المرور والبيانات الرسمية.</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => applyStudentSettingsPreset('strict')}
+                className="p-3 rounded-xl border border-slate-200 bg-white hover:border-amber-500 hover:bg-amber-50/40 text-right transition cursor-pointer flex flex-col justify-between group"
+              >
+                <div className="flex items-center justify-between mb-1">
+                  <span className="text-xs font-bold text-slate-900 group-hover:text-amber-800">الوضع المقيد والمبسط</span>
+                  <span className="text-xs">🔒</span>
+                </div>
+                <span className="text-[10px] text-slate-500">إخفاء تخصيص المظهر وتفضيلات الاستعارة؛ قراءة بيانات الهوية والبطاقة فقط دون تعديل.</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => applyStudentSettingsPreset('hidden')}
+                className="p-3 rounded-xl border border-slate-200 bg-white hover:border-rose-500 hover:bg-rose-50/40 text-right transition cursor-pointer flex flex-col justify-between group"
+              >
+                <div className="flex items-center justify-between mb-1">
+                  <span className="text-xs font-bold text-slate-900 group-hover:text-rose-700">إخفاء الإعدادات بالكامل</span>
+                  <span className="text-xs">🚫</span>
+                </div>
+                <span className="text-[10px] text-slate-500">إخفاء زر الإعدادات كلياً من بوابة الطالب وشريط التنقل ومنع وصول الطلاب إليها.</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Master Toggle Banner */}
+          <div className={`p-4 rounded-2xl border transition-colors flex items-center justify-between ${
+            studentShowSettingsBtn === 'true'
+              ? 'bg-blue-50/70 border-blue-200 text-blue-950'
+              : 'bg-rose-50/70 border-rose-200 text-rose-950'
+          }`}>
+            <div className="flex items-center gap-3">
+              <div className={`w-10 h-10 rounded-xl flex items-center justify-center font-bold shrink-0 ${
+                studentShowSettingsBtn === 'true' ? 'bg-blue-600 text-white' : 'bg-rose-600 text-white'
+              }`}>
+                {studentShowSettingsBtn === 'true' ? <Eye className="w-5 h-5" /> : <EyeOff className="w-5 h-5" />}
+              </div>
+              <div>
+                <strong className="text-xs font-bold block">
+                  زر الإعدادات والتفضيلات في بوابة الطلاب (Navigation & Profile Menu)
+                </strong>
+                <span className="text-[11px] opacity-80">
+                  {studentShowSettingsBtn === 'true'
+                    ? 'الزر ظاهر في الشريط العلوي وقائمة الملف الشخصي للطالب، ويمكنه النقر لفتح نافذة الإعدادات.'
+                    : 'الزر مخفي تماماً عن الطلاب؛ لن يظهر في الشريط العلوي أو القائمة الجانبية.'}
+                </span>
+              </div>
+            </div>
+
+            <select
+              value={studentShowSettingsBtn}
+              onChange={(e) => setStudentShowSettingsBtn(e.target.value)}
+              className="bg-white border border-slate-300 rounded-xl px-3 py-1.5 text-xs font-bold shadow-2xs"
+            >
+              <option value="true">ظاهر ومتاح للطلاب</option>
+              <option value="false">مخفي بالكامل عن الطلاب</option>
+            </select>
+          </div>
+
+          {/* Granular Cards Grid */}
+          <div className="space-y-4">
+            <h4 className="text-xs font-bold text-slate-700 flex items-center gap-2">
+              <Sliders className="w-3.5 h-3.5 text-blue-600" />
+              <span>التحكم التفصيلي في تبويبات وخيارات نافذة إعدادات الطالب:</span>
+            </h4>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {/* CARD 1: Profile & Identity */}
+              <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200 space-y-3">
+                <div className="flex items-center justify-between border-b border-slate-200/80 pb-2.5">
+                  <div className="flex items-center gap-2">
+                    <User className="w-4 h-4 text-blue-600" />
+                    <div>
+                      <strong className="text-xs font-bold text-slate-900 block">1. تبويب «بياناتي وهويتي»</strong>
+                      <span className="text-[10px] text-slate-400">الهوية المدرسية الموثقة وبيانات الاتصال</span>
+                    </div>
+                  </div>
+                  <select
+                    value={studentShowProfile}
+                    onChange={(e) => setStudentShowProfile(e.target.value)}
+                    className="bg-white border border-slate-300 rounded-xl px-2.5 py-1 text-xs font-bold"
+                  >
+                    <option value="true">يظهر للطالب</option>
+                    <option value="false">مخفي</option>
+                  </select>
+                </div>
+
+                <div className="bg-white p-3 rounded-xl border border-slate-200/70 flex items-center justify-between">
+                  <div>
+                    <span className="text-xs font-bold text-slate-800 block">سماح للطالب بتحديث رقم الجوال والبريد</span>
+                    <span className="text-[10px] text-slate-400">عند التعطيل تصبح الحقول للقراءة فقط مع قفل الحفظ</span>
+                  </div>
+                  <select
+                    value={studentAllowProfileEdit}
+                    onChange={(e) => setStudentAllowProfileEdit(e.target.value)}
+                    className="bg-slate-50 border border-slate-300 rounded-xl px-2 py-1 text-xs font-bold"
+                  >
+                    <option value="true">مسموح بالتعديل</option>
+                    <option value="false">للقراءة فقط (مقفل)</option>
+                  </select>
+                </div>
+              </div>
+
+              {/* CARD 2: Goals & Reading Targets */}
+              <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200 space-y-3">
+                <div className="flex items-center justify-between border-b border-slate-200/80 pb-2.5">
+                  <div className="flex items-center gap-2">
+                    <Target className="w-4 h-4 text-blue-600" />
+                    <div>
+                      <strong className="text-xs font-bold text-slate-900 block">2. تبويب «أهدافي القرائية»</strong>
+                      <span className="text-[10px] text-slate-400">الهدف القرائي الفصلي ومعدل القراءة المنجزة</span>
+                    </div>
+                  </div>
+                  <select
+                    value={studentShowGoals}
+                    onChange={(e) => setStudentShowGoals(e.target.value)}
+                    className="bg-white border border-slate-300 rounded-xl px-2.5 py-1 text-xs font-bold"
+                  >
+                    <option value="true">يظهر للطالب</option>
+                    <option value="false">مخفي</option>
+                  </select>
+                </div>
+
+                <div className="bg-white p-3 rounded-xl border border-slate-200/70 flex items-center justify-between">
+                  <div>
+                    <span className="text-xs font-bold text-slate-800 block">سماح للطالب بتعديل هدفه القرائي</span>
+                    <span className="text-[10px] text-slate-400">تحديد عدد كتب الفصل الدراسي المستهدفة</span>
+                  </div>
+                  <select
+                    value={studentAllowGoalsEdit}
+                    onChange={(e) => setStudentAllowGoalsEdit(e.target.value)}
+                    className="bg-slate-50 border border-slate-300 rounded-xl px-2 py-1 text-xs font-bold"
+                  >
+                    <option value="true">مسموح بالتعديل</option>
+                    <option value="false">عرض فقط (مقفل)</option>
+                  </select>
+                </div>
+              </div>
+
+              {/* CARD 3: Appearance & Display Theme */}
+              <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200 space-y-3">
+                <div className="flex items-center justify-between border-b border-slate-200/80 pb-2.5">
+                  <div className="flex items-center gap-2">
+                    <Palette className="w-4 h-4 text-blue-600" />
+                    <div>
+                      <strong className="text-xs font-bold text-slate-900 block">3. تبويب «المظهر والعرض»</strong>
+                      <span className="text-[10px] text-slate-400">سمات الواجهة وألوان التمييز وطرق عرض الفهرس</span>
+                    </div>
+                  </div>
+                  <select
+                    value={studentShowTheme}
+                    onChange={(e) => setStudentShowTheme(e.target.value)}
+                    className="bg-white border border-slate-300 rounded-xl px-2.5 py-1 text-xs font-bold"
+                  >
+                    <option value="true">يظهر للطالب</option>
+                    <option value="false">مخفي</option>
+                  </select>
+                </div>
+
+                <div className="space-y-2">
+                  <div className="bg-white p-3 rounded-xl border border-slate-200/70 flex items-center justify-between">
+                    <div>
+                      <span className="text-xs font-bold text-slate-800 block">تغيير السمة اللونية ونمط القراءة</span>
+                      <span className="text-[10px] text-slate-400">الوضع الفاتح / الليلي / الدافئ وألوان الأزرار</span>
+                    </div>
+                    <select
+                      value={studentAllowThemeChange}
+                      onChange={(e) => setStudentAllowThemeChange(e.target.value)}
+                      className="bg-slate-50 border border-slate-300 rounded-xl px-2 py-1 text-xs font-bold"
+                    >
+                      <option value="true">مسموح</option>
+                      <option value="false">مقفل</option>
+                    </select>
+                  </div>
+
+                  <div className="bg-white p-3 rounded-xl border border-slate-200/70 flex items-center justify-between">
+                    <div>
+                      <span className="text-xs font-bold text-slate-800 block">تغيير كثافة ونمط بطاقات الفهرس</span>
+                      <span className="text-[10px] text-slate-400">شبكة بطاقات مفصلة أو قائمة سريعة أو جدول</span>
+                    </div>
+                    <select
+                      value={studentAllowDensityChange}
+                      onChange={(e) => setStudentAllowDensityChange(e.target.value)}
+                      className="bg-slate-50 border border-slate-300 rounded-xl px-2 py-1 text-xs font-bold"
+                    >
+                      <option value="true">مسموح</option>
+                      <option value="false">مقفل</option>
+                    </select>
+                  </div>
+
+                  <div className="bg-white p-3 rounded-xl border border-slate-200/70 flex items-center justify-between">
+                    <div>
+                      <span className="text-xs font-bold text-slate-800 block">إظهار/إخفاء رمز ديوي العشري</span>
+                      <span className="text-[10px] text-slate-400">تمكين الطالب من تشغيل أو تعطيل أرقام الرفوف</span>
+                    </div>
+                    <select
+                      value={studentAllowDeweyToggle}
+                      onChange={(e) => setStudentAllowDeweyToggle(e.target.value)}
+                      className="bg-slate-50 border border-slate-300 rounded-xl px-2 py-1 text-xs font-bold"
+                    >
+                      <option value="true">مسموح</option>
+                      <option value="false">مقفل</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+
+              {/* CARD 4: Circulation Preferences */}
+              <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200 space-y-3">
+                <div className="flex items-center justify-between border-b border-slate-200/80 pb-2.5">
+                  <div className="flex items-center gap-2">
+                    <Sliders className="w-4 h-4 text-blue-600" />
+                    <div>
+                      <strong className="text-xs font-bold text-slate-900 block">4. تبويب «تفضيلات الاستعارة»</strong>
+                      <span className="text-[10px] text-slate-400">نوع الإعارة الافتراضي والتنبيهات المسبقة</span>
+                    </div>
+                  </div>
+                  <select
+                    value={studentShowPreferences}
+                    onChange={(e) => setStudentShowPreferences(e.target.value)}
+                    className="bg-white border border-slate-300 rounded-xl px-2.5 py-1 text-xs font-bold"
+                  >
+                    <option value="true">يظهر للطالب</option>
+                    <option value="false">مخفي</option>
+                  </select>
+                </div>
+
+                <div className="space-y-2">
+                  <div className="bg-white p-3 rounded-xl border border-slate-200/70 flex items-center justify-between">
+                    <div>
+                      <span className="text-xs font-bold text-slate-800 block">اختيار نوع الاستعارة المفضل</span>
+                      <span className="text-[10px] text-slate-400">استعارة خارجية للمنزل أو داخلية بالقاعة</span>
+                    </div>
+                    <select
+                      value={studentAllowLoanType}
+                      onChange={(e) => setStudentAllowLoanType(e.target.value)}
+                      className="bg-slate-50 border border-slate-300 rounded-xl px-2 py-1 text-xs font-bold"
+                    >
+                      <option value="true">مسموح</option>
+                      <option value="false">مقفل</option>
+                    </select>
+                  </div>
+
+                  <div className="bg-white p-3 rounded-xl border border-slate-200/70 flex items-center justify-between">
+                    <div>
+                      <span className="text-xs font-bold text-slate-800 block">ضبط أيام التنبيه قبل موعد الإرجاع</span>
+                      <span className="text-[10px] text-slate-400">تحديد عدد الأيام لتلقي إشعارات الاستحقاق</span>
+                    </div>
+                    <select
+                      value={studentAllowReminderDays}
+                      onChange={(e) => setStudentAllowReminderDays(e.target.value)}
+                      className="bg-slate-50 border border-slate-300 rounded-xl px-2 py-1 text-xs font-bold"
+                    >
+                      <option value="true">مسموح</option>
+                      <option value="false">مقفل</option>
+                    </select>
+                  </div>
+
+                  <div className="bg-white p-3 rounded-xl border border-slate-200/70 flex items-center justify-between">
+                    <div>
+                      <span className="text-xs font-bold text-slate-800 block">التحكم في المؤثرات الصوتية</span>
+                      <span className="text-[10px] text-slate-400">تشغيل أو كتم أصوات التأكيد التفاعلية</span>
+                    </div>
+                    <select
+                      value={studentAllowSoundToggle}
+                      onChange={(e) => setStudentAllowSoundToggle(e.target.value)}
+                      className="bg-slate-50 border border-slate-300 rounded-xl px-2 py-1 text-xs font-bold"
+                    >
+                      <option value="true">مسموح</option>
+                      <option value="false">مقفل</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+
+              {/* CARD 5: Digital Library Card */}
+              <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200 space-y-3">
+                <div className="flex items-center justify-between border-b border-slate-200/80 pb-2.5">
+                  <div className="flex items-center gap-2">
+                    <CreditCard className="w-4 h-4 text-blue-600" />
+                    <div>
+                      <strong className="text-xs font-bold text-slate-900 block">5. تبويب «بطاقة الاستعارة الرقمية»</strong>
+                      <span className="text-[10px] text-slate-400">بطاقة الطالب الذكية والباركود المعتمد</span>
+                    </div>
+                  </div>
+                  <select
+                    value={studentShowCard}
+                    onChange={(e) => setStudentShowCard(e.target.value)}
+                    className="bg-white border border-slate-300 rounded-xl px-2.5 py-1 text-xs font-bold"
+                  >
+                    <option value="true">يظهر للطالب</option>
+                    <option value="false">مخفي</option>
+                  </select>
+                </div>
+
+                <div className="space-y-2">
+                  <div className="bg-white p-3 rounded-xl border border-slate-200/70 flex items-center justify-between">
+                    <div>
+                      <span className="text-xs font-bold text-slate-800 block">سماح بتخصيص طراز ولون البطاقة واللقب</span>
+                      <span className="text-[10px] text-slate-400">اختيار الألوان واللقب التقديري للبطاقة</span>
+                    </div>
+                    <select
+                      value={studentAllowCardCustomization}
+                      onChange={(e) => setStudentAllowCardCustomization(e.target.value)}
+                      className="bg-slate-50 border border-slate-300 rounded-xl px-2 py-1 text-xs font-bold"
+                    >
+                      <option value="true">مسموح بالتخصيص</option>
+                      <option value="false">نمط موحد (مقفل)</option>
+                    </select>
+                  </div>
+
+                  <div className="bg-white p-3 rounded-xl border border-slate-200/70 flex items-center justify-between">
+                    <div>
+                      <span className="text-xs font-bold text-slate-800 block">طباعة وتنزيل بطاقة الاستعارة</span>
+                      <span className="text-[10px] text-slate-400">إمكانية تصدير بطاقة العضوية وطباعتها ورقياً</span>
+                    </div>
+                    <select
+                      value={portalAllowCardPrint}
+                      onChange={(e) => setPortalAllowCardPrint(e.target.value)}
+                      className="bg-slate-50 border border-slate-300 rounded-xl px-2 py-1 text-xs font-bold"
+                    >
+                      <option value="true">مسموح بالطباعة</option>
+                      <option value="false">معطل</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+
+              {/* CARD 6: Reading Passport & Certificate */}
+              <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200 space-y-3">
+                <div className="flex items-center justify-between border-b border-slate-200/80 pb-2.5">
+                  <div className="flex items-center gap-2">
+                    <Award className="w-4 h-4 text-blue-600" />
+                    <div>
+                      <strong className="text-xs font-bold text-slate-900 block">6. تبويب «سجل الإنجاز والشهادة»</strong>
+                      <span className="text-[10px] text-slate-400">إحصائيات القراءة ونسبة الانضباط وشهادة التقدير</span>
+                    </div>
+                  </div>
+                  <select
+                    value={studentShowPassport}
+                    onChange={(e) => setStudentShowPassport(e.target.value)}
+                    className="bg-white border border-slate-300 rounded-xl px-2.5 py-1 text-xs font-bold"
+                  >
+                    <option value="true">يظهر للطالب</option>
+                    <option value="false">مخفي</option>
+                  </select>
+                </div>
+
+                <div className="bg-white p-3 rounded-xl border border-slate-200/70 flex items-center justify-between">
+                  <div>
+                    <span className="text-xs font-bold text-slate-800 block">طباعة شهادة إنجاز القراءة المدرسية</span>
+                    <span className="text-[10px] text-slate-400">شهادة شكر رسمية للطلاب الملتزمين</span>
+                  </div>
+                  <select
+                    value={portalAllowReadingCertificate}
+                    onChange={(e) => setPortalAllowReadingCertificate(e.target.value)}
+                    className="bg-slate-50 border border-slate-300 rounded-xl px-2 py-1 text-xs font-bold"
+                  >
+                    <option value="true">مسموح بالطباعة</option>
+                    <option value="false">معطل (مراجعة المشرف)</option>
+                  </select>
+                </div>
+              </div>
+
+              {/* CARD 7: Account Password Security */}
+              <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200 space-y-3 md:col-span-2">
+                <div className="flex items-center justify-between border-b border-slate-200/80 pb-2.5">
+                  <div className="flex items-center gap-2">
+                    <KeyRound className="w-4 h-4 text-blue-600" />
+                    <div>
+                      <strong className="text-xs font-bold text-slate-900 block">7. تبويب «أمان الحساب وتغيير كلمة المرور»</strong>
+                      <span className="text-[10px] text-slate-400">حماية حساب الطالب الموحد وتغيير كلمة المرور الشخصية</span>
+                    </div>
+                  </div>
+                  <select
+                    value={studentShowPassword}
+                    onChange={(e) => setStudentShowPassword(e.target.value)}
+                    className="bg-white border border-slate-300 rounded-xl px-2.5 py-1 text-xs font-bold"
+                  >
+                    <option value="true">يظهر للطالب</option>
+                    <option value="false">مخفي</option>
+                  </select>
+                </div>
+
+                <div className="bg-white p-3 rounded-xl border border-slate-200/70 flex items-center justify-between">
+                  <div>
+                    <span className="text-xs font-bold text-slate-800 block">سماح للطلاب بتغيير كلمة المرور بأنفسهم</span>
+                    <span className="text-[10px] text-slate-400">
+                      عند التعطيل، لا يمكن للطالب تغيير كلمة المرور إلا بمراجعة مشرف المكتبة وإعادة ضبطها.
+                    </span>
+                  </div>
+                  <select
+                    value={studentAllowPasswordChange}
+                    onChange={(e) => setStudentAllowPasswordChange(e.target.value)}
+                    className="bg-slate-50 border border-slate-300 rounded-xl px-2 py-1 text-xs font-bold"
+                  >
+                    <option value="true">مسموح للطالب</option>
+                    <option value="false">مقفل (المشرف فقط)</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Bottom Action Footer */}
+          <div className="pt-4 border-t border-slate-100 flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <span className="text-xs text-slate-500 font-bold">
+                حالة الإعدادات:
+              </span>
+              <span className="text-xs bg-emerald-100 text-emerald-800 font-bold px-2.5 py-0.5 rounded-full">
+                تم تهيئة صلاحيات شاشة الطلاب
+              </span>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => handleSaveSettings()}
+              disabled={saving}
+              className="bg-blue-600 hover:bg-blue-700 text-white px-5 py-2.5 rounded-xl text-xs font-bold transition flex items-center gap-2 shadow-xs cursor-pointer"
+            >
+              {saving ? (
+                <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+              ) : (
+                <Save className="w-4 h-4" />
+              )}
+              <span>حفظ وتطبيق إعدادات الطلاب الآن</span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* SUB-TAB 4: Student Accounts & Registration */}
+      {activeSubTab === 'registration' && (
+        <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-6">
+          <div className="border-b border-slate-100 pb-4">
+            <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+              <UserCheck className="w-4 h-4 text-blue-600" />
+              <span>سياسات تسجيل الطلاب والحسابات المدرسية</span>
+            </h3>
+            <p className="text-xs text-slate-500 mt-0.5">
+              تحديد متطلبات التسجيل، إلزامية الهوية الوطنية، وإمكانية تعديل أرقام الجوالات.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200/80 flex items-center justify-between">
+              <div>
+                <strong className="text-xs font-bold text-slate-800 block">التسجيل الذاتي للطلاب الجدد</strong>
+                <span className="text-[10px] text-slate-400">إمكانية إنشاء حساب جديد من بوابة الطلاب</span>
+              </div>
+              <select
+                value={allowStudentSelfRegistration}
+                onChange={(e) => setAllowStudentSelfRegistration(e.target.value)}
+                className="bg-white border border-slate-300 rounded-xl px-3 py-1.5 text-xs font-bold"
+              >
+                <option value="true">مسموح بالتسجيل الذاتي</option>
+                <option value="false">مغلق (إضافة بواسطة المشرف فقط)</option>
+              </select>
+            </div>
+
+            <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200/80 flex items-center justify-between">
+              <div>
+                <strong className="text-xs font-bold text-slate-800 block">إلزامية السجل المدني (الهوية)</strong>
+                <span className="text-[10px] text-slate-400">اشتراط رقم الهوية عند طلب الاستعارة</span>
+              </div>
+              <select
+                value={requireCivilId}
+                onChange={(e) => setRequireCivilId(e.target.value)}
+                className="bg-white border border-slate-300 rounded-xl px-3 py-1.5 text-xs font-bold"
+              >
+                <option value="false">اختياري</option>
+                <option value="true">إلزامي للمطابقة الرسمية</option>
+              </select>
+            </div>
+
+            <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200/80 flex items-center justify-between">
+              <div>
+                <strong className="text-xs font-bold text-slate-800 block">إلزامية رقم الجوال</strong>
+                <span className="text-[10px] text-slate-400">لتلقي إشعارات الواتساب والمتابعة</span>
+              </div>
+              <select
+                value={requirePhone}
+                onChange={(e) => setRequirePhone(e.target.value)}
+                className="bg-white border border-slate-300 rounded-xl px-3 py-1.5 text-xs font-bold"
+              >
+                <option value="true">إلزامي</option>
+                <option value="false">اختياري</option>
+              </select>
+            </div>
+
+            <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200/80 flex items-center justify-between">
+              <div>
+                <strong className="text-xs font-bold text-slate-800 block">سماح للطالب بتحديث جواله وإيميله</strong>
+                <span className="text-[10px] text-slate-400">من خلال شاشة الإعدادات في حسابه</span>
+              </div>
+              <select
+                value={allowStudentEditPhone}
+                onChange={(e) => setAllowStudentEditPhone(e.target.value)}
+                className="bg-white border border-slate-300 rounded-xl px-3 py-1.5 text-xs font-bold"
+              >
+                <option value="true">مسموح للطالب</option>
+                <option value="false">مقفل (تعديل بواسطة المشرف فقط)</option>
+              </select>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* SUB-TAB 5: Operating Schedule & Centre Status */}
+      {activeSubTab === 'schedule' && (
+        <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-6">
+          <div className="border-b border-slate-100 pb-4">
+            <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+              <Clock className="w-4 h-4 text-blue-600" />
+              <span>أوقات العمل، الفسح، وحالة مركز مصادر التعلم</span>
+            </h3>
+            <p className="text-xs text-slate-500 mt-0.5">
+              تحديد حالة فتح المركز، فترات الفسحة والأنشطة، وشريط الإعلانات الترحيبي.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200/80 space-y-2">
+              <label className="block text-xs font-bold text-slate-800">حالة المركز الحالية</label>
+              <select
+                value={libraryStatus}
+                onChange={(e) => setLibraryStatus(e.target.value as any)}
+                className="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-xs font-bold text-slate-800"
+              >
+                <option value="open">مفتوح ومتاح للاستعارة والمطالعة (طبيعي)</option>
+                <option value="inventory">مغلق مؤقتاً لأعمال الجرد السنوي</option>
+                <option value="exams">فترة اختبارات (مطالعة داخلية فقط)</option>
+                <option value="closed">مغلق في الإجازات الرسمية</option>
+              </select>
+            </div>
+
+            <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200/80 space-y-2">
+              <label className="block text-xs font-bold text-slate-800">إظهار شريط الإعلانات في واجهة الطلاب</label>
+              <select
+                value={showStatusBanner}
+                onChange={(e) => setShowStatusBanner(e.target.value)}
+                className="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-xs font-bold text-slate-800"
+              >
+                <option value="true">إظهار الشريط الإعلاني بالأعلى</option>
+                <option value="false">إخفاء الشريط</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200/80 space-y-2">
+            <label className="block text-xs font-bold text-slate-800">نص الإعلان أو التنبيه المعروض للطلاب</label>
+            <input
+              type="text"
+              value={statusBannerMessage}
+              onChange={(e) => setStatusBannerMessage(e.target.value)}
+              placeholder="أهلاً بكم في مركز مصادر التعلم بثانوية الفيصل..."
+              className="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-xs font-bold text-slate-800 outline-none focus:ring-2 focus:ring-blue-500"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-1">
+            <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200 flex items-center justify-between">
+              <span className="text-xs font-bold text-slate-800">الاستعارة أثناء الفسحة الأولى</span>
+              <input
+                type="checkbox"
+                checked={openDuringFirstBreak === 'true'}
+                onChange={(e) => setOpenDuringFirstBreak(e.target.checked ? 'true' : 'false')}
+                className="w-4 h-4 accent-blue-600 cursor-pointer"
+              />
+            </div>
+
+            <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200 flex items-center justify-between">
+              <span className="text-xs font-bold text-slate-800">الاستعارة أثناء الفسحة الثانية</span>
+              <input
+                type="checkbox"
+                checked={openDuringSecondBreak === 'true'}
+                onChange={(e) => setOpenDuringSecondBreak(e.target.checked ? 'true' : 'false')}
+                className="w-4 h-4 accent-blue-600 cursor-pointer"
+              />
+            </div>
+
+            <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200 flex items-center justify-between">
+              <span className="text-xs font-bold text-slate-800">حصص النشاط والانتظار</span>
+              <input
+                type="checkbox"
+                checked={openDuringFreePeriods === 'true'}
+                onChange={(e) => setOpenDuringFreePeriods(e.target.checked ? 'true' : 'false')}
+                className="w-4 h-4 accent-blue-600 cursor-pointer"
+              />
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* SUB-TAB 6: Overdue & Sanctions Policies */}
+      {activeSubTab === 'overdue' && (
+        <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-6">
+          <div className="border-b border-slate-100 pb-4">
+            <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+              <Ban className="w-4 h-4 text-blue-600" />
+              <span>سياسات التأخير، الإنذارات، والإيقاف المؤقت</span>
+            </h3>
+            <p className="text-xs text-slate-500 mt-0.5">
+              تحديد مهل السماح، الإنذارات العاجلة، وإجراءات المتابعة التلقائية.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200/80 space-y-2">
+              <label className="block text-xs font-bold text-slate-800">فترة السماح قبل الإنذار الأول</label>
+              <div className="flex items-center gap-2">
+                <input
+                  type="number"
+                  min="0"
+                  max="30"
+                  value={noticeGraceDays}
+                  onChange={(e) => setNoticeGraceDays(e.target.value)}
+                  className="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-xs font-bold text-slate-800 outline-none focus:ring-2 focus:ring-blue-500"
+                />
+                <span className="text-xs font-bold text-slate-500 shrink-0">أيام</span>
+              </div>
+            </div>
+
+            <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200/80 space-y-2">
+              <label className="block text-xs font-bold text-slate-800">الإنذار العاجل لولي الأمر</label>
+              <div className="flex items-center gap-2">
+                <input
+                  type="number"
+                  min="1"
+                  max="60"
+                  value={urgentNoticeDays}
+                  onChange={(e) => setUrgentNoticeDays(e.target.value)}
+                  className="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-xs font-bold text-slate-800 outline-none focus:ring-2 focus:ring-blue-500"
+                />
+                <span className="text-xs font-bold text-slate-500 shrink-0">أيام</span>
+              </div>
+            </div>
+
+            <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200/80 space-y-2">
+              <label className="block text-xs font-bold text-slate-800">عتبة تنبيه نقص النسخ</label>
+              <div className="flex items-center gap-2">
+                <input
+                  type="number"
+                  min="1"
+                  max="10"
+                  value={lowStockThreshold}
+                  onChange={(e) => setLowStockThreshold(e.target.value)}
+                  className="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-xs font-bold text-slate-800 outline-none focus:ring-2 focus:ring-blue-500"
+                />
+                <span className="text-xs font-bold text-slate-500 shrink-0">نسخ</span>
+              </div>
+            </div>
+
+            <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200/80 space-y-2">
+              <label className="block text-xs font-bold text-slate-800">إيقاف الاستعارة تلقائياً للمتأخر</label>
+              <select
+                value={autoBlockOverdue}
+                onChange={(e) => setAutoBlockOverdue(e.target.value)}
+                className="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-xs font-bold text-slate-800"
+              >
+                <option value="true">نعم، تجميد الحساب فوراً</option>
+                <option value="false">تنبيه فقط بدون إيقاف</option>
+              </select>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* SUB-TAB 7: Message Templates & WhatsApp Freedom */}
+      {activeSubTab === 'templates' && (
+        <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-6">
+          <div className="border-b border-slate-100 pb-4 flex items-center justify-between">
+            <div>
+              <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                <MessageSquare className="w-4 h-4 text-blue-600" />
+                <span>قوالب رسائل التذكير وتواصل الواتساب الرسمية</span>
+              </h3>
+              <p className="text-xs text-slate-500 mt-0.5">
+                تخصيص صيغ الرسائل المرسلة للطلاب وأولياء الأمور مع المتغيرات الذكية.
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200/80 space-y-2">
+              <label className="block text-xs font-bold text-slate-800">ترويسة المطبوعات الرسمية (Header)</label>
+              <input
+                type="text"
+                value={officialMinistryHeader}
+                onChange={(e) => setOfficialMinistryHeader(e.target.value)}
+                placeholder="المملكة العربية السعودية - وزارة التعليم"
+                className="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-xs font-bold text-slate-800 outline-none focus:ring-2 focus:ring-blue-500"
+              />
+            </div>
+
+            <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200/80 space-y-2">
+              <label className="block text-xs font-bold text-slate-800">اسم وتوقيع أمين المكتبة / المشرف</label>
+              <input
+                type="text"
+                value={librarianSignatureName}
+                onChange={(e) => setLibrarianSignatureName(e.target.value)}
+                placeholder="أ. فهد القحطاني"
+                className="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-xs font-bold text-slate-800 outline-none focus:ring-2 focus:ring-blue-500"
+              />
+            </div>
+          </div>
+
+          {/* WhatsApp Template */}
+          <div className="bg-slate-50 p-5 rounded-2xl border border-slate-200/80 space-y-3">
+            <div className="flex items-center justify-between">
+              <label className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                <Smartphone className="w-4 h-4 text-emerald-600" />
+                <span>صيغة رسالة التذكير بموعد الإرجاع (WhatsApp)</span>
+              </label>
+              <span className="text-[10px] text-slate-400">
+                المتغيرات المدعومة: {'{اسم_الطالب}'} ، {'{عنوان_الكتاب}'} ، {'{موعد_الإرجاع}'} ، {'{اسم_المكتبة}'}
+              </span>
+            </div>
+
+            <textarea
+              rows={4}
+              value={whatsappReminderTemplate}
+              onChange={(e) => setWhatsappReminderTemplate(e.target.value)}
+              className="w-full bg-white border border-slate-300 rounded-xl p-3 text-xs leading-relaxed text-slate-800 outline-none focus:ring-2 focus:ring-blue-500"
+            />
+
+            {/* Live Preview of WhatsApp message */}
+            <div className="bg-emerald-50/70 border border-emerald-200 rounded-xl p-3.5 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-[10px] font-bold text-emerald-800 flex items-center gap-1">
+                  <Eye className="w-3.5 h-3.5" />
+                  <span>معاينة فورية لنموذج الرسالة:</span>
+                </span>
+                <button
+                  type="button"
+                  onClick={copySampleWhatsapp}
+                  className="text-[10px] bg-white border border-emerald-300 text-emerald-700 px-2 py-1 rounded-lg font-bold flex items-center gap-1 hover:bg-emerald-50 cursor-pointer"
+                >
+                  {copiedTemplate ? <Check className="w-3 h-3 text-emerald-600" /> : <Copy className="w-3 h-3" />}
+                  <span>{copiedTemplate ? 'تم النسخ!' : 'نسخ الرسالة التجريبية'}</span>
+                </button>
+              </div>
+              <p className="text-xs text-slate-700 leading-relaxed font-sans bg-white p-3 rounded-lg border border-emerald-100">
+                {whatsappReminderTemplate
+                  .replace('{اسم_الطالب}', 'محمد خالد العتيبي')
+                  .replace('{عنوان_الكتاب}', 'تاريخ المملكة العربية السعودية')
+                  .replace('{موعد_الإرجاع}', '1447/09/20هـ')
+                  .replace('{اسم_المكتبة}', libraryName)}
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* SUB-TAB 8: Spine Labels & Dewey Layout */}
+      {activeSubTab === 'labels' && (
+        <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-6">
+          <div className="border-b border-slate-100 pb-4">
+            <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+              <Tag className="w-4 h-4 text-blue-600" />
+              <span>ملصقات كعوب الكتب ونظام ديوي العشري المطور</span>
+            </h3>
+            <p className="text-xs text-slate-500 mt-0.5">
+              تخصيص مقاس ملصقات الأرفف، باركود الكعب، وبادئة رمز تصنيف المدرسة.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200/80 space-y-2">
+              <label className="block text-xs font-bold text-slate-800">حجم خط ملصق كعب الكتاب</label>
+              <select
+                value={spineLabelFontSize}
+                onChange={(e) => setSpineLabelFontSize(e.target.value)}
+                className="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-xs font-bold text-slate-800"
+              >
+                <option value="small">صغير (10pt)</option>
+                <option value="medium">متوسط قياسي (12pt)</option>
+                <option value="large">كبير واضح (14pt)</option>
+              </select>
+            </div>
+
+            <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200/80 space-y-2">
+              <label className="block text-xs font-bold text-slate-800">رمز بادئة تصنيف المكتبة</label>
+              <input
+                type="text"
+                value={deweyStickerPrefix}
+                onChange={(e) => setDeweyStickerPrefix(e.target.value)}
+                placeholder="ف"
+                className="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-xs font-bold text-slate-800 outline-none focus:ring-2 focus:ring-blue-500"
+              />
+              <span className="text-[10px] text-slate-400 block">مثال: ف = ثانوية الفيصل</span>
+            </div>
+
+            <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200/80 space-y-2">
+              <label className="block text-xs font-bold text-slate-800">مقاس ورقة الملصقات</label>
+              <select
+                value={deweyStickerSize}
+                onChange={(e) => setDeweyStickerSize(e.target.value as any)}
+                className="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-xs font-bold text-slate-800"
+              >
+                <option value="standard">قياسي (2×1 إنش)</option>
+                <option value="compact">مدمج نحيف (1.5×0.75 إنش)</option>
+                <option value="wide">عريض مفصل (3×1.5 إنش)</option>
+              </select>
+            </div>
+
+            <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200/80 space-y-2">
+              <label className="block text-xs font-bold text-slate-800">تضمين الباركود على الملصق</label>
+              <select
+                value={deweyStickerBarcode}
+                onChange={(e) => setDeweyStickerBarcode(e.target.value)}
+                className="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-xs font-bold text-slate-800"
+              >
+                <option value="true">نعم، مع الباركود</option>
+                <option value="false">أرقام التصنيف فقط</option>
+              </select>
+            </div>
+          </div>
+
+          {/* Spine Sticker Live Preview */}
+          <div className="bg-amber-50/50 border border-amber-200/80 rounded-2xl p-5 space-y-3">
+            <h4 className="text-xs font-bold text-amber-950 flex items-center gap-1.5">
+              <Eye className="w-4 h-4 text-amber-700" />
+              <span>معاينة حية لشكل ملصق كعب الكتاب النموذجي:</span>
+            </h4>
+
+            <div className="flex items-center gap-4 flex-wrap">
+              <div className="w-36 h-28 bg-white border-2 border-slate-800 rounded-lg p-2.5 shadow-sm text-center flex flex-col justify-between">
+                <div className="text-[10px] font-bold text-slate-600 border-b border-slate-200 pb-0.5">
+                  {schoolName}
+                </div>
+                <div className="font-mono font-black text-sm text-slate-900 tracking-wider">
+                  {deweyStickerPrefix} / 953.8
+                </div>
+                <div className="text-[10px] font-bold text-slate-500">ع.ت.ي</div>
+                {deweyStickerBarcode === 'true' && (
+                  <div className="text-[8px] font-mono tracking-widest text-slate-400 border-t border-slate-100 pt-0.5">
+                    ||||||||||||||
+                  </div>
+                )}
+              </div>
+
+              <div className="text-xs text-slate-600 space-y-1">
+                <p>• بادئة المدرسة: <strong className="font-mono">{deweyStickerPrefix}</strong></p>
+                <p>• رقم ديوي العشري: <strong className="font-mono">953.8</strong> (تاريخ المملكة)</p>
+                <p>• حروف المؤلف: <strong className="font-mono">ع.ت.ي</strong> (العتيبي)</p>
+                <p>• باركود التتبع: <strong>{deweyStickerBarcode === 'true' ? 'مفعّل' : 'معطّل'}</strong></p>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* SUB-TAB 9: Backup & Data Management */}
+      {activeSubTab === 'backup' && (
+        <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-6">
+          <div className="border-b border-slate-100 pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                <Database className="w-4 h-4 text-emerald-600" />
+                <span>النسخ الاحتياطي، الاستعادة، وتصدير الفهرس</span>
+              </h3>
+              <p className="text-xs text-slate-500 mt-0.5">
+                تصدير قاعدة البيانات الشاملة (الكتب، الطلاب، الإعارات، والطلبات)، نسخ كود JSON للحافظة، ومعاينة كافة السجلات فورياً.
+              </p>
+            </div>
+
+            <div className="flex items-center gap-2 self-start sm:self-auto">
+              <button
+                type="button"
+                onClick={handleOpenBackupInspector}
+                disabled={isExportingBackup}
+                className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 px-3.5 py-2 rounded-xl border border-slate-200 transition cursor-pointer"
+              >
+                <Eye className="w-3.5 h-3.5 text-blue-600" />
+                <span>فحص سجلات النسخة الحالية</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Quick Success Toast for Backup / Copy */}
+          {(backupExportSuccess || copiedBackupJson) && (
+            <div className="bg-emerald-50 border border-emerald-300 text-emerald-800 rounded-2xl p-4 flex items-center justify-between gap-3 animate-in fade-in">
+              <div className="flex items-center gap-3">
+                <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
+                <div>
+                  <strong className="text-xs font-bold block">
+                    {copiedBackupJson
+                      ? '✓ تم نسخ كود النسخة الاحتياطية (JSON) للحافظة بنجاح!'
+                      : '✓ تم تجهيز النسخة الاحتياطية بنجاح!'}
+                  </strong>
+                  <span className="text-[11px] text-emerald-700">
+                    تشمل النسخة جميع الكتب وحسابات المستعيرين وسجلات الإعارة النشطة والسابقة.
+                  </span>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => { setBackupExportSuccess(false); setCopiedBackupJson(false); }}
+                className="text-emerald-700 hover:text-emerald-900 p-1 rounded-lg"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          )}
+
+          {/* Restore Result Card */}
+          {restoreResult && (
+            <div className="bg-blue-50 border border-blue-200 text-blue-900 rounded-2xl p-4 space-y-2">
+              <div className="flex items-center gap-2 font-bold text-xs text-blue-950">
+                <CheckCircle2 className="w-4 h-4 text-blue-600" />
+                <span>{restoreResult.message}</span>
+              </div>
+              <div className="flex flex-wrap items-center gap-3 text-xs text-blue-800 pt-1">
+                {restoreResult.restoredBooks !== undefined && (
+                  <span className="bg-white/80 px-2.5 py-1 rounded-lg border border-blue-200">
+                    📚 الكتب المستعادة: <strong>{restoreResult.restoredBooks}</strong>
+                  </span>
+                )}
+                {restoreResult.restoredCategories !== undefined && (
+                  <span className="bg-white/80 px-2.5 py-1 rounded-lg border border-blue-200">
+                    🏷️ التصنيفات: <strong>{restoreResult.restoredCategories}</strong>
+                  </span>
+                )}
+                {restoreResult.restoredLoans !== undefined && (
+                  <span className="bg-white/80 px-2.5 py-1 rounded-lg border border-blue-200">
+                    📖 سجلات الإعارة: <strong>{restoreResult.restoredLoans}</strong>
+                  </span>
+                )}
+                {restoreResult.restoredPatrons !== undefined && (
+                  <span className="bg-white/80 px-2.5 py-1 rounded-lg border border-blue-200">
+                    👥 حسابات المستعيرين: <strong>{restoreResult.restoredPatrons}</strong>
+                  </span>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* 4 Main Action Cards */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {/* 1. Export JSON File */}
+            <div className="bg-emerald-50/70 border border-emerald-200 rounded-2xl p-4 space-y-3 flex flex-col justify-between">
+              <div className="space-y-1.5">
+                <div className="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center shadow-xs">
+                  <Download className="w-4 h-4" />
+                </div>
+                <h4 className="text-xs font-bold text-emerald-950">تنزيل كملف (JSON)</h4>
+                <p className="text-[11px] text-emerald-800 leading-relaxed">
+                  تنزيل ملف كامل لقاعدة البيانات وحفظه على جهازك الشخصي.
+                </p>
+              </div>
+
+              <div className="space-y-1.5 pt-2">
+                <button
+                  type="button"
+                  disabled={isExportingBackup}
+                  onClick={handleDownloadBackup}
+                  className="w-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold py-2 rounded-xl transition flex items-center justify-center gap-1.5 shadow-xs cursor-pointer disabled:opacity-50"
+                >
+                  {isExportingBackup ? (
+                    <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                  ) : (
+                    <Download className="w-3.5 h-3.5" />
+                  )}
+                  <span>{isExportingBackup ? 'جارٍ التصدير...' : 'تنزيل ملف JSON'}</span>
+                </button>
+                <a
+                  href="/api/settings/backup?download=1"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="block text-center text-[10px] text-emerald-700 hover:text-emerald-900 underline font-medium py-0.5"
+                >
+                  أو فتح رابط التحميل المباشر ↗
+                </a>
+              </div>
+            </div>
+
+            {/* 2. Copy JSON directly to clipboard */}
+            <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-3 flex flex-col justify-between">
+              <div className="space-y-1.5">
+                <div className="w-9 h-9 rounded-xl bg-slate-800 text-white flex items-center justify-center shadow-xs">
+                  <Copy className="w-4 h-4" />
+                </div>
+                <h4 className="text-xs font-bold text-slate-900">نسخ كود النسخة (JSON)</h4>
+                <p className="text-[11px] text-slate-600 leading-relaxed">
+                  نسخ محتوى النسخة الشاملة مباشرة للحافظة للصقها في أي ملف دون قيود التحميل.
+                </p>
+              </div>
+
+              <button
+                type="button"
+                disabled={isExportingBackup}
+                onClick={handleCopyBackupToClipboard}
+                className="w-full bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold py-2 rounded-xl transition flex items-center justify-center gap-1.5 shadow-xs cursor-pointer disabled:opacity-50"
+              >
+                {copiedBackupJson ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                <span>{copiedBackupJson ? 'تم النسخ للحافظة ✓' : 'نسخ كود JSON بالكامل'}</span>
+              </button>
+            </div>
+
+            {/* 3. Export Catalog to Excel/CSV */}
+            <div className="bg-amber-50/70 border border-amber-200 rounded-2xl p-4 space-y-3 flex flex-col justify-between">
+              <div className="space-y-1.5">
+                <div className="w-9 h-9 rounded-xl bg-amber-600 text-white flex items-center justify-center shadow-xs">
+                  <Table className="w-4 h-4" />
+                </div>
+                <h4 className="text-xs font-bold text-amber-950">فهرس الكتب (CSV/Excel)</h4>
+                <p className="text-[11px] text-amber-800 leading-relaxed">
+                  ملف إكسل عربي متوافق يحتوي على جميع الكتب وأرقام الرفوف والنسخ.
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={handleExportCatalogCSV}
+                className="w-full bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold py-2 rounded-xl transition flex items-center justify-center gap-1.5 shadow-xs cursor-pointer"
+              >
+                <Table className="w-3.5 h-3.5" />
+                <span>تصدير ملف CSV</span>
+              </button>
+            </div>
+
+            {/* 4. Restore from JSON */}
+            <div className="bg-blue-50/70 border border-blue-200 rounded-2xl p-4 space-y-3 flex flex-col justify-between">
+              <div className="space-y-1.5">
+                <div className="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-xs">
+                  <Upload className="w-4 h-4" />
+                </div>
+                <h4 className="text-xs font-bold text-blue-950">استعادة من ملف JSON</h4>
+                <p className="text-[11px] text-blue-800 leading-relaxed">
+                  ارفع ملف JSON تم تصديره سابقاً لإعادة الكتب والطلاب وسجلات الإعارة.
+                </p>
+              </div>
+
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept=".json,application/json"
+                onChange={handleRestoreFileSelected}
+                className="hidden"
+              />
+
+              <button
+                type="button"
+                disabled={isRestoring}
+                onClick={() => fileInputRef.current?.click()}
+                className="w-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold py-2 rounded-xl transition flex items-center justify-center gap-1.5 shadow-xs cursor-pointer disabled:opacity-50"
+              >
+                {isRestoring ? (
+                  <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                ) : (
+                  <Upload className="w-3.5 h-3.5" />
+                )}
+                <span>{isRestoring ? 'جاري الاستعادة...' : 'رفع ملف واستعادة'}</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Discord Bot & Multi-Channel Reliability Card (SUPER ADMIN ONLY) */}
+          {currentUser?.role === 'admin' && (
+            <div
+              id="card-settings-discord-bot"
+              className="bg-indigo-50/70 border border-indigo-200 rounded-3xl p-5 sm:p-6 space-y-5 shadow-2xs"
+            >
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-indigo-100 pb-4">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-2xl bg-indigo-600 text-white flex items-center justify-center shadow-xs shrink-0">
+                    <Bot className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h4 className="text-sm font-bold text-indigo-950 flex items-center gap-2 flex-wrap">
+                      <span>بوت ديسكورد الرسمي لمكتبة الفيصل (Discord Bot)</span>
+                      <span className="text-[10px] bg-indigo-200/90 text-indigo-900 font-bold px-2 py-0.5 rounded-full">
+                        خاص بالمشرف العام حصراً
+                      </span>
+                    </h4>
+                    <p className="text-xs text-indigo-800/80 mt-0.5">
+                      ربط البوت لإنشاء تصنيف «📁 مكتبة الفيصل» تلقائياً مع 4 قنوات مخصصة للسجلات وتوجيه كل حركة لقناتها بدون تكرار.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span
+                    className={`text-[11px] font-bold px-3 py-1 rounded-full border ${
+                      discordCategoryId && discordChannelLoans
+                        ? 'bg-emerald-100/90 text-emerald-800 border-emerald-300'
+                        : 'bg-amber-100/90 text-amber-800 border-amber-300'
+                    }`}
+                  >
+                    {discordCategoryId && discordChannelLoans
+                      ? '✓ البوت مهيأ وقنوات السجلات جاهزة'
+                      : 'بانتظار إدخال التوكن والتهيئة'}
+                  </span>
+                </div>
+              </div>
+
+              {discordDispatchMessage && (
+                <div
+                  className={`p-3.5 rounded-2xl text-xs font-bold border flex items-center gap-2 animate-in fade-in duration-200 ${
+                    discordDispatchMessage.type === 'success'
+                      ? 'bg-emerald-50 text-emerald-900 border-emerald-300'
+                      : 'bg-rose-50 text-rose-900 border-rose-300'
+                  }`}
+                >
+                  {discordDispatchMessage.type === 'success' ? (
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                  ) : (
+                    <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                  )}
+                  <span>{discordDispatchMessage.text}</span>
+                </div>
+              )}
+
+              {/* Bot Token & Guild ID Inputs */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-bold text-slate-800">
+                    رمز توكن البوت (Discord Bot Token) *
+                  </label>
+                  <div className="relative">
+                    <input
+                      type={showBotToken ? 'text' : 'password'}
+                      dir="ltr"
+                      value={discordBotToken}
+                      onChange={(e) => setDiscordBotToken(e.target.value)}
+                      placeholder="MTI3ODk0..."
+                      className="w-full bg-white border border-indigo-200 rounded-xl px-3 py-2 pe-10 text-xs text-slate-900 font-mono outline-none focus:ring-2 focus:ring-indigo-500 shadow-2xs"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowBotToken(!showBotToken)}
+                      className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition"
+                      title={showBotToken ? 'إخفاء التوكن' : 'إظهار التوكن'}
+                    >
+                      {showBotToken ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                    </button>
+                  </div>
+                  <p className="text-[10px] text-slate-500">
+                    * استخرج التوكن من بوابة مطوري ديسكورد (Discord Developer Portal ➔ Applications ➔ Bot ➔ Reset/Copy Token).
+                  </p>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-bold text-slate-800">
+                    معرف السيرفر المستهدف (Server / Guild ID) *
+                  </label>
+                  <input
+                    type="text"
+                    dir="ltr"
+                    value={discordGuildId}
+                    onChange={(e) => setDiscordGuildId(e.target.value)}
+                    placeholder="مثال: 123456789012345678"
+                    className="w-full bg-white border border-indigo-200 rounded-xl px-3 py-2 text-xs text-slate-900 font-mono outline-none focus:ring-2 focus:ring-indigo-500 shadow-2xs"
+                  />
+                  <p className="text-[10px] text-slate-500">
+                    * فعّل Developer Mode في ديسكورد ثم اضغط بزر الفأرة الأيمن على السيرفر واختر Copy Server ID.
+                  </p>
+                </div>
+              </div>
+
+              {/* Bot Control Buttons */}
+              <div className="flex flex-wrap items-center gap-3 pt-1">
+                <button
+                  type="button"
+                  id="btn-setup-discord-bot"
+                  disabled={isSettingUpDiscordBot}
+                  onClick={handleSetupDiscordBot}
+                  className="bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white text-xs font-bold px-4 py-2.5 rounded-xl transition flex items-center gap-2 shadow-xs cursor-pointer disabled:opacity-50"
+                >
+                  {isSettingUpDiscordBot ? (
+                    <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                  ) : (
+                    <FolderTree className="w-4 h-4" />
+                  )}
+                  <span>
+                    {isSettingUpDiscordBot
+                      ? 'جارٍ التحقق وتجهيز القنوات في ديسكورد...'
+                      : 'التحقق والتهيئة الذكية لقنوات مكتبة الفيصل'}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  id="btn-test-discord-backup"
+                  disabled={isSendingDiscordBackup || (!discordChannelBackups && !discordWebhookUrl)}
+                  onClick={handleSendDiscordBackup}
+                  className="bg-slate-800 hover:bg-slate-900 active:scale-95 text-white text-xs font-bold px-4 py-2.5 rounded-xl transition flex items-center gap-2 shadow-xs cursor-pointer disabled:opacity-50"
+                  title="إرسال ملف JSON إحصائي تجريبي إلى قناة النسخ الاحتياطي"
+                >
+                  {isSendingDiscordBackup ? (
+                    <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                  ) : (
+                    <Send className="w-4 h-4" />
+                  )}
+                  <span>{isSendingDiscordBackup ? 'جارٍ الإرسال...' : 'إرسال نسخة احتياطية تجريبية'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleSaveSettings}
+                  disabled={saving}
+                  className="bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-xs font-bold px-3.5 py-2.5 rounded-xl transition cursor-pointer"
+                >
+                  حفظ البيانات
+                </button>
+              </div>
+
+              {/* Channels Status Grid under 'مكتبة الفيصل' Category */}
+              <div className="bg-white/90 border border-indigo-100 rounded-2xl p-4 space-y-3">
+                <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+                  <span className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                    <FolderTree className="w-3.5 h-3.5 text-indigo-600" />
+                    <span>حالة تصنيف «📁 مكتبة الفيصل» وقنوات السجلات في السيرفر:</span>
+                  </span>
+                  {discordCategoryId && (
+                    <span className="text-[10px] font-mono text-slate-400">
+                      معرف التصنيف: {discordCategoryId}
+                    </span>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                  {/* Channel 1: Loans */}
+                  <div className="p-2.5 rounded-xl border border-slate-200 bg-slate-50/60 flex items-center justify-between text-xs">
+                    <div className="flex items-center gap-1.5 truncate">
+                      <Hash className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
+                      <span className="font-bold text-slate-800 truncate">سجلات-الإعارة</span>
+                    </div>
+                    <span
+                      className={`text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ${
+                        discordChannelLoans
+                          ? 'bg-emerald-100 text-emerald-800'
+                          : 'bg-slate-200 text-slate-600'
+                      }`}
+                    >
+                      {discordChannelLoans ? '✓ متصلة' : 'بانتظار الربط'}
+                    </span>
+                  </div>
+
+                  {/* Channel 2: Books */}
+                  <div className="p-2.5 rounded-xl border border-slate-200 bg-slate-50/60 flex items-center justify-between text-xs">
+                    <div className="flex items-center gap-1.5 truncate">
+                      <Hash className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
+                      <span className="font-bold text-slate-800 truncate">سجلات-الكتب</span>
+                    </div>
+                    <span
+                      className={`text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ${
+                        discordChannelBooks
+                          ? 'bg-emerald-100 text-emerald-800'
+                          : 'bg-slate-200 text-slate-600'
+                      }`}
+                    >
+                      {discordChannelBooks ? '✓ متصلة' : 'بانتظار الربط'}
+                    </span>
+                  </div>
+
+                  {/* Channel 3: Patrons */}
+                  <div className="p-2.5 rounded-xl border border-slate-200 bg-slate-50/60 flex items-center justify-between text-xs">
+                    <div className="flex items-center gap-1.5 truncate">
+                      <Hash className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
+                      <span className="font-bold text-slate-800 truncate">سجلات-المستعيرين</span>
+                    </div>
+                    <span
+                      className={`text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ${
+                        discordChannelPatrons
+                          ? 'bg-emerald-100 text-emerald-800'
+                          : 'bg-slate-200 text-slate-600'
+                      }`}
+                    >
+                      {discordChannelPatrons ? '✓ متصلة' : 'بانتظار الربط'}
+                    </span>
+                  </div>
+
+                  {/* Channel 4: Backups */}
+                  <div className="p-2.5 rounded-xl border border-slate-200 bg-slate-50/60 flex items-center justify-between text-xs">
+                    <div className="flex items-center gap-1.5 truncate">
+                      <Hash className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
+                      <span className="font-bold text-slate-800 truncate">النسخ-الاحتياطي</span>
+                    </div>
+                    <span
+                      className={`text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ${
+                        discordChannelBackups
+                          ? 'bg-emerald-100 text-emerald-800'
+                          : 'bg-slate-200 text-slate-600'
+                      }`}
+                    >
+                      {discordChannelBackups ? '✓ متصلة' : 'بانتظار الربط'}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Toggles */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
+                <div className="bg-white border border-indigo-100 rounded-2xl p-3.5 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-slate-800">النسخ الاحتياطي اليومي التلقائي</span>
+                    <input
+                      type="checkbox"
+                      checked={discordDailyBackupEnabled === 'true'}
+                      onChange={(e) => setDiscordDailyBackupEnabled(e.target.checked ? 'true' : 'false')}
+                      className="w-4 h-4 text-indigo-600 rounded cursor-pointer"
+                    />
+                  </div>
+                  <p className="text-[11px] text-slate-500 leading-snug">
+                    تصدير نسخة احتياطية (JSON) يومياً كل 24 ساعة وإرسالها تلقائياً إلى قناة #النسخ-الاحتياطي في ديسكورد.
+                  </p>
+                </div>
+
+                <div className="bg-white border border-indigo-100 rounded-2xl p-3.5 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-slate-800">التوجيه اللحظي للسجلات (Live Logs)</span>
+                    <input
+                      type="checkbox"
+                      checked={discordSendLogs === 'true'}
+                      onChange={(e) => setDiscordSendLogs(e.target.checked ? 'true' : 'false')}
+                      className="w-4 h-4 text-indigo-600 rounded cursor-pointer"
+                    />
+                  </div>
+                  <p className="text-[11px] text-slate-500 leading-snug">
+                    إرسال حركات الإعارة لقناة #سجلات-الإعارة، والكتب لقناة #سجلات-الكتب، وحسابات الطلاب لقناة #سجلات-المستعيرين فور حدوثها.
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Database Health & Integrity Check */}
+          <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 sm:p-5 space-y-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <FileCheck className="w-5 h-5 text-emerald-600 shrink-0" />
+                <div>
+                  <strong className="text-xs text-slate-800 block">فحص سلامة وتناسق بيانات النظام (Integrity Health Check)</strong>
+                  <span className="text-[11px] text-slate-500">
+                    التحقق التلقائي من عدم وجود كتب مفقودة الباركود أو إعارات معلقة لسجلات قديمة.
+                  </span>
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleRunHealthCheck}
+                  disabled={isCheckingHealth}
+                  className="text-xs font-bold text-slate-800 bg-white hover:bg-slate-100 px-3.5 py-1.5 rounded-xl border border-slate-300 transition cursor-pointer shrink-0 shadow-2xs"
+                >
+                  {isCheckingHealth ? 'جارٍ الفحص...' : 'تشغيل فحص السلامة الآن'}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleOpenBackupInspector}
+                  className="text-xs font-bold text-emerald-800 bg-emerald-100 hover:bg-emerald-200 px-3.5 py-1.5 rounded-xl border border-emerald-300 transition cursor-pointer shrink-0"
+                >
+                  عرض سجلات الإعارة في النسخة ↗
+                </button>
+              </div>
+            </div>
+
+            {healthCheckData && (
+              <div className="bg-white rounded-xl p-3 border border-slate-200 text-xs space-y-2 animate-in fade-in">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <span className={`w-2.5 h-2.5 rounded-full ${healthCheckData.healthy ? 'bg-emerald-500' : 'bg-amber-500'}`}></span>
+                    <strong className="text-slate-800">{healthCheckData.status_text}</strong>
+                  </div>
+                  <span className="text-[10px] text-slate-400 font-mono">
+                    آخر فحص: {new Date(healthCheckData.checked_at).toLocaleTimeString('ar-SA')}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1 border-t border-slate-100 text-[11px]">
+                  <div className="p-2 bg-slate-50 rounded-lg">
+                    <span className="text-slate-400 block text-[10px]">الكتب المفهرسة:</span>
+                    <strong className="text-slate-800">{healthCheckData.counts.books}</strong>
+                  </div>
+                  <div className="p-2 bg-slate-50 rounded-lg">
+                    <span className="text-slate-400 block text-[10px]">المستعيرون:</span>
+                    <strong className="text-slate-800">{healthCheckData.counts.patrons}</strong>
+                  </div>
+                  <div className="p-2 bg-slate-50 rounded-lg">
+                    <span className="text-slate-400 block text-[10px]">الإعارات النشطة:</span>
+                    <strong className="text-emerald-700">{healthCheckData.counts.active_loans}</strong>
+                  </div>
+                  <div className="p-2 bg-slate-50 rounded-lg">
+                    <span className="text-slate-400 block text-[10px]">حالة قاعدة البيانات:</span>
+                    <strong className="text-blue-700">{healthCheckData.database.connected ? 'متصلة (MySQL)' : 'تخزين محلي آمن'}</strong>
+                  </div>
+                </div>
+
+                {healthCheckData.issues.length > 0 && (
+                  <div className="p-2.5 bg-amber-50 border border-amber-200 rounded-lg space-y-1">
+                    <strong className="text-[11px] text-amber-900 block">الملاحظات المكتشفة:</strong>
+                    <ul className="list-disc list-inside text-[10px] text-amber-800 space-y-0.5">
+                      {healthCheckData.issues.map((issue: string, idx: number) => (
+                        <li key={idx}>{issue}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* BACKUP INSPECTOR MODAL */}
+      {showBackupModal && backupDataPreview && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 animate-in fade-in">
+          <div className="bg-white rounded-3xl max-w-4xl w-full max-h-[90vh] shadow-2xl flex flex-col border border-slate-200 overflow-hidden">
+            {/* Modal Header */}
+            <div className="p-5 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-2xl bg-emerald-600 text-white flex items-center justify-center shadow-xs">
+                  <Database className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-sm sm:text-base font-bold text-slate-900">
+                    فاحص ومعاين النسخة الاحتياطية الشاملة
+                  </h3>
+                  <span className="text-[11px] text-slate-500">
+                    تاريخ التصدير: {new Date(backupDataPreview.export_date || Date.now()).toLocaleString('ar-SA')} • المصدر: {backupDataPreview.exported_by || 'مشرف المكتبة'}
+                  </span>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setShowBackupModal(false)}
+                className="w-8 h-8 rounded-xl bg-white border border-slate-200 text-slate-500 hover:text-slate-800 hover:bg-slate-100 flex items-center justify-center transition cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Quick Stat Badges */}
+            <div className="bg-white border-b border-slate-100 px-5 py-3 flex flex-wrap items-center gap-2">
+              <span className="text-xs font-bold bg-blue-50 text-blue-800 border border-blue-200 px-3 py-1 rounded-xl">
+                📖 سجلات الإعارة: <strong>{backupDataPreview.loans?.length || 0}</strong>
+              </span>
+              <span className="text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 px-3 py-1 rounded-xl">
+                👥 حسابات المستعيرين: <strong>{backupDataPreview.patrons?.length || backupDataPreview.users?.length || 0}</strong>
+              </span>
+              <span className="text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200 px-3 py-1 rounded-xl">
+                📚 الكتب المشمولة: <strong>{backupDataPreview.books?.length || 0}</strong>
+              </span>
+              <span className="text-xs font-bold bg-purple-50 text-purple-800 border border-purple-200 px-3 py-1 rounded-xl">
+                📨 الطلبات: <strong>{backupDataPreview.requests?.length || 0}</strong>
+              </span>
+            </div>
+
+            {/* Sub-Tabs Selector inside Modal */}
+            <div className="bg-slate-50/80 px-5 py-2.5 border-b border-slate-200 flex items-center gap-1.5 overflow-x-auto text-xs">
+              <button
+                type="button"
+                onClick={() => setBackupActiveFilter('loans')}
+                className={`px-3 py-1.5 rounded-xl font-bold transition cursor-pointer flex items-center gap-1.5 ${
+                  backupActiveFilter === 'loans'
+                    ? 'bg-blue-600 text-white shadow-xs'
+                    : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-100'
+                }`}
+              >
+                <BookOpen className="w-3.5 h-3.5" />
+                <span>سجلات الإعارة ({backupDataPreview.loans?.length || 0})</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setBackupActiveFilter('patrons')}
+                className={`px-3 py-1.5 rounded-xl font-bold transition cursor-pointer flex items-center gap-1.5 ${
+                  backupActiveFilter === 'patrons'
+                    ? 'bg-blue-600 text-white shadow-xs'
+                    : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-100'
+                }`}
+              >
+                <Users className="w-3.5 h-3.5" />
+                <span>حسابات المستعيرين ({backupDataPreview.patrons?.length || backupDataPreview.users?.length || 0})</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setBackupActiveFilter('books')}
+                className={`px-3 py-1.5 rounded-xl font-bold transition cursor-pointer flex items-center gap-1.5 ${
+                  backupActiveFilter === 'books'
+                    ? 'bg-blue-600 text-white shadow-xs'
+                    : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-100'
+                }`}
+              >
+                <Table className="w-3.5 h-3.5" />
+                <span>الكتب ({backupDataPreview.books?.length || 0})</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setBackupActiveFilter('json')}
+                className={`px-3 py-1.5 rounded-xl font-bold transition cursor-pointer flex items-center gap-1.5 ${
+                  backupActiveFilter === 'json'
+                    ? 'bg-blue-600 text-white shadow-xs'
+                    : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-100'
+                }`}
+              >
+                <FileText className="w-3.5 h-3.5" />
+                <span>كود JSON الخام</span>
+              </button>
+            </div>
+
+            {/* Modal Body Content */}
+            <div className="p-5 overflow-y-auto flex-1 max-h-[55vh] space-y-3">
+              {/* 1. LOANS TAB */}
+              {backupActiveFilter === 'loans' && (
+                <div className="space-y-2.5">
+                  <div className="text-xs font-bold text-slate-700 flex items-center justify-between pb-1">
+                    <span>قائمة الإعارات المشمولة في النسخة الاحتياطية الحالية:</span>
+                    <span className="text-slate-500 font-normal">
+                      تتضمن كافة الحسابات المنشأة من مكتب الإعارة
+                    </span>
+                  </div>
+
+                  {!backupDataPreview.loans || backupDataPreview.loans.length === 0 ? (
+                    <div className="p-8 text-center text-xs text-slate-500 bg-slate-50 rounded-2xl border border-slate-200">
+                      لا توجد سجلات إعارة حالياً.
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                      {backupDataPreview.loans.map((loan: any) => (
+                        <div
+                          key={loan.id}
+                          className="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-2xs space-y-2 text-xs"
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div>
+                              <strong className="text-slate-900 block font-bold">
+                                {loan.book_title || 'كتاب بدون عنوان'}
+                              </strong>
+                              <span className="text-[11px] text-slate-500">
+                                باركود: {loan.book_barcode || '—'}
+                              </span>
+                            </div>
+                            <span
+                              className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                                loan.status === 'active'
+                                  ? 'bg-blue-100 text-blue-800'
+                                  : loan.status === 'returned'
+                                  ? 'bg-emerald-100 text-emerald-800'
+                                  : 'bg-rose-100 text-rose-800'
+                              }`}
+                            >
+                              {loan.status === 'active' ? 'إعارة نشطة' : loan.status === 'returned' ? 'مسترجع' : 'متأخر'}
+                            </span>
+                          </div>
+
+                          <div className="bg-slate-50 rounded-xl p-2.5 space-y-1 text-[11px] text-slate-700">
+                            <div className="flex justify-between">
+                              <span className="text-slate-500">المستعير:</span>
+                              <strong className="text-blue-900">
+                                {loan.user_name || loan.user_student_id || `مستعير رقم ${loan.user_id}`}
+                              </strong>
+                            </div>
+                            {loan.user_student_id && (
+                              <div className="flex justify-between">
+                                <span className="text-slate-500">السجل / المعرف:</span>
+                                <span className="font-mono">{loan.user_student_id}</span>
+                              </div>
+                            )}
+                            {loan.user_grade && (
+                              <div className="flex justify-between">
+                                <span className="text-slate-500">الصف:</span>
+                                <span>{loan.user_grade}</span>
+                              </div>
+                            )}
+                            <div className="flex justify-between border-t border-slate-200 pt-1">
+                              <span className="text-slate-500">تاريخ الإعارة:</span>
+                              <span className="font-mono">{loan.borrow_date || '—'}</span>
+                            </div>
+                            <div className="flex justify-between">
+                              <span className="text-slate-500">موعد الاستحقاق:</span>
+                              <span className="font-mono text-amber-800 font-bold">{loan.due_date || '—'}</span>
+                            </div>
+                            <div className="flex justify-between">
+                              <span className="text-slate-500">النمط:</span>
+                              <span>{loan.loan_type === 'internal' ? 'داخلية (مطالعة)' : 'خارجية'}</span>
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* 2. PATRONS TAB */}
+              {backupActiveFilter === 'patrons' && (
+                <div className="space-y-2.5">
+                  <div className="text-xs font-bold text-slate-700 pb-1">
+                    حسابات المستعيرين المحفوظة في النسخة الاحتياطية ({backupDataPreview.patrons?.length || backupDataPreview.users?.length || 0}):
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    {(backupDataPreview.patrons || backupDataPreview.users || []).map((p: any) => (
+                      <div
+                        key={p.id}
+                        className="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-2xs space-y-1.5 text-xs"
+                      >
+                        <div className="flex items-center justify-between">
+                          <strong className="text-slate-900 font-bold text-sm">
+                            {p.full_name || p.username}
+                          </strong>
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">
+                            {p.role === 'teacher' ? 'معلم' : p.role === 'admin' ? 'مشرف عام' : p.role === 'manager' ? 'مسؤول' : 'طالب'}
+                          </span>
+                        </div>
+                        <div className="text-[11px] text-slate-500 space-y-0.5">
+                          <p>• اسم المستخدم: <span className="font-mono text-slate-800 font-bold">@{p.username}</span></p>
+                          {p.student_id && <p>• السجل المدني: <span className="font-mono text-slate-700">{p.student_id}</span></p>}
+                          {p.grade_section && <p>• الصف والشعبة: {p.grade_section}</p>}
+                          {p.phone && <p>• رقم الجوال: <span className="font-mono">{p.phone}</span></p>}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* 3. BOOKS TAB */}
+              {backupActiveFilter === 'books' && (
+                <div className="space-y-2.5">
+                  <div className="text-xs font-bold text-slate-700 pb-1">
+                    عناوين الكتب المشمولة ({backupDataPreview.books?.length || 0}):
+                  </div>
+
+                  <div className="divide-y divide-slate-100 border border-slate-200 rounded-2xl bg-white overflow-hidden text-xs">
+                    {(backupDataPreview.books || []).slice(0, 50).map((b: any) => (
+                      <div key={b.id} className="p-3 flex items-center justify-between gap-3 hover:bg-slate-50">
+                        <div>
+                          <strong className="text-slate-900 block font-bold">{b.title}</strong>
+                          <span className="text-[11px] text-slate-500">المؤلف: {b.author || '—'} • التصنيف: {b.category_name || 'عام'}</span>
+                        </div>
+                        <div className="text-left shrink-0 font-mono text-[11px] text-slate-600">
+                          {b.barcode || `ID: ${b.id}`}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* 4. RAW JSON TAB */}
+              {backupActiveFilter === 'json' && (
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-slate-700">كود النسخة الاحتياطية بصيغة JSON:</span>
+                    <button
+                      type="button"
+                      onClick={handleCopyBackupToClipboard}
+                      className="text-xs font-bold bg-slate-800 hover:bg-slate-900 text-white px-3 py-1 rounded-xl flex items-center gap-1.5 transition cursor-pointer"
+                    >
+                      {copiedBackupJson ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                      <span>{copiedBackupJson ? 'تم النسخ ✓' : 'نسخ الكود'}</span>
+                    </button>
+                  </div>
+
+                  <pre className="bg-slate-900 text-emerald-400 p-4 rounded-2xl text-[11px] font-mono overflow-x-auto max-h-96 select-all border border-slate-800">
+                    {JSON.stringify(backupDataPreview, null, 2)}
+                  </pre>
+                </div>
+              )}
+            </div>
+
+            {/* Modal Footer Actions */}
+            <div className="p-4 bg-slate-50 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleDownloadBackup}
+                  disabled={isExportingBackup}
+                  className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-4 py-2 rounded-xl transition flex items-center gap-1.5 shadow-xs cursor-pointer disabled:opacity-50"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>تنزيل ملف JSON</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleCopyBackupToClipboard}
+                  className="bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold px-4 py-2 rounded-xl transition flex items-center gap-1.5 shadow-xs cursor-pointer"
+                >
+                  {copiedBackupJson ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                  <span>{copiedBackupJson ? 'تم النسخ للحافظة ✓' : 'نسخ للحافظة'}</span>
+                </button>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setShowBackupModal(false)}
+                className="text-xs font-bold text-slate-600 hover:text-slate-900 px-4 py-2 rounded-xl border border-slate-200 hover:bg-white transition cursor-pointer"
+              >
+                إغلاق المعاينة
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

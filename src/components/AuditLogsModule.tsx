@@ -1,0 +1,1012 @@
+import React, { useState, useEffect, useMemo } from 'react';
+import {
+  ClipboardList,
+  Search,
+  Calendar,
+  Download,
+  Printer,
+  RefreshCw,
+  Shield,
+  ShieldAlert,
+  ShieldCheck,
+  CheckCircle2,
+  XCircle,
+  Clock,
+  User,
+  Users,
+  BookOpen,
+  ArrowLeftRight,
+  FileText,
+  X,
+  Eye,
+  BookmarkCheck,
+  Tag,
+  Settings,
+  LogIn,
+  RotateCcw,
+  Sparkles
+} from 'lucide-react';
+import { AuditLog, LogActionType, User as UserType } from '../types';
+
+interface AuditLogsModuleProps {
+  currentUser: UserType | null;
+}
+
+export const AuditLogsModule: React.FC<AuditLogsModuleProps> = ({ currentUser }) => {
+  const [logs, setLogs] = useState<AuditLog[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [categoryFilter, setCategoryFilter] = useState<'all' | 'circulation' | 'books' | 'users' | 'system'>('all');
+  const [dateFilter, setDateFilter] = useState<'all' | 'today' | 'week' | 'month'>('all');
+  const [roleFilter, setRoleFilter] = useState<'all' | 'admin' | 'manager' | 'librarian' | 'student' | 'teacher'>('all');
+  const [selectedLog, setSelectedLog] = useState<AuditLog | null>(null);
+
+  const fetchLogs = async () => {
+    setIsLoading(true);
+    try {
+      const res = await fetch('/api/logs', {
+        headers: {
+          'x-caller-role': currentUser?.role || '',
+          'x-caller-name': encodeURIComponent(currentUser?.full_name || ''),
+        },
+      });
+      const data = await res.json();
+      if (res.ok && Array.isArray(data.logs)) {
+        setLogs(data.logs);
+      } else {
+        console.error('Failed to fetch logs:', data.error);
+      }
+    } catch (err) {
+      console.error('Error fetching logs:', err);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchLogs();
+  }, [currentUser]);
+
+  // Format Dates nicely in Arabic
+  const formatDateTime = (isoString?: string) => {
+    if (!isoString) return '—';
+    try {
+      const d = new Date(isoString);
+      return new Intl.DateTimeFormat('ar-SA', {
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: true,
+      }).format(d);
+    } catch {
+      return isoString;
+    }
+  };
+
+  const getRelativeTime = (isoString?: string) => {
+    if (!isoString) return '';
+    try {
+      const diffMs = Date.now() - new Date(isoString).getTime();
+      const diffMins = Math.floor(diffMs / 60000);
+      if (diffMins < 1) return 'الآن';
+      if (diffMins < 60) return `منذ ${diffMins} دقيقة`;
+      const diffHours = Math.floor(diffMins / 60);
+      if (diffHours < 24) return `منذ ${diffHours} ساعة`;
+      const diffDays = Math.floor(diffHours / 24);
+      if (diffDays === 1) return 'أمس';
+      if (diffDays < 30) return `منذ ${diffDays} يوم`;
+      return '';
+    } catch {
+      return '';
+    }
+  };
+
+  // Helper for action badges & icons
+  const getActionBadge = (actionType: LogActionType) => {
+    switch (actionType) {
+      case 'borrow_request_approved':
+        return {
+          label: 'قبول واعتماد طلب استعارة',
+          icon: CheckCircle2,
+          bgColor: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+          dotColor: 'bg-emerald-500',
+        };
+      case 'borrow_request_created':
+        return {
+          label: 'إنشاء طلب استعارة',
+          icon: Clock,
+          bgColor: 'bg-blue-50 text-blue-800 border-blue-200',
+          dotColor: 'bg-blue-500',
+        };
+      case 'borrow_request_rejected':
+        return {
+          label: 'رفض طلب استعارة',
+          icon: XCircle,
+          bgColor: 'bg-rose-50 text-rose-800 border-rose-200',
+          dotColor: 'bg-rose-500',
+        };
+      case 'book_borrowed':
+        return {
+          label: 'إعارة فورية من المكتب',
+          icon: ArrowLeftRight,
+          bgColor: 'bg-purple-50 text-purple-800 border-purple-200',
+          dotColor: 'bg-purple-500',
+        };
+      case 'book_returned':
+        return {
+          label: 'استلام وإرجاع كتاب',
+          icon: BookmarkCheck,
+          bgColor: 'bg-teal-50 text-teal-800 border-teal-200',
+          dotColor: 'bg-teal-500',
+        };
+      case 'loan_renewed':
+        return {
+          label: 'تجديد فترة إعارة',
+          icon: RotateCcw,
+          bgColor: 'bg-amber-50 text-amber-800 border-amber-200',
+          dotColor: 'bg-amber-500',
+        };
+      case 'book_created':
+        return {
+          label: 'فهرسة كتاب جديد',
+          icon: BookOpen,
+          bgColor: 'bg-sky-50 text-sky-800 border-sky-200',
+          dotColor: 'bg-sky-500',
+        };
+      case 'book_updated':
+        return {
+          label: 'تعديل بيانات كتاب',
+          icon: BookOpen,
+          bgColor: 'bg-cyan-50 text-cyan-800 border-cyan-200',
+          dotColor: 'bg-cyan-500',
+        };
+      case 'book_deleted':
+        return {
+          label: 'حذف كتاب من الفهرس',
+          icon: XCircle,
+          bgColor: 'bg-red-50 text-red-800 border-red-200',
+          dotColor: 'bg-red-500',
+        };
+      case 'books_bulk_imported':
+        return {
+          label: 'استيراد كتب من قوقل شيت',
+          icon: Sparkles,
+          bgColor: 'bg-indigo-50 text-indigo-800 border-indigo-200',
+          dotColor: 'bg-indigo-500',
+        };
+      case 'user_created':
+        return {
+          label: 'تسجيل مستخدم جديد',
+          icon: User,
+          bgColor: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+          dotColor: 'bg-emerald-500',
+        };
+      case 'user_updated':
+        return {
+          label: 'تحديث بيانات مستخدم',
+          icon: Users,
+          bgColor: 'bg-slate-100 text-slate-800 border-slate-200',
+          dotColor: 'bg-slate-500',
+        };
+      case 'user_status_changed':
+        return {
+          label: 'تغيير حالة مستخدم (تجميد/تنشيط)',
+          icon: Shield,
+          bgColor: 'bg-orange-50 text-orange-800 border-orange-200',
+          dotColor: 'bg-orange-500',
+        };
+      case 'category_created':
+      case 'category_updated':
+      case 'category_deleted':
+        return {
+          label: 'إدارة الأقسام والتصنيفات',
+          icon: Tag,
+          bgColor: 'bg-violet-50 text-violet-800 border-violet-200',
+          dotColor: 'bg-violet-500',
+        };
+      case 'settings_updated':
+        return {
+          label: 'تحديث قواعد وإعدادات النظام',
+          icon: Settings,
+          bgColor: 'bg-slate-100 text-slate-800 border-slate-300',
+          dotColor: 'bg-slate-600',
+        };
+      case 'user_login':
+        return {
+          label: 'تسجيل دخول إلى النظام',
+          icon: LogIn,
+          bgColor: 'bg-gray-100 text-gray-800 border-gray-200',
+          dotColor: 'bg-gray-500',
+        };
+      default:
+        return {
+          label: 'عملية نظام',
+          icon: FileText,
+          bgColor: 'bg-slate-50 text-slate-800 border-slate-200',
+          dotColor: 'bg-slate-400',
+        };
+    }
+  };
+
+  const getRoleBadgeLabel = (role: string) => {
+    switch (role) {
+      case 'admin':
+        return { text: 'مشرف عام', style: 'bg-rose-100 text-rose-800 border-rose-300' };
+      case 'manager':
+        return { text: 'مسؤول المكتبة', style: 'bg-blue-100 text-blue-800 border-blue-300' };
+      case 'librarian':
+        return { text: 'أمين / موظف إعارة', style: 'bg-teal-100 text-teal-800 border-teal-300' };
+      case 'teacher':
+        return { text: 'معلم', style: 'bg-amber-100 text-amber-800 border-amber-300' };
+      case 'student':
+        return { text: 'طالب مستعير', style: 'bg-indigo-100 text-indigo-800 border-indigo-300' };
+      default:
+        return { text: 'النظام', style: 'bg-slate-100 text-slate-700 border-slate-300' };
+    }
+  };
+
+  // Filter Logic
+  const filteredLogs = useMemo(() => {
+    let result = [...logs];
+
+    // Category filter
+    if (categoryFilter === 'circulation') {
+      result = result.filter((l) =>
+        [
+          'borrow_request_created',
+          'borrow_request_approved',
+          'borrow_request_rejected',
+          'book_borrowed',
+          'book_returned',
+          'loan_renewed',
+        ].includes(l.action_type)
+      );
+    } else if (categoryFilter === 'books') {
+      result = result.filter((l) =>
+        ['book_created', 'book_updated', 'book_deleted', 'books_bulk_imported', 'category_created', 'category_deleted'].includes(
+          l.action_type
+        )
+      );
+    } else if (categoryFilter === 'users') {
+      result = result.filter((l) =>
+        ['user_created', 'user_updated', 'user_status_changed', 'user_deleted'].includes(l.action_type)
+      );
+    } else if (categoryFilter === 'system') {
+      result = result.filter((l) => ['settings_updated', 'user_login'].includes(l.action_type));
+    }
+
+    // Date filter
+    const now = Date.now();
+    if (dateFilter === 'today') {
+      const todayStart = new Date();
+      todayStart.setHours(0, 0, 0, 0);
+      result = result.filter((l) => new Date(l.timestamp).getTime() >= todayStart.getTime());
+    } else if (dateFilter === 'week') {
+      const oneWeekAgo = now - 7 * 24 * 3600 * 1000;
+      result = result.filter((l) => new Date(l.timestamp).getTime() >= oneWeekAgo);
+    } else if (dateFilter === 'month') {
+      const oneMonthAgo = now - 30 * 24 * 3600 * 1000;
+      result = result.filter((l) => new Date(l.timestamp).getTime() >= oneMonthAgo);
+    }
+
+    // Role filter (if admin)
+    if (roleFilter !== 'all') {
+      result = result.filter((l) => l.actor_role === roleFilter);
+    }
+
+    // Text Search
+    if (searchQuery.trim()) {
+      const q = searchQuery.trim().toLowerCase();
+      result = result.filter((l) => {
+        const s = (l.details.summary || '').toLowerCase();
+        const b = (l.details.book_title || '').toLowerCase();
+        const bc = (l.details.book_barcode || '').toLowerCase();
+        const bn = (l.details.borrower_name || '').toLowerCase();
+        const ln = (l.details.lender_name || '').toLowerCase();
+        const an = (l.actor_name || '').toLowerCase();
+        const id = (l.id || '').toLowerCase();
+        return (
+          s.includes(q) ||
+          b.includes(q) ||
+          bc.includes(q) ||
+          bn.includes(q) ||
+          ln.includes(q) ||
+          an.includes(q) ||
+          id.includes(q)
+        );
+      });
+    }
+
+    return result;
+  }, [logs, categoryFilter, dateFilter, roleFilter, searchQuery]);
+
+  // Counts for KPI
+  const stats = useMemo(() => {
+    const total = logs.length;
+    const circulation = logs.filter((l) =>
+      [
+        'borrow_request_created',
+        'borrow_request_approved',
+        'borrow_request_rejected',
+        'book_borrowed',
+        'book_returned',
+        'loan_renewed',
+      ].includes(l.action_type)
+    ).length;
+    const books = logs.filter((l) =>
+      ['book_created', 'book_updated', 'book_deleted', 'books_bulk_imported'].includes(l.action_type)
+    ).length;
+    const users = logs.filter((l) =>
+      ['user_created', 'user_updated', 'user_status_changed', 'user_deleted'].includes(l.action_type)
+    ).length;
+
+    return { total, circulation, books, users };
+  }, [logs]);
+
+  // Export to CSV
+  const handleExportCsv = () => {
+    if (filteredLogs.length === 0) {
+      alert('لا توجد سجلات لتصديرها');
+      return;
+    }
+
+    const headers = [
+      'معرف السجل',
+      'التاريخ والوقت',
+      'نوع العملية',
+      'المنفذ / المعير',
+      'رتبة المنفذ',
+      'المستعير',
+      'بيانات المستعير',
+      'عنوان الكتاب',
+      'باركود الكتاب',
+      'موقع الرف',
+      'تاريخ إنشاء الطلب',
+      'تاريخ قبول الطلب',
+      'تاريخ الاستحقاق',
+      'تفاصيل العملية',
+    ];
+
+    const rows = filteredLogs.map((l) => [
+      `"${l.id}"`,
+      `"${l.timestamp}"`,
+      `"${getActionBadge(l.action_type).label}"`,
+      `"${l.actor_name || l.details.lender_name || '—'}"`,
+      `"${l.actor_role}"`,
+      `"${l.details.borrower_name || '—'}"`,
+      `"${l.details.borrower_grade ? l.details.borrower_grade + ' - ' : ''}${l.details.borrower_phone || ''}"`,
+      `"${l.details.book_title || '—'}"`,
+      `"${l.details.book_barcode || '—'}"`,
+      `"${l.details.book_shelf || '—'}"`,
+      `"${l.details.request_created_at || '—'}"`,
+      `"${l.details.request_approved_at || '—'}"`,
+      `"${l.details.due_date || '—'}"`,
+      `"${(l.details.summary || '').replace(/"/g, '""')}"`,
+    ]);
+
+    const csvContent = '\uFEFF' + [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute('download', `library_audit_logs_${new Date().toISOString().split('T')[0]}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
+  // Print Report
+  const handlePrint = () => {
+    window.print();
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* 1. Header & Role Transparency Notice */}
+      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-5 sm:p-6">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="flex items-start gap-3.5">
+            <div className="w-11 h-11 rounded-2xl bg-amber-500/10 text-amber-600 flex items-center justify-center shrink-0 border border-amber-500/20">
+              <ClipboardList className="w-6 h-6" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2 flex-wrap">
+                <h2 className="text-xl font-black text-slate-900 tracking-tight">سجل العمليات والرقابة الشامل (Audit Logs)</h2>
+                <span className="text-[11px] bg-emerald-50 text-emerald-800 font-bold px-2.5 py-0.5 rounded-full border border-emerald-200 flex items-center gap-1">
+                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
+                  صلاحية الكادر الإداري (كشف كامل السجلات والعمليات)
+                </span>
+              </div>
+              <p className="text-xs sm:text-sm text-slate-500 mt-1">
+                سجل موثق ودقيق لكافة الحركات: تفاصيل المستعير، المعير، الكتاب، توقيت إنشاء الطلب وقبوله، وحركات الفهرسة.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              onClick={fetchLogs}
+              disabled={isLoading}
+              className="bg-slate-100 hover:bg-slate-200 text-slate-700 px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              title="تحديث السجلات"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
+              <span>تحديث</span>
+            </button>
+
+            <button
+              onClick={handleExportCsv}
+              className="bg-emerald-600 hover:bg-emerald-500 text-white px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-xs"
+              title="تصدير السجل كملف Excel / CSV"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>تصدير Excel/CSV</span>
+            </button>
+
+            <button
+              onClick={handlePrint}
+              className="bg-slate-800 hover:bg-slate-700 text-white px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-xs"
+              title="طباعة تقرير السجل"
+            >
+              <Printer className="w-3.5 h-3.5" />
+              <span>طباعة</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* 2. KPI Stat Cards */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
+        <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-2xs">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-bold text-slate-500">إجمالي العمليات</span>
+            <div className="w-8 h-8 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center text-xs">
+              <ClipboardList className="w-4 h-4" />
+            </div>
+          </div>
+          <div className="mt-2 text-2xl font-black text-slate-900">{stats.total}</div>
+          <div className="text-[11px] text-slate-400 mt-0.5">عملية مسجلة وموثقة</div>
+        </div>
+
+        <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-2xs">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-bold text-slate-500">الإعارة والطلبات</span>
+            <div className="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-xs">
+              <ArrowLeftRight className="w-4 h-4" />
+            </div>
+          </div>
+          <div className="mt-2 text-2xl font-black text-emerald-600">{stats.circulation}</div>
+          <div className="text-[11px] text-emerald-600/80 mt-0.5">استعارة، إرجاع، واعتماد</div>
+        </div>
+
+        <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-2xs">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-bold text-slate-500">الفهرسة والكتب</span>
+            <div className="w-8 h-8 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center text-xs">
+              <BookOpen className="w-4 h-4" />
+            </div>
+          </div>
+          <div className="mt-2 text-2xl font-black text-sky-600">{stats.books}</div>
+          <div className="text-[11px] text-sky-600/80 mt-0.5">إدخال، استيراد شيت وتعديل</div>
+        </div>
+
+        <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-2xs">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-bold text-slate-500">المستخدمين والحسابات</span>
+            <div className="w-8 h-8 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center text-xs">
+              <Users className="w-4 h-4" />
+            </div>
+          </div>
+          <div className="mt-2 text-2xl font-black text-indigo-600">{stats.users}</div>
+          <div className="text-[11px] text-indigo-600/80 mt-0.5">تسجيل، تعديل، وتجميد</div>
+        </div>
+      </div>
+
+      {/* 3. Filters & Search Toolbar */}
+      <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-2xs space-y-3">
+        <div className="flex flex-col md:flex-row gap-3">
+          {/* Search bar */}
+          <div className="relative flex-1">
+            <Search className="w-4 h-4 text-slate-400 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="ابحث باسم المستعير، المعير، عنوان الكتاب، الباركود، أو تفاصيل العملية..."
+              className="w-full pl-9 pr-10 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm focus:outline-hidden focus:ring-2 focus:ring-blue-500 focus:bg-white transition"
+            />
+            {searchQuery && (
+              <button
+                onClick={() => setSearchQuery('')}
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1 cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+
+          {/* Date Filter Chips */}
+          <div className="flex items-center gap-1 overflow-x-auto pb-1 md:pb-0 scrollbar-none text-xs">
+            <span className="text-slate-400 font-bold ml-1 flex items-center gap-1">
+              <Calendar className="w-3.5 h-3.5" />
+              <span>الفترة:</span>
+            </span>
+            <button
+              onClick={() => setDateFilter('all')}
+              className={`px-3 py-1.5 rounded-lg font-bold transition cursor-pointer whitespace-nowrap ${
+                dateFilter === 'all' ? 'bg-slate-800 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+              }`}
+            >
+              الكل
+            </button>
+            <button
+              onClick={() => setDateFilter('today')}
+              className={`px-3 py-1.5 rounded-lg font-bold transition cursor-pointer whitespace-nowrap ${
+                dateFilter === 'today' ? 'bg-slate-800 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+              }`}
+            >
+              اليوم
+            </button>
+            <button
+              onClick={() => setDateFilter('week')}
+              className={`px-3 py-1.5 rounded-lg font-bold transition cursor-pointer whitespace-nowrap ${
+                dateFilter === 'week' ? 'bg-slate-800 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+              }`}
+            >
+              آخر 7 أيام
+            </button>
+            <button
+              onClick={() => setDateFilter('month')}
+              className={`px-3 py-1.5 rounded-lg font-bold transition cursor-pointer whitespace-nowrap ${
+                dateFilter === 'month' ? 'bg-slate-800 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+              }`}
+            >
+              آخر شهر
+            </button>
+          </div>
+        </div>
+
+        {/* Category Tabs */}
+        <div className="flex items-center gap-1.5 overflow-x-auto pt-2 border-t border-slate-100 scrollbar-none text-xs font-bold">
+          <button
+            onClick={() => setCategoryFilter('all')}
+            className={`px-3 py-1.5 rounded-xl transition cursor-pointer whitespace-nowrap ${
+              categoryFilter === 'all'
+                ? 'bg-blue-600 text-white shadow-xs'
+                : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+            }`}
+          >
+            جميع العمليات ({logs.length})
+          </button>
+          <button
+            onClick={() => setCategoryFilter('circulation')}
+            className={`px-3 py-1.5 rounded-xl transition cursor-pointer whitespace-nowrap flex items-center gap-1.5 ${
+              categoryFilter === 'circulation'
+                ? 'bg-emerald-600 text-white shadow-xs'
+                : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+            }`}
+          >
+            <ArrowLeftRight className="w-3.5 h-3.5" />
+            <span>الإعارات والطلبات ({stats.circulation})</span>
+          </button>
+          <button
+            onClick={() => setCategoryFilter('books')}
+            className={`px-3 py-1.5 rounded-xl transition cursor-pointer whitespace-nowrap flex items-center gap-1.5 ${
+              categoryFilter === 'books'
+                ? 'bg-sky-600 text-white shadow-xs'
+                : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+            }`}
+          >
+            <BookOpen className="w-3.5 h-3.5" />
+            <span>الفهرسة والكتب ({stats.books})</span>
+          </button>
+          <button
+            onClick={() => setCategoryFilter('users')}
+            className={`px-3 py-1.5 rounded-xl transition cursor-pointer whitespace-nowrap flex items-center gap-1.5 ${
+              categoryFilter === 'users'
+                ? 'bg-indigo-600 text-white shadow-xs'
+                : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+            }`}
+          >
+            <Users className="w-3.5 h-3.5" />
+            <span>المستخدمين والحسابات ({stats.users})</span>
+          </button>
+          <button
+            onClick={() => setCategoryFilter('system')}
+            className={`px-3 py-1.5 rounded-xl transition cursor-pointer whitespace-nowrap flex items-center gap-1.5 ${
+              categoryFilter === 'system'
+                ? 'bg-slate-800 text-white shadow-xs'
+                : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+            }`}
+          >
+            <Settings className="w-3.5 h-3.5" />
+            <span>النظام والدخول</span>
+          </button>
+
+          {/* Staff filter by actor role */}
+          {(currentUser?.role === 'admin' || currentUser?.role === 'manager' || currentUser?.role === 'librarian') && (
+            <div className="mr-auto flex items-center gap-1.5 shrink-0">
+              <span className="text-[11px] text-slate-400 font-semibold">تصفية حسب المنفذ:</span>
+              <select
+                value={roleFilter}
+                onChange={(e) => setRoleFilter(e.target.value as any)}
+                className="bg-slate-100 border border-slate-200 rounded-lg text-xs py-1 px-2 font-semibold text-slate-700 focus:outline-hidden"
+              >
+                <option value="all">كافة الأدوار</option>
+                {currentUser?.role === 'admin' && (
+                  <option value="admin">سلوك المشرف العام (Admin)</option>
+                )}
+                <option value="manager">سلوك مسؤول المكتبة (Manager)</option>
+                <option value="librarian">سلوك موظف الإعارة (Librarian)</option>
+                <option value="student">سلوك الطلاب (Student)</option>
+              </select>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* 4. Logs List */}
+      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+        <div className="p-4 bg-slate-50/70 border-b border-slate-200/80 flex items-center justify-between text-xs font-bold text-slate-600">
+          <span>نتائج السجلات المعروضة: ({filteredLogs.length} عملية)</span>
+          <span className="text-[11px] text-slate-400 font-normal">مرتبة تنازلياً حسب الأحدث</span>
+        </div>
+
+        {isLoading ? (
+          <div className="flex flex-col items-center justify-center py-16 space-y-3">
+            <div className="w-10 h-10 border-4 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
+            <p className="text-xs font-bold text-slate-500">جاري قراءة وتجهيز سجلات العمليات والرقابة...</p>
+          </div>
+        ) : filteredLogs.length === 0 ? (
+          <div className="text-center py-16 px-4">
+            <div className="w-12 h-12 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3">
+              <ClipboardList className="w-6 h-6" />
+            </div>
+            <h4 className="text-sm font-bold text-slate-700">لا توجد عمليات تطابق معايير البحث المحددة</h4>
+            <p className="text-xs text-slate-400 mt-1 max-w-sm mx-auto">
+              جرب تغيير عبارة البحث، إلغاء فلاتر التصفية، أو الضغط على زر التحديث.
+            </p>
+          </div>
+        ) : (
+          <div className="divide-y divide-slate-100">
+            {filteredLogs.map((log) => {
+              const badge = getActionBadge(log.action_type);
+              const BadgeIcon = badge.icon;
+              const roleBadge = getRoleBadgeLabel(log.actor_role);
+              const isCirculationAction = [
+                'borrow_request_created',
+                'borrow_request_approved',
+                'borrow_request_rejected',
+                'book_borrowed',
+                'book_returned',
+                'loan_renewed',
+              ].includes(log.action_type);
+
+              return (
+                <div
+                  key={log.id}
+                  className="p-4 sm:p-5 hover:bg-slate-50/80 transition flex flex-col md:flex-row md:items-start justify-between gap-4"
+                >
+                  <div className="space-y-2.5 flex-1 min-w-0">
+                    {/* Top line: Action badge, time, actor */}
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold border ${badge.bgColor}`}
+                      >
+                        <span className={`w-1.5 h-1.5 rounded-full ${badge.dotColor}`}></span>
+                        <BadgeIcon className="w-3.5 h-3.5" />
+                        <span>{badge.label}</span>
+                      </span>
+
+                      <span className="text-[11px] font-bold text-slate-400 flex items-center gap-1">
+                        <Clock className="w-3 h-3 text-slate-400" />
+                        <span title={log.timestamp}>{formatDateTime(log.timestamp)}</span>
+                        {getRelativeTime(log.timestamp) && (
+                          <span className="text-slate-500 font-semibold bg-slate-100 px-1.5 py-0.5 rounded text-[10px]">
+                            {getRelativeTime(log.timestamp)}
+                          </span>
+                        )}
+                      </span>
+
+                      {/* Actor Badge */}
+                      <span
+                        className={`text-[11px] px-2 py-0.5 rounded-full border font-bold flex items-center gap-1 ${roleBadge.style}`}
+                        title={`المنفذ: ${log.actor_name || 'النظام'}`}
+                      >
+                        <User className="w-3 h-3" />
+                        <span>المنفذ: <strong>{log.actor_name || 'النظام'}</strong></span>
+                        <span className="opacity-75">({roleBadge.text})</span>
+                      </span>
+
+                      <span className="text-[10px] text-slate-400 font-mono">#{log.id}</span>
+                    </div>
+
+                    {/* Summary text */}
+                    <p className="text-xs sm:text-sm font-bold text-slate-800 leading-relaxed">
+                      {log.details.summary}
+                    </p>
+
+                    {/* Rich Data Highlight for Circulation/Loan/Request (User requested all details) */}
+                    {isCirculationAction && (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 bg-slate-50 p-3 rounded-xl border border-slate-200/60 text-xs">
+                        {/* Borrower Information */}
+                        {log.details.borrower_name && (
+                          <div className="space-y-0.5">
+                            <span className="text-[10px] font-bold text-slate-400 block">👤 المستعير:</span>
+                            <div className="font-bold text-slate-800 flex items-center gap-1 truncate">
+                              <span>{log.details.borrower_name}</span>
+                              {log.details.borrower_role && (
+                                <span className="text-[10px] text-slate-500 font-normal">
+                                  ({log.details.borrower_role})
+                                </span>
+                              )}
+                            </div>
+                            <div className="text-[11px] text-slate-500 flex items-center gap-2">
+                              {log.details.borrower_grade && <span>{log.details.borrower_grade}</span>}
+                              {log.details.borrower_phone && (
+                                <span className="font-mono text-[10px] bg-white px-1 rounded border border-slate-200">
+                                  {log.details.borrower_phone}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        )}
+
+                        {/* Lender Information */}
+                        {log.details.lender_name && (
+                          <div className="space-y-0.5">
+                            <span className="text-[10px] font-bold text-slate-400 block">👔 المعير / المنفذ:</span>
+                            <div className="font-bold text-slate-800 truncate">
+                              {log.details.lender_name}
+                            </div>
+                            <div className="text-[11px] text-slate-500">
+                              {log.details.lender_role === 'admin'
+                                ? 'مشرف عام'
+                                : log.details.lender_role === 'manager'
+                                ? 'مسؤول المكتبة'
+                                : 'أمين / موظف إعارة'}
+                            </div>
+                          </div>
+                        )}
+
+                        {/* Book Information */}
+                        {log.details.book_title && (
+                          <div className="space-y-0.5 sm:col-span-2 lg:col-span-1">
+                            <span className="text-[10px] font-bold text-slate-400 block">📖 الكتاب المعار / المطلوب:</span>
+                            <div className="font-bold text-blue-900 truncate" title={log.details.book_title}>
+                              {log.details.book_title}
+                            </div>
+                            <div className="text-[10px] text-slate-500 flex items-center gap-1.5 font-mono">
+                              <span>باركود: {log.details.book_barcode || '—'}</span>
+                              {log.details.book_shelf && (
+                                <span className="bg-white px-1 rounded border border-slate-200 font-sans">
+                                  {log.details.book_shelf}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        )}
+
+                        {/* Timeline: Request date vs Approval date */}
+                        {(log.details.request_created_at || log.details.request_approved_at || log.details.due_date) && (
+                          <div className="sm:col-span-2 lg:col-span-3 pt-2 mt-1 border-t border-slate-200/60 flex items-center gap-3 sm:gap-6 flex-wrap text-[11px]">
+                            {log.details.request_created_at && (
+                              <div className="flex items-center gap-1 text-slate-600">
+                                <Clock className="w-3.5 h-3.5 text-blue-500" />
+                                <span>تاريخ إنشاء طلب الاستعارة:</span>
+                                <strong className="font-mono">{formatDateTime(log.details.request_created_at)}</strong>
+                              </div>
+                            )}
+
+                            {log.details.request_approved_at && (
+                              <div className="flex items-center gap-1 text-emerald-700">
+                                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                                <span>تاريخ قبول واعتماد الطلب:</span>
+                                <strong className="font-mono">{formatDateTime(log.details.request_approved_at)}</strong>
+                              </div>
+                            )}
+
+                            {log.details.due_date && (
+                              <div className="flex items-center gap-1 text-purple-700">
+                                <Calendar className="w-3.5 h-3.5 text-purple-600" />
+                                <span>تاريخ الاستحقاق:</span>
+                                <strong className="font-mono">{log.details.due_date}</strong>
+                                {log.details.loan_days && (
+                                  <span className="text-[10px] text-slate-400">({log.details.loan_days} يوم)</span>
+                                )}
+                              </div>
+                            )}
+
+                            {log.details.return_date && (
+                              <div className="flex items-center gap-1 text-teal-700">
+                                <BookmarkCheck className="w-3.5 h-3.5 text-teal-600" />
+                                <span>تاريخ الإرجاع:</span>
+                                <strong className="font-mono">{log.details.return_date}</strong>
+                              </div>
+                            )}
+
+                            {log.details.rejection_reason && (
+                              <div className="flex items-center gap-1 text-rose-700 w-full">
+                                <XCircle className="w-3.5 h-3.5 text-rose-600" />
+                                <span>سبب الرفض:</span>
+                                <span className="font-semibold">{log.details.rejection_reason}</span>
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Actions column */}
+                  <div className="flex items-center md:flex-col justify-end gap-2 shrink-0">
+                    <button
+                      onClick={() => setSelectedLog(log)}
+                      className="bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-2xs whitespace-nowrap"
+                    >
+                      <Eye className="w-3.5 h-3.5 text-blue-600" />
+                      <span>عرض كامل التفاصيل</span>
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* 5. Detailed Modal for a single log */}
+      {selectedLog && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-white w-full max-w-2xl rounded-3xl shadow-2xl border border-slate-200 overflow-hidden my-8 animate-in fade-in zoom-in duration-150">
+            {/* Modal Header */}
+            <div className="p-5 sm:p-6 bg-slate-900 text-white flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-blue-600 flex items-center justify-center text-white">
+                  <ClipboardList className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base sm:text-lg font-bold">بطاقة العملية والرقابة التفصيلية</h3>
+                  <p className="text-xs text-slate-400 font-mono">معرف السجل: {selectedLog.id}</p>
+                </div>
+              </div>
+              <button
+                onClick={() => setSelectedLog(null)}
+                className="text-slate-400 hover:text-white p-1.5 rounded-lg hover:bg-slate-800 transition cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Modal Body */}
+            <div className="p-5 sm:p-6 space-y-5 max-h-[75vh] overflow-y-auto text-xs sm:text-sm">
+              {/* Action summary header */}
+              <div className="bg-blue-50/70 p-4 rounded-2xl border border-blue-200/80">
+                <div className="flex items-center justify-between gap-2 mb-2 flex-wrap">
+                  <span className="font-black text-blue-900 text-sm">
+                    {getActionBadge(selectedLog.action_type).label}
+                  </span>
+                  <span className="text-xs text-slate-500 font-bold">
+                    {formatDateTime(selectedLog.timestamp)}
+                  </span>
+                </div>
+                <p className="text-slate-700 leading-relaxed font-semibold">
+                  {selectedLog.details.summary}
+                </p>
+              </div>
+
+              {/* Data Grid */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {/* Performer / Actor */}
+                <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-200/80 space-y-1">
+                  <span className="text-[11px] font-bold text-slate-400 block">المنفذ / المعير:</span>
+                  <div className="font-black text-slate-800 text-sm">{selectedLog.actor_name || 'النظام'}</div>
+                  <div className="text-xs text-slate-500">
+                    الرتبة: <strong>{getRoleBadgeLabel(selectedLog.actor_role).text}</strong>
+                  </div>
+                  {selectedLog.actor_identifier && (
+                    <div className="text-[11px] text-slate-400 font-mono">
+                      المعرف: {selectedLog.actor_identifier}
+                    </div>
+                  )}
+                </div>
+
+                {/* Borrower / Patron */}
+                <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-200/80 space-y-1">
+                  <span className="text-[11px] font-bold text-slate-400 block">المستعير / الطالب:</span>
+                  <div className="font-black text-slate-800 text-sm">
+                    {selectedLog.details.borrower_name || 'غير محدد في هذه العملية'}
+                  </div>
+                  {selectedLog.details.borrower_grade && (
+                    <div className="text-xs text-slate-600">الصف: {selectedLog.details.borrower_grade}</div>
+                  )}
+                  {selectedLog.details.borrower_id && (
+                    <div className="text-xs text-slate-600 font-mono">السجل المدني: {selectedLog.details.borrower_id}</div>
+                  )}
+                  {selectedLog.details.borrower_phone && (
+                    <div className="text-xs text-slate-600 font-mono">رقم الجوال: {selectedLog.details.borrower_phone}</div>
+                  )}
+                </div>
+
+                {/* Book Details */}
+                <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-200/80 space-y-1 sm:col-span-2">
+                  <span className="text-[11px] font-bold text-slate-400 block">الكتاب المعني:</span>
+                  <div className="font-black text-slate-800 text-sm">
+                    {selectedLog.details.book_title || '—'}
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 pt-1 text-xs text-slate-600">
+                    <div>الباركود: <strong className="font-mono">{selectedLog.details.book_barcode || '—'}</strong></div>
+                    <div>موقع الرف: <strong>{selectedLog.details.book_shelf || '—'}</strong></div>
+                    <div>القسم: <strong>{selectedLog.details.book_category || '—'}</strong></div>
+                  </div>
+                </div>
+
+                {/* Timeline info */}
+                {(selectedLog.details.request_created_at || selectedLog.details.request_approved_at || selectedLog.details.due_date) && (
+                  <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-200/80 space-y-2 sm:col-span-2">
+                    <span className="text-[11px] font-bold text-slate-400 block">الجدول الزمني للإعارة والطلب:</span>
+                    <div className="space-y-1.5 text-xs">
+                      {selectedLog.details.request_created_at && (
+                        <div className="flex items-center justify-between">
+                          <span className="text-slate-500">متى أُنشئ طلب الاستعارة:</span>
+                          <strong className="font-mono text-slate-800">{formatDateTime(selectedLog.details.request_created_at)}</strong>
+                        </div>
+                      )}
+                      {selectedLog.details.request_approved_at && (
+                        <div className="flex items-center justify-between text-emerald-700">
+                          <span>متى تم قبول واعتماد الطلب:</span>
+                          <strong className="font-mono">{formatDateTime(selectedLog.details.request_approved_at)}</strong>
+                        </div>
+                      )}
+                      {selectedLog.details.loan_days && (
+                        <div className="flex items-center justify-between">
+                          <span className="text-slate-500">مدة الإعارة المعتمدة:</span>
+                          <strong className="text-slate-800">{selectedLog.details.loan_days} يوماً</strong>
+                        </div>
+                      )}
+                      {selectedLog.details.due_date && (
+                        <div className="flex items-center justify-between text-purple-700">
+                          <span>تاريخ الاستحقاق المحدد:</span>
+                          <strong className="font-mono">{selectedLog.details.due_date}</strong>
+                        </div>
+                      )}
+                      {selectedLog.details.return_date && (
+                        <div className="flex items-center justify-between text-teal-700">
+                          <span>تاريخ الإرجاع الفعلي:</span>
+                          <strong className="font-mono">{selectedLog.details.return_date}</strong>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Raw JSON Audit Trace */}
+              <div className="space-y-1.5">
+                <span className="text-[11px] font-bold text-slate-400 block font-mono">
+                  البصمة الرقمية للعملية (Audit Payload):
+                </span>
+                <pre className="bg-slate-900 text-emerald-400 p-3.5 rounded-xl text-[11px] font-mono overflow-x-auto max-h-40 leading-relaxed border border-slate-800" dir="ltr">
+                  {JSON.stringify(selectedLog, null, 2)}
+                </pre>
+              </div>
+            </div>
+
+            {/* Modal Footer */}
+            <div className="p-4 bg-slate-50 border-t border-slate-200 flex items-center justify-between">
+              <span className="text-[11px] text-slate-400">سجل غير قابل للتعديل لضمان الأمان والنزاهة</span>
+              <button
+                onClick={() => setSelectedLog(null)}
+                className="bg-slate-800 hover:bg-slate-700 text-white px-4 py-2 rounded-xl text-xs font-bold transition cursor-pointer"
+              >
+                إغلاق
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

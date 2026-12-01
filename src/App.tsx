@@ -1,0 +1,1099 @@
+import React, { useState, useEffect } from 'react';
+import { StudentPortal } from './components/StudentPortal';
+import { SupervisorAlertsModule } from './components/SupervisorAlertsModule';
+import { BorrowRequestsReviewModule } from './components/BorrowRequestsReviewModule';
+import { PatronsModule } from './components/PatronsModule';
+import { CatalogingModule } from './components/CatalogingModule';
+import { CirculationDesk } from './components/CirculationDesk';
+import { StatsModule } from './components/StatsModule';
+import { VpsDashboard } from './components/VpsDashboard';
+import { AuditLogsModule } from './components/AuditLogsModule';
+import { SettingsModule } from './components/SettingsModule';
+import { AuthModal } from './components/AuthModal';
+import { OfflineIndicator } from './components/OfflineIndicator';
+import { saveCatalogOffline, loadCatalogOffline, clearCatalogOffline } from './utils/offlineCatalogStorage';
+import { restoreKioskSession, saveKioskSessionLocally, clearKioskSessionLocally } from './utils/kioskPersistence';
+import {
+  Book,
+  Category,
+  BorrowRecord,
+  User,
+  DashboardStats,
+  DatabaseStatus,
+  BorrowRequest,
+  SupervisorAlertsResponse,
+} from './types';
+import {
+  BookOpen,
+  Bell,
+  Inbox,
+  Users,
+  PlusCircle,
+  ArrowLeftRight,
+  BarChart3,
+  Server,
+  LogOut,
+  Eye,
+  Shield,
+  CheckCircle2,
+  AlertCircle,
+  ChevronLeft,
+  Sparkles,
+  ClipboardList,
+  Settings,
+  Lock,
+} from 'lucide-react';
+
+export default function App() {
+  // View mode: student is primary and default
+  const [viewMode, setViewMode] = useState<'student' | 'supervisor'>('student');
+  const [supervisorTab, setSupervisorTab] = useState<
+    'alerts' | 'requests' | 'patrons' | 'cataloging' | 'circulation' | 'stats' | 'vps' | 'logs' | 'settings'
+  >('alerts');
+
+  const [currentUser, setCurrentUser] = useState<User | null>(null);
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [authModalMode, setAuthModalMode] = useState<'login' | 'register'>('login');
+
+  // Core Data
+  const [books, setBooks] = useState<Book[]>([]);
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [activeLoans, setActiveLoans] = useState<BorrowRecord[]>([]);
+  const [patrons, setPatrons] = useState<any[]>([]);
+  const [stats, setStats] = useState<DashboardStats | null>(null);
+  const [dbStatus, setDbStatus] = useState<DatabaseStatus | null>(null);
+
+  // Borrow Requests & Alerts
+  const [borrowRequests, setBorrowRequests] = useState<BorrowRequest[]>([]);
+  const [supervisorAlerts, setSupervisorAlerts] = useState<SupervisorAlertsResponse | null>(null);
+  const [studentRequests, setStudentRequests] = useState<BorrowRequest[]>([]);
+  const [studentLoans, setStudentLoans] = useState<BorrowRecord[]>([]);
+
+  // Cross-module states
+  const [preselectedBook, setPreselectedBook] = useState<Book | null>(null);
+  const [loadingInitial, setLoadingInitial] = useState(true);
+
+  // Check saved session & sync with database state, plus preload offline catalog
+  useEffect(() => {
+    // 1. Immediately load offline cached catalog if available (works 100% without internet)
+    const offlineCatalog = loadCatalogOffline();
+    if (offlineCatalog && offlineCatalog.books.length > 0) {
+      setBooks(offlineCatalog.books);
+      if (offlineCatalog.categories.length > 0) {
+        setCategories(offlineCatalog.categories);
+      }
+      setLoadingInitial(false);
+    }
+
+    // 2. Check and restore persistent kiosk session (survives clearing localStorage/cookies!)
+    restoreKioskSession().then((kioskResult) => {
+      if (kioskResult.user) {
+        setCurrentUser(kioskResult.user);
+        setViewMode('student');
+        return;
+      }
+
+      // 3. Otherwise, check standard saved session
+      fetch('/api/auth/system-status')
+        .then((res) => (res.ok ? res.json() : null))
+        .then((status) => {
+          if (status && status.totalUsers === 0) {
+            localStorage.removeItem('faisal_library_user');
+            setCurrentUser(null);
+            setViewMode('student');
+            return;
+          }
+          const savedUser = localStorage.getItem('faisal_library_user');
+          if (savedUser) {
+            try {
+              const u = JSON.parse(savedUser);
+              setCurrentUser(u);
+              if (u.role === 'admin' || u.role === 'manager' || u.role === 'librarian') {
+                setViewMode('supervisor');
+              }
+            } catch (e) {
+              console.error(e);
+            }
+          }
+        })
+        .catch(() => {
+          const savedUser = localStorage.getItem('faisal_library_user');
+          if (savedUser) {
+            try {
+              const u = JSON.parse(savedUser);
+              setCurrentUser(u);
+            } catch (e) {
+              console.error(e);
+            }
+          }
+        });
+    });
+  }, []);
+
+  // Guard: librarian must not have access to settings
+  useEffect(() => {
+    if (currentUser?.role === 'librarian' && supervisorTab === 'settings') {
+      setSupervisorTab('circulation');
+    }
+  }, [currentUser?.role, supervisorTab]);
+
+  const safeJson = async <T,>(res: Response, fallback: T): Promise<T> => {
+    try {
+      if (!res.ok) return fallback;
+      const contentType = res.headers.get('content-type') || '';
+      if (!contentType.includes('application/json')) return fallback;
+      return await res.json();
+    } catch {
+      return fallback;
+    }
+  };
+
+  // Fetch all core system data
+  const refreshData = async () => {
+    try {
+      const [booksRes, catsRes, circRes, statsRes, dbRes] = await Promise.all([
+        fetch('/api/books'),
+        fetch('/api/categories'),
+        fetch('/api/circulation/active'),
+        fetch('/api/stats'),
+        fetch('/api/db-status'),
+      ]);
+
+      const booksData = await safeJson(booksRes, []);
+      const catsData = await safeJson(catsRes, []);
+      const circData = await safeJson(circRes, []);
+      const statsData = await safeJson(statsRes, null);
+      const dbData = await safeJson(dbRes, null);
+
+      if (booksRes.ok && Array.isArray(booksData)) {
+        setBooks(booksData);
+        saveCatalogOffline(booksData, Array.isArray(catsData) ? catsData : []);
+      } else {
+        const offlineCatalog = loadCatalogOffline();
+        if (offlineCatalog && offlineCatalog.books.length > 0) {
+          setBooks(offlineCatalog.books);
+        }
+      }
+
+      if (catsRes.ok && Array.isArray(catsData)) {
+        setCategories(catsData);
+      } else {
+        const offlineCatalog = loadCatalogOffline();
+        if (offlineCatalog && offlineCatalog.categories.length > 0) {
+          setCategories(offlineCatalog.categories);
+        }
+      }
+
+      setActiveLoans(Array.isArray(circData) ? circData : []);
+      if (statsData) setStats(statsData);
+      if (dbData) setDbStatus(dbData);
+
+      // Fetch patrons (role-filtered for privacy)
+      const patronsRes = await fetch('/api/patrons', {
+        headers: {
+          'x-caller-role': currentUser?.role || '',
+        },
+      });
+      const patronsData = await safeJson(patronsRes, []);
+      setPatrons(Array.isArray(patronsData) ? patronsData : []);
+
+      // Fetch supervisor alerts
+      const alertsRes = await fetch('/api/supervisor/alerts');
+      const alertsData = await safeJson(alertsRes, null);
+      if (alertsData) setSupervisorAlerts(alertsData);
+
+      // Fetch all borrow requests (for supervisor review)
+      const reqRes = await fetch('/api/circulation/requests');
+      const reqData = await safeJson(reqRes, []);
+      setBorrowRequests(Array.isArray(reqData) ? reqData : []);
+    } catch (err) {
+      console.warn('Error fetching data (device might be offline):', err);
+      const offlineCatalog = loadCatalogOffline();
+      if (offlineCatalog && offlineCatalog.books.length > 0) {
+        setBooks(offlineCatalog.books);
+        if (offlineCatalog.categories.length > 0) {
+          setCategories(offlineCatalog.categories);
+        }
+      }
+    } finally {
+      setLoadingInitial(false);
+    }
+  };
+
+  // Fetch student specific data (requests & loans)
+  const refreshStudentData = async () => {
+    if (!currentUser) {
+      setStudentRequests([]);
+      setStudentLoans([]);
+      return;
+    }
+    try {
+      const [reqRes, loansRes] = await Promise.all([
+        fetch(`/api/circulation/requests/my/${currentUser.id}`),
+        fetch(`/api/circulation/patron/${currentUser.id}`),
+      ]);
+
+      const reqData = await safeJson(reqRes, []);
+      setStudentRequests(Array.isArray(reqData) ? reqData : []);
+
+      const loansData = await safeJson(loansRes, []);
+      setStudentLoans(Array.isArray(loansData) ? loansData : []);
+    } catch (err) {
+      console.error('Error fetching student data:', err);
+    }
+  };
+
+  useEffect(() => {
+    refreshData();
+  }, []);
+
+  useEffect(() => {
+    refreshStudentData();
+    refreshData();
+  }, [currentUser]);
+
+  // Auth Handlers
+  const handleLoginSuccess = async (user: User) => {
+    setCurrentUser(user);
+    if (user.is_search_only || user.role === 'search_only') {
+      await saveKioskSessionLocally(user);
+      setViewMode('student');
+    } else {
+      localStorage.setItem('faisal_library_user', JSON.stringify(user));
+      if (user.role === 'admin' || user.role === 'manager' || user.role === 'librarian') {
+        setViewMode('supervisor');
+      } else {
+        setViewMode('student');
+      }
+    }
+  };
+
+  const handleLogout = async () => {
+    await clearKioskSessionLocally();
+    setCurrentUser(null);
+    localStorage.removeItem('faisal_library_user');
+    localStorage.removeItem('faisal_library_token');
+    setViewMode('student');
+    setStudentRequests([]);
+    setStudentLoans([]);
+  };
+
+  // Student Borrow Request submission
+  const handleSubmitBorrowRequest = async (
+    bookId: number,
+    notes?: string,
+    phone?: string,
+    loanType: 'external' | 'internal' = 'external',
+    civilId?: string
+  ): Promise<boolean> => {
+    if (!currentUser) {
+      setAuthModalMode('login');
+      setAuthModalOpen(true);
+      return false;
+    }
+
+    try {
+      const res = await fetch('/api/circulation/request', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          bookId,
+          userId: currentUser.id,
+          notes,
+          phone,
+          civilId,
+          loan_type: loanType,
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        alert(data.error || 'فشل إرسال طلب الاستعارة');
+        return false;
+      }
+
+      await Promise.all([refreshData(), refreshStudentData()]);
+      return true;
+    } catch (err: any) {
+      alert(err.message || 'حدث خطأ في الاتصال بالخادم');
+      return false;
+    }
+  };
+
+  // Helper to get authenticated caller headers for API calls
+  const getAuthHeaders = () => {
+    if (!currentUser) return {};
+    const token = localStorage.getItem('faisal_library_token');
+    const headers: Record<string, string> = {
+      'x-caller-id': String(currentUser.id || ''),
+      'x-caller-name': encodeURIComponent(currentUser.full_name || currentUser.username || ''),
+      'x-caller-role': currentUser.role || 'student',
+      'x-caller-username': encodeURIComponent(currentUser.username || ''),
+    };
+    if (token) {
+      headers['authorization'] = `Bearer ${token}`;
+      headers['x-auth-token'] = token;
+    }
+    return headers;
+  };
+
+  // Supervisor approve request
+  const handleApproveBorrowRequest = async (
+    requestId: number,
+    days?: number,
+    loanType?: 'external' | 'internal'
+  ): Promise<boolean> => {
+    try {
+      const res = await fetch(`/api/circulation/requests/${requestId}/approve`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...getAuthHeaders(),
+        },
+        body: JSON.stringify({
+          processedBy: currentUser?.full_name || 'مشرف المكتبة',
+          caller_name: currentUser?.full_name || currentUser?.username,
+          caller_role: currentUser?.role,
+          caller_id: currentUser?.id,
+          days,
+          loan_type: loanType,
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        alert(data.error || 'فشلت الموافقة على الطلب');
+        return false;
+      }
+
+      await refreshData();
+      return true;
+    } catch (err: any) {
+      alert(err.message || 'حدث خطأ أثناء الموافقة');
+      return false;
+    }
+  };
+
+  // Supervisor reject request
+  const handleRejectBorrowRequest = async (requestId: number, reason: string): Promise<boolean> => {
+    try {
+      const res = await fetch(`/api/circulation/requests/${requestId}/reject`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...getAuthHeaders(),
+        },
+        body: JSON.stringify({
+          rejectReason: reason,
+          processedBy: currentUser?.full_name || 'مشرف المكتبة',
+          caller_name: currentUser?.full_name || currentUser?.username,
+          caller_role: currentUser?.role,
+          caller_id: currentUser?.id,
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        alert(data.error || 'فشل تسجيل رفض الطلب');
+        return false;
+      }
+
+      await refreshData();
+      return true;
+    } catch (err: any) {
+      alert(err.message || 'حدث خطأ أثناء الرفض');
+      return false;
+    }
+  };
+
+  // Circulation Handlers (Direct checkout / checkin)
+  const handleBorrow = async (
+    barcode: string,
+    studentIdOrUsername: string,
+    days: number,
+    patronPhone?: string,
+    loanType: 'external' | 'internal' = 'external',
+    userId?: number
+  ) => {
+    try {
+      const res = await fetch('/api/circulation/borrow', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...getAuthHeaders(),
+        },
+        body: JSON.stringify({
+          bookBarcodeOrId: barcode,
+          userIdentifier: studentIdOrUsername,
+          userId: userId,
+          days,
+          patronPhone,
+          loan_type: loanType,
+          overrideLimit: true,
+          allowOverdue: true,
+          processedBy: currentUser?.full_name || 'مشرف المكتبة',
+          caller_name: currentUser?.full_name || currentUser?.username,
+          caller_role: currentUser?.role,
+          caller_id: currentUser?.id,
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        return { success: false, message: data.error || 'فشلت عملية الإعارة' };
+      }
+
+      await refreshData();
+      return { success: true, message: data.message || 'تمت الإعارة بنجاح' };
+    } catch (err: any) {
+      return { success: false, message: err.message || 'حدث خطأ في الاتصال' };
+    }
+  };
+
+  const handleReturn = async (recordIdOrBarcode: number | string) => {
+    try {
+      const res = await fetch('/api/circulation/return', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...getAuthHeaders(),
+        },
+        body: JSON.stringify({
+          recordIdOrBarcode,
+          processedBy: currentUser?.full_name || 'مشرف المكتبة',
+          caller_name: currentUser?.full_name || currentUser?.username,
+          caller_role: currentUser?.role,
+          caller_id: currentUser?.id,
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        return { success: false, message: data.error || 'فشلت عملية إرجاع الكتاب' };
+      }
+
+      await refreshData();
+      return { success: true, message: data.message || 'تم استلام الكتاب بنجاح' };
+    } catch (err: any) {
+      return { success: false, message: err.message || 'حدث خطأ في الاتصال' };
+    }
+  };
+
+  const handleRenew = async (recordId: number, extraDays: number) => {
+    try {
+      const res = await fetch('/api/circulation/renew', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...getAuthHeaders(),
+        },
+        body: JSON.stringify({
+          recordId,
+          extraDays,
+          processedBy: currentUser?.full_name || 'مشرف المكتبة',
+          caller_name: currentUser?.full_name || currentUser?.username,
+          caller_role: currentUser?.role,
+          caller_id: currentUser?.id,
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        return { success: false, message: data.error || 'فشل تجديد الإعارة' };
+      }
+
+      await refreshData();
+      return { success: true, message: data.message || 'تم تجديد الإعارة بنجاح' };
+    } catch (err: any) {
+      return { success: false, message: err.message || 'حدث خطأ في الاتصال' };
+    }
+  };
+
+  // Cataloging Handlers (Add, Update, Delete Books)
+  const handleAddBook = async (bookData: Partial<Book>) => {
+    try {
+      const res = await fetch('/api/books', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...getAuthHeaders(),
+        },
+        body: JSON.stringify({
+          ...bookData,
+          caller_name: currentUser?.full_name || currentUser?.username,
+          caller_role: currentUser?.role,
+          caller_id: currentUser?.id,
+        }),
+      });
+
+      if (!res.ok) {
+        const data = await res.json();
+        throw new Error(data.error || 'فشل إضافة الكتاب');
+      }
+
+      await refreshData();
+      return true;
+    } catch (err) {
+      throw err;
+    }
+  };
+
+  const handleBulkImportBooks = async (
+    booksList: Partial<Book>[],
+    onProgress?: (current: number, total: number) => void
+  ) => {
+    try {
+      const CHUNK_SIZE = 80;
+      let totalImported = 0;
+      const callerHeaders = getAuthHeaders();
+      const callerPayload = {
+        caller_name: currentUser?.full_name || currentUser?.username,
+        caller_role: currentUser?.role,
+        caller_id: currentUser?.id,
+      };
+
+      if (booksList.length <= CHUNK_SIZE) {
+        const res = await fetch('/api/books/bulk-import', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...callerHeaders,
+          },
+          body: JSON.stringify({ books: booksList, ...callerPayload }),
+        });
+
+        const data = await safeJson<{ success?: boolean; count?: number; message?: string; error?: string }>(res, {});
+        if (!res.ok) {
+          throw new Error(data.error || 'فشل استيراد الكتب');
+        }
+        totalImported = data.count || booksList.length;
+        if (onProgress) onProgress(totalImported, booksList.length);
+      } else {
+        // Divide large payloads into chunks to guarantee smooth processing regardless of proxy/server limits
+        for (let i = 0; i < booksList.length; i += CHUNK_SIZE) {
+          const chunk = booksList.slice(i, i + CHUNK_SIZE);
+          const res = await fetch('/api/books/bulk-import', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              ...callerHeaders,
+            },
+            body: JSON.stringify({ books: chunk, ...callerPayload }),
+          });
+
+          const data = await safeJson<{ success?: boolean; count?: number; message?: string; error?: string }>(res, {});
+          if (!res.ok) {
+            throw new Error(data.error || `فشل استيراد الدفعة (${i + 1} إلى ${Math.min(i + CHUNK_SIZE, booksList.length)})`);
+          }
+          totalImported += data.count || chunk.length;
+          if (onProgress) onProgress(totalImported, booksList.length);
+        }
+      }
+
+      await refreshData();
+      return { success: true, count: totalImported, message: `تم استيراد وفهرسة ${totalImported} كتاب بنجاح في نظام المكتبة.` };
+    } catch (err: any) {
+      await refreshData().catch(() => {});
+      throw err;
+    }
+  };
+
+  const handleUpdateBook = async (id: number, bookData: Partial<Book>) => {
+    try {
+      const res = await fetch(`/api/books/${id}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          ...getAuthHeaders(),
+        },
+        body: JSON.stringify({
+          ...bookData,
+          caller_name: currentUser?.full_name || currentUser?.username,
+          caller_role: currentUser?.role,
+          caller_id: currentUser?.id,
+        }),
+      });
+
+      if (!res.ok) {
+        const data = await res.json();
+        throw new Error(data.error || 'فشل تعديل الكتاب');
+      }
+
+      await refreshData();
+      return true;
+    } catch (err) {
+      throw err;
+    }
+  };
+
+  const handleDeleteBook = async (id: number) => {
+    try {
+      const res = await fetch(`/api/books/${id}`, {
+        method: 'DELETE',
+        headers: {
+          ...getAuthHeaders(),
+        },
+      });
+
+      if (!res.ok) {
+        const data = await res.json();
+        throw new Error(data.error || 'فشل حذف الكتاب');
+      }
+
+      await refreshData();
+      return true;
+    } catch (err) {
+      throw err;
+    }
+  };
+
+  const handleClearAllBooks = async () => {
+    try {
+      const res = await fetch('/api/books/clear-all', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...getAuthHeaders(),
+        },
+      });
+
+      if (!res.ok) {
+        const data = await res.json();
+        throw new Error(data.error || 'فشل تفريغ الكتب');
+      }
+
+      clearCatalogOffline();
+      setBooks([]);
+      await refreshData();
+      return true;
+    } catch (err: any) {
+      alert(err.message || 'حدث خطأ أثناء تفريغ الكتب');
+      return false;
+    }
+  };
+
+  // Patron status toggling
+  const handleTogglePatronStatus = async (patronId: number, status: 'active' | 'suspended') => {
+    try {
+      const res = await fetch(`/api/patrons/${patronId}/status`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          ...getAuthHeaders(),
+        },
+        body: JSON.stringify({
+          status,
+          caller_name: currentUser?.full_name || currentUser?.username,
+          caller_role: currentUser?.role,
+          caller_id: currentUser?.id,
+        }),
+      });
+
+      if (res.ok) {
+        await refreshData();
+      }
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  const pendingRequestsCount = borrowRequests.filter((r) => r.status === 'pending').length;
+  const urgentAlertsCount = supervisorAlerts?.counts?.urgent || 0;
+  const isSupervisorUser = currentUser && (currentUser.role === 'admin' || currentUser.role === 'manager' || currentUser.role === 'librarian');
+
+  return (
+    <div className="min-h-screen bg-slate-100 text-slate-900 font-sans flex flex-col selection:bg-blue-100 selection:text-blue-900" dir="rtl">
+      {/* 1. If currently in Student View AND logged in as supervisor: Show Quick Banner to return */}
+      {viewMode === 'student' && isSupervisorUser && (
+        <div className="bg-slate-900 text-slate-200 px-3 sm:px-4 py-2 border-b border-slate-800 text-xs z-50">
+          <div className="max-w-6xl mx-auto w-full flex flex-col sm:flex-row items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-center sm:text-right">
+              <span className="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>
+              <span>
+                أنت مسجل كـ <strong>{currentUser.full_name}</strong> ({currentUser.role === 'admin' ? 'مشرف عام' : currentUser.role === 'manager' ? 'مسؤول المكتبة' : 'مسؤول الإعارة'}) وتستعرض واجهة الطالب حالياً.
+              </span>
+            </div>
+            <button
+              onClick={() => setViewMode('supervisor')}
+              className="bg-blue-600 hover:bg-blue-500 text-white font-bold px-3 py-1.5 rounded-lg flex items-center justify-center gap-1.5 transition cursor-pointer w-full sm:w-auto shrink-0 shadow-xs"
+            >
+              <Shield className="w-3.5 h-3.5" />
+              <span>العودة للوحة الإدارة والتنبيهات</span>
+              {pendingRequestsCount > 0 && (
+                <span className="bg-rose-500 text-white px-1.5 py-0.2 rounded-full text-[10px]">
+                  {pendingRequestsCount}
+                </span>
+              )}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* 2. SUPERVISOR INTERFACE */}
+      {viewMode === 'supervisor' ? (
+        <div className="flex-1 flex flex-col">
+          {/* Top Supervisor Header */}
+          <header className="bg-slate-900 text-white border-b border-slate-800 sticky top-0 z-40 shadow-lg">
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 sm:gap-4">
+              {/* Brand */}
+              <div className="flex items-center gap-3">
+                <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-md shrink-0">
+                  <Shield className="w-5 h-5 sm:w-6 sm:h-6" />
+                </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h1 className="text-base sm:text-lg font-bold text-white tracking-tight">مكتبة ثانوية الفيصل</h1>
+                    <span className="text-[10px] sm:text-[11px] bg-blue-500/20 text-blue-300 font-bold px-2 py-0.5 rounded-full border border-blue-400/30 whitespace-nowrap">
+                      {currentUser?.role === 'admin' ? 'لوحة تحكم المشرف' : currentUser?.role === 'manager' ? 'لوحة تحكم المسؤول' : 'لوحة أمانة المكتبة'}
+                    </span>
+                  </div>
+                  <p className="text-[11px] sm:text-xs text-slate-400 truncate">
+                    إدارة الفهرسة، مراجعة طلبات الاستعارة، والتنبيهات المدرسية
+                  </p>
+                </div>
+              </div>
+
+              {/* Header Actions */}
+              <div className="flex items-center justify-between sm:justify-end gap-2 sm:gap-3">
+                {/* Switch to student view */}
+                <button
+                  id="btn-switch-to-student"
+                  onClick={() => setViewMode('student')}
+                  className="bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white px-2.5 sm:px-3.5 py-1.5 rounded-xl border border-slate-700 text-xs font-bold transition flex items-center gap-1.5 sm:gap-2 cursor-pointer shadow-xs whitespace-nowrap"
+                >
+                  <Eye className="w-4 h-4 text-emerald-400" />
+                  <span className="hidden xs:inline">معاينة واجهة الطالب</span>
+                  <span className="xs:hidden">واجهة الطالب</span>
+                </button>
+
+                {/* Supervisor User profile info */}
+                <div className="flex items-center gap-2 bg-slate-800/90 px-2.5 sm:px-3 py-1.5 rounded-xl border border-slate-700 text-xs">
+                  <div className="w-6 h-6 rounded-full bg-blue-600 flex items-center justify-center text-xs font-bold text-white shrink-0">
+                    {currentUser?.full_name ? currentUser.full_name.charAt(0) : 'م'}
+                  </div>
+                  <div className="text-right">
+                    <p className="font-bold text-slate-200 text-xs truncate max-w-[100px] sm:max-w-none">{currentUser?.full_name || 'مشرف المكتبة'}</p>
+                    <p className="text-[10px] text-slate-400">
+                      {currentUser?.role === 'admin' ? 'مشرف عام' : currentUser?.role === 'manager' ? 'مسؤول المكتبة' : 'أمين المكتبة'}
+                    </p>
+                  </div>
+                </div>
+
+                <button
+                  onClick={handleLogout}
+                  title="تسجيل الخروج"
+                  className="text-slate-400 hover:text-rose-400 p-2 rounded-xl border border-slate-800 hover:border-slate-700 hover:bg-slate-800 transition cursor-pointer shrink-0"
+                >
+                  <LogOut className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            {/* Supervisor Navigation Tabs */}
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 border-t border-slate-800 flex items-center gap-1 overflow-x-auto py-1.5 scrollbar-none text-xs sm:text-sm font-semibold">
+              {/* 1. Alerts */}
+              <button
+                id="supervisor-tab-alerts"
+                onClick={() => setSupervisorTab('alerts')}
+                className={`flex items-center gap-2 px-3.5 py-2 rounded-xl transition whitespace-nowrap cursor-pointer ${
+                  supervisorTab === 'alerts'
+                    ? 'bg-blue-600 text-white shadow-sm'
+                    : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                }`}
+              >
+                <Bell className="w-4 h-4 text-amber-400" />
+                <span>خانة التنبيهات المهمة</span>
+                {(urgentAlertsCount > 0 || pendingRequestsCount > 0) && (
+                  <span className="bg-rose-500 text-white text-[11px] font-bold px-2 py-0.5 rounded-full">
+                    {urgentAlertsCount + pendingRequestsCount}
+                  </span>
+                )}
+              </button>
+
+              {/* 2. Borrow Requests */}
+              <button
+                id="supervisor-tab-requests"
+                onClick={() => setSupervisorTab('requests')}
+                className={`flex items-center gap-2 px-3.5 py-2 rounded-xl transition whitespace-nowrap cursor-pointer ${
+                  supervisorTab === 'requests'
+                    ? 'bg-blue-600 text-white shadow-sm'
+                    : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                }`}
+              >
+                <Inbox className="w-4 h-4 text-indigo-400" />
+                <span>مراجعة طلبات الاستعارة</span>
+                {pendingRequestsCount > 0 && (
+                  <span className="bg-amber-500 text-slate-900 text-[11px] font-bold px-2 py-0.5 rounded-full">
+                    {pendingRequestsCount} جديد
+                  </span>
+                )}
+              </button>
+
+              {/* 3. Patrons & Staff */}
+              <button
+                id="supervisor-tab-patrons"
+                onClick={() => setSupervisorTab('patrons')}
+                className={`flex items-center gap-2 px-3.5 py-2 rounded-xl transition whitespace-nowrap cursor-pointer ${
+                  supervisorTab === 'patrons'
+                    ? 'bg-blue-600 text-white shadow-sm'
+                    : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                }`}
+              >
+                <Users className="w-4 h-4 text-emerald-400" />
+                <span>سجل المستعيرين والإداريين ({patrons.length})</span>
+              </button>
+
+              {/* 4. Cataloging */}
+              <button
+                id="supervisor-tab-cataloging"
+                onClick={() => setSupervisorTab('cataloging')}
+                className={`flex items-center gap-2 px-3.5 py-2 rounded-xl transition whitespace-nowrap cursor-pointer ${
+                  supervisorTab === 'cataloging'
+                    ? 'bg-blue-600 text-white shadow-sm'
+                    : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                }`}
+              >
+                <PlusCircle className="w-4 h-4 text-sky-400" />
+                <span>إدخال وفهرسة الكتب</span>
+              </button>
+
+              {/* 5. Circulation Desk */}
+              <button
+                id="supervisor-tab-circulation"
+                onClick={() => setSupervisorTab('circulation')}
+                className={`flex items-center gap-2 px-3.5 py-2 rounded-xl transition whitespace-nowrap cursor-pointer ${
+                  supervisorTab === 'circulation'
+                    ? 'bg-blue-600 text-white shadow-sm'
+                    : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                }`}
+              >
+                <ArrowLeftRight className="w-4 h-4 text-purple-400" />
+                <span>مكتب الإعارة الفوري ({activeLoans.length})</span>
+              </button>
+
+              {/* 6. Stats */}
+              <button
+                id="supervisor-tab-stats"
+                onClick={() => setSupervisorTab('stats')}
+                className={`flex items-center gap-2 px-3.5 py-2 rounded-xl transition whitespace-nowrap cursor-pointer ${
+                  supervisorTab === 'stats'
+                    ? 'bg-blue-600 text-white shadow-sm'
+                    : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                }`}
+              >
+                <BarChart3 className="w-4 h-4 text-teal-400" />
+                <span>تقارير وإحصائيات</span>
+              </button>
+
+              {/* 7. VPS & MySQL (Only visible to admin) */}
+              {currentUser?.role === 'admin' && (
+                <button
+                  id="supervisor-tab-vps"
+                  onClick={() => setSupervisorTab('vps')}
+                  className={`flex items-center gap-2 px-3.5 py-2 rounded-xl transition whitespace-nowrap cursor-pointer ${
+                    supervisorTab === 'vps'
+                      ? 'bg-blue-600 text-white shadow-sm'
+                      : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                  }`}
+                >
+                  <Server className="w-4 h-4 text-rose-400" />
+                  <span>إعداد VPS و MySQL</span>
+                </button>
+              )}
+
+              {/* 8. Audit Logs (Visible to library managers and above) */}
+              {(currentUser?.role === 'admin' || currentUser?.role === 'manager') && (
+                <button
+                  id="supervisor-tab-logs"
+                  onClick={() => setSupervisorTab('logs')}
+                  className={`flex items-center gap-2 px-3.5 py-2 rounded-xl transition whitespace-nowrap cursor-pointer ${
+                    supervisorTab === 'logs'
+                      ? 'bg-blue-600 text-white shadow-sm'
+                      : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                  }`}
+                >
+                  <ClipboardList className="w-4 h-4 text-amber-400" />
+                  <span>سجل العمليات والرقابة (Logs)</span>
+                </button>
+              )}
+
+              {/* 9. System & Library Settings (Restricted to Admin and Manager; excluded for Librarian) */}
+              {(currentUser?.role === 'admin' || currentUser?.role === 'manager') && (
+                <button
+                  id="supervisor-tab-settings"
+                  onClick={() => setSupervisorTab('settings')}
+                  className={`flex items-center gap-2 px-3.5 py-2 rounded-xl transition whitespace-nowrap cursor-pointer ${
+                    supervisorTab === 'settings'
+                      ? 'bg-blue-600 text-white shadow-sm'
+                      : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                  }`}
+                >
+                  <Settings className="w-4 h-4 text-slate-300" />
+                  <span>إعدادات النظام والمكتبة</span>
+                </button>
+              )}
+            </div>
+          </header>
+
+          {/* Supervisor Main Area */}
+          <main className="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 lg:p-8">
+            {loadingInitial ? (
+              <div className="flex flex-col items-center justify-center py-20 space-y-4">
+                <div className="w-12 h-12 border-4 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
+                <p className="text-sm font-semibold text-slate-600">جاري تحميل لوحة المشرف...</p>
+              </div>
+            ) : (
+              <>
+                {/* 1. Alerts & Notifications */}
+                {supervisorTab === 'alerts' && (
+                  <SupervisorAlertsModule
+                    alertsData={supervisorAlerts}
+                    onRefreshAlerts={refreshData}
+                    onApproveRequest={(id) => handleApproveBorrowRequest(id, 14)}
+                    onRejectRequest={(id, reason) => handleRejectBorrowRequest(id, reason)}
+                    onNavigateToTab={(tab: string) => {
+                      if (tab === 'settings' && currentUser?.role === 'librarian') {
+                        return;
+                      }
+                      if (['alerts', 'requests', 'patrons', 'cataloging', 'circulation', 'stats', 'vps', 'settings'].includes(tab)) {
+                        setSupervisorTab(tab as any);
+                      }
+                    }}
+                  />
+                )}
+
+                {/* 2. Borrow Requests Review */}
+                {supervisorTab === 'requests' && (
+                  <BorrowRequestsReviewModule
+                    requests={borrowRequests}
+                    books={books}
+                    onRefresh={refreshData}
+                    onApprove={handleApproveBorrowRequest}
+                    onReject={handleRejectBorrowRequest}
+                  />
+                )}
+
+                {/* 3. Patrons Management & Student Search */}
+                {supervisorTab === 'patrons' && (
+                  <PatronsModule
+                    patrons={patrons}
+                    onOpenRegister={() => {
+                      setAuthModalMode('register');
+                      setAuthModalOpen(true);
+                    }}
+                    onToggleStatus={handleTogglePatronStatus}
+                    currentUser={currentUser}
+                    onRefreshPatrons={refreshData}
+                  />
+                )}
+
+                {/* 4. Cataloging & Book Entry */}
+                {supervisorTab === 'cataloging' && (
+                  <CatalogingModule
+                    books={books}
+                    categories={categories}
+                    onAddBook={handleAddBook}
+                    onUpdateBook={handleUpdateBook}
+                    onDeleteBook={handleDeleteBook}
+                    onBulkImportBooks={handleBulkImportBooks}
+                    onRefreshCategories={refreshData}
+                    onClearAllBooks={handleClearAllBooks}
+                  />
+                )}
+
+                {/* 5. Circulation Desk */}
+                {supervisorTab === 'circulation' && (
+                  <CirculationDesk
+                    books={books}
+                    patrons={patrons}
+                    activeLoans={activeLoans}
+                    onBorrow={handleBorrow}
+                    onReturn={handleReturn}
+                    onRenew={handleRenew}
+                    currentUser={currentUser}
+                    preselectedBook={preselectedBook}
+                    onClearPreselectedBook={() => setPreselectedBook(null)}
+                    onRefreshPatrons={refreshData}
+                  />
+                )}
+
+                {/* 6. Reports & Statistics */}
+                {supervisorTab === 'stats' && (
+                  <StatsModule stats={stats} categories={categories} books={books} />
+                )}
+
+                {/* 7. VPS & MySQL Setup */}
+                {supervisorTab === 'vps' && (
+                  <VpsDashboard dbStatus={dbStatus} onRefreshStatus={refreshData} />
+                )}
+
+                {/* 8. Audit Logs & System Activity */}
+                {supervisorTab === 'logs' && (
+                  <AuditLogsModule currentUser={currentUser} />
+                )}
+
+                {/* 9. System & Library Settings (Full freedom and access for all library staff & administrators) */}
+                {supervisorTab === 'settings' && (
+                  <SettingsModule currentUser={currentUser} onRefreshData={refreshData} />
+                )}
+              </>
+            )}
+          </main>
+        </div>
+      ) : (
+        /* 3. PRIMARY STUDENT INTERFACE (Default View) */
+        <div className="flex-1 flex flex-col">
+          <StudentPortal
+            books={books}
+            categories={categories}
+            currentUser={currentUser}
+            studentRequests={studentRequests}
+            studentLoans={studentLoans}
+            onLoginClick={() => {
+              setAuthModalMode('login');
+              setAuthModalOpen(true);
+            }}
+            onRegisterClick={() => {
+              setAuthModalMode('register');
+              setAuthModalOpen(true);
+            }}
+            onSupervisorLoginClick={() => {
+              if (isSupervisorUser) {
+                setViewMode('supervisor');
+              } else {
+                setAuthModalMode('login');
+                setAuthModalOpen(true);
+              }
+            }}
+            onLogout={handleLogout}
+            onSubmitBorrowRequest={handleSubmitBorrowRequest}
+            onRefreshStudentData={refreshStudentData}
+          />
+        </div>
+      )}
+
+      {/* Global Footer */}
+      <footer className="bg-white border-t border-slate-200 py-6 text-xs text-slate-500">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-center text-center">
+          <div className="flex items-center gap-2">
+            <span className="w-2.5 h-2.5 rounded-full bg-blue-600"></span>
+            <span className="font-bold text-slate-700">مكتبة ثانوية الفيصل</span>
+            <span>-</span>
+            <span>بوابة الفهرسة والبحث والاستعارة المدرسية المباشرة</span>
+          </div>
+        </div>
+      </footer>
+
+      {/* Authentication Modal */}
+      <AuthModal
+        isOpen={authModalOpen}
+        onClose={() => setAuthModalOpen(false)}
+        initialMode={authModalMode}
+        onLoginSuccess={handleLoginSuccess}
+      />
+
+      {/* Global Offline Mode Indicator */}
+      <OfflineIndicator />
+    </div>
+  );
+}

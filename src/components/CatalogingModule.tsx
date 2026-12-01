@@ -1,0 +1,1724 @@
+import React, { useState, useMemo, useEffect } from 'react';
+import { PlusCircle, Book, Tag, Printer, Trash2, Edit3, Check, Layers, RefreshCw, FileSpreadsheet, X, AlertCircle, Sparkles, FolderPlus, Search, CheckCircle2, Image as ImageIcon, SlidersHorizontal, RotateCcw, Filter, Bookmark } from 'lucide-react';
+import { Book as BookType, Category } from '../types';
+import { GoogleSheetsImporterModal } from './GoogleSheetsImporterModal';
+import { matchesArabic, searchAndRankBooks, getBookStickerCode } from '../utils/arabicSearch';
+import { sortBooksByShelfLocation } from '../utils/shelfSorter';
+import { BookSpineInput, QuickSpineModal, SpineLabelData, parseSpineCode, formatSpineCode } from './BookSpineEditor';
+
+interface CatalogingModuleProps {
+  books: BookType[];
+  categories: Category[];
+  onAddBook: (bookData: Partial<BookType>) => Promise<boolean>;
+  onUpdateBook: (id: number, bookData: Partial<BookType>) => Promise<boolean>;
+  onDeleteBook: (id: number) => Promise<boolean>;
+  onBulkImportBooks?: (books: Partial<BookType>[]) => Promise<{ success: boolean; count: number; message?: string }>;
+  onRefreshCategories?: () => void;
+  onClearAllBooks?: () => Promise<boolean>;
+}
+
+export const CatalogingModule: React.FC<CatalogingModuleProps> = ({
+  books,
+  categories,
+  onAddBook,
+  onUpdateBook,
+  onDeleteBook,
+  onBulkImportBooks,
+  onRefreshCategories,
+  onClearAllBooks,
+}) => {
+  const [isAddingNew, setIsAddingNew] = useState(false);
+  const [editingId, setEditingId] = useState<number | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [printModalBook, setPrintModalBook] = useState<BookType | null>(null);
+  const [isImporterOpen, setIsImporterOpen] = useState(false);
+  const [isClearConfirmOpen, setIsClearConfirmOpen] = useState(false);
+  const [isClearingAll, setIsClearingAll] = useState(false);
+
+  // Category Manager Modal State
+  const [isCategoryModalOpen, setIsCategoryModalOpen] = useState(false);
+  const [catNameInput, setCatNameInput] = useState('');
+  const [catColorInput, setCatColorInput] = useState('#2563eb');
+  const [catDescInput, setCatDescInput] = useState('');
+  const [editingCat, setEditingCat] = useState<Category | null>(null);
+  const [isCatSubmitting, setIsCatSubmitting] = useState(false);
+  const [catMsg, setCatMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  // Form State
+  const [title, setTitle] = useState('');
+  const [author, setAuthor] = useState('');
+  const [isbn, setIsbn] = useState('');
+  const [publisher, setPublisher] = useState('');
+  const [publishYear, setPublishYear] = useState<number | ''>('');
+  const [categoryId, setCategoryId] = useState<number | ''>(categories[0]?.id || '');
+  const [shelfLocation, setShelfLocation] = useState('');
+  const [totalCopies, setTotalCopies] = useState<number>(1);
+  const [barcode, setBarcode] = useState(`BOOK-${Math.floor(100000 + Math.random() * 900000)}`);
+  const [coverUrl, setCoverUrl] = useState('');
+  const [description, setDescription] = useState('');
+  const [pages, setPages] = useState<number | ''>('');
+  const [catalogSearch, setCatalogSearch] = useState('');
+
+  // Book Spine Label State (كعب الكتاب: خانة للرقم و 3 خانات للحروف وكعب مخصص مختلف)
+  const [spineData, setSpineData] = useState<SpineLabelData>({
+    number: '',
+    letter1: '',
+    letter2: '',
+    letter3: '',
+    isCustomDistinct: false,
+    customStyle: 'standard',
+    customPrefix: '',
+    colorTag: '#2563eb',
+    customFreeText: ''
+  });
+  const [quickSpineBook, setQuickSpineBook] = useState<BookType | null>(null);
+
+  // Advanced Book Search State (خانة البحث المتقدم في مقتنيات الكتب عند الإداريين)
+  const [showAdvBookSearch, setShowAdvBookSearch] = useState(false);
+  const [advBookTitle, setAdvBookTitle] = useState('');
+  const [advBookAuthor, setAdvBookAuthor] = useState('');
+  const [advBookCatId, setAdvBookCatId] = useState<number | 'all'>('all');
+  const [advBookShelf, setAdvBookShelf] = useState('');
+  const [advBookBarcode, setAdvBookBarcode] = useState('');
+  const [advBookAvailableOnly, setAdvBookAvailableOnly] = useState(false);
+  const [advBookYear, setAdvBookYear] = useState('');
+
+  const activeAdvBookFilterCount = [
+    advBookTitle.trim(),
+    advBookAuthor.trim(),
+    advBookCatId !== 'all',
+    advBookShelf.trim(),
+    advBookBarcode.trim(),
+    advBookAvailableOnly,
+    advBookYear.trim(),
+  ].filter(Boolean).length;
+
+  const handleResetAdvBookSearch = () => {
+    setAdvBookTitle('');
+    setAdvBookAuthor('');
+    setAdvBookCatId('all');
+    setAdvBookShelf('');
+    setAdvBookBarcode('');
+    setAdvBookAvailableOnly(false);
+    setAdvBookYear('');
+  };
+
+  // Auto-search Cover matching title State
+  const [isSearchingCover, setIsSearchingCover] = useState(false);
+  const [coverCandidates, setCoverCandidates] = useState<Array<{ url: string; title: string; source: string }>>([]);
+  const [coverSearchMsg, setCoverSearchMsg] = useState<string | null>(null);
+
+  const displayedBooks = useMemo(() => {
+    let result = [...books];
+
+    // Advanced search criteria
+    if (advBookCatId !== 'all') {
+      result = result.filter((b) => b.category_id === advBookCatId);
+    }
+    if (advBookAvailableOnly) {
+      result = result.filter((b) => (b.available_copies ?? b.total_copies ?? 0) > 0);
+    }
+    if (advBookTitle.trim()) {
+      result = result.filter((b) => matchesArabic(b.title || '', advBookTitle.trim()));
+    }
+    if (advBookAuthor.trim()) {
+      result = result.filter((b) => matchesArabic(b.author || '', advBookAuthor.trim()));
+    }
+    if (advBookShelf.trim()) {
+      result = result.filter((b) => matchesArabic(b.shelf_location || '', advBookShelf.trim()));
+    }
+    if (advBookBarcode.trim()) {
+      const qCode = advBookBarcode.trim().toLowerCase();
+      result = result.filter((b) =>
+        (b.barcode && b.barcode.toLowerCase().includes(qCode)) ||
+        (b.isbn && b.isbn.toLowerCase().includes(qCode))
+      );
+    }
+    if (advBookYear.trim()) {
+      result = result.filter((b) => String(b.publish_year || '').includes(advBookYear.trim()));
+    }
+
+    if (!catalogSearch.trim()) return sortBooksByShelfLocation(result);
+    return searchAndRankBooks(result, catalogSearch.trim(), { includeShelfLocation: true });
+  }, [books, catalogSearch, advBookCatId, advBookAvailableOnly, advBookTitle, advBookAuthor, advBookShelf, advBookBarcode, advBookYear]);
+
+  const handleSearchCover = async (searchTitle = title, searchAuthor = author) => {
+    const qTitle = searchTitle.trim();
+    if (!qTitle) return;
+    setIsSearchingCover(true);
+    setCoverSearchMsg(null);
+    try {
+      const selectedCat = categories.find((c) => c.id === categoryId);
+      const res = await fetch(
+        `/api/books/search-cover?title=${encodeURIComponent(qTitle)}&author=${encodeURIComponent(searchAuthor.trim())}&category=${encodeURIComponent(selectedCat?.name || '')}`
+      );
+      const data = await res.json();
+      if (res.ok && data.coverUrl) {
+        setCoverUrl(data.coverUrl);
+        setCoverCandidates(data.candidates || []);
+        const primarySource = data.candidates?.[0]?.source || 'المكتبة';
+        setCoverSearchMsg(`تم العثور على أقرب صورة مطابقة لعنوان الكتاب من (${primarySource})`);
+      } else {
+        setCoverSearchMsg('تم توليد غلاف مخصص أنيق للعنوان.');
+      }
+    } catch {
+      setCoverSearchMsg('تعذر البحث عن غلاف عبر الإنترنت، تم استخدام الغلاف المخصص.');
+    } finally {
+      setIsSearchingCover(false);
+    }
+  };
+
+  // Debounced auto-search when title changes on new book
+  useEffect(() => {
+    if (editingId) return;
+    const cleanT = title.trim();
+    if (!cleanT || cleanT.length < 2) return;
+
+    const timer = setTimeout(() => {
+      // Only auto-search if user hasn't typed a custom external URL
+      if (!coverUrl || coverUrl.startsWith('data:image/svg')) {
+        handleSearchCover(cleanT, author);
+      }
+    }, 700);
+
+    return () => clearTimeout(timer);
+  }, [title]);
+
+  const updateShelfWithSpine = (shelf: string, spineCode: string) => {
+    if (!spineCode) return shelf;
+    if (/\(ملصق:\s*[^)]+\)/i.test(shelf)) {
+      return shelf.replace(/\(ملصق:\s*[^)]+\)/i, `(ملصق: ${spineCode})`);
+    }
+    if (shelf.trim()) {
+      return `${shelf.trim()} - (ملصق: ${spineCode})`;
+    }
+    return `(ملصق: ${spineCode})`;
+  };
+
+  const updateDescWithSpine = (desc: string, spineCode: string) => {
+    if (!spineCode) return desc;
+    if (/ملصق الكعب:\s*[^|\n]+/i.test(desc)) {
+      return desc.replace(/ملصق الكعب:\s*[^|\n]+/i, `ملصق الكعب: ${spineCode}`);
+    }
+    if (desc.trim()) {
+      return `ملصق الكعب: ${spineCode} | ${desc.trim()}`;
+    }
+    return `ملصق الكعب: ${spineCode}`;
+  };
+
+  const handleSaveQuickSpine = async (bookId: number, newSpineData: SpineLabelData): Promise<boolean> => {
+    try {
+      const targetBook = books.find((b) => b.id === bookId);
+      if (!targetBook) return false;
+      const newSpineCode = formatSpineCode(newSpineData);
+      const updatedShelf = updateShelfWithSpine(targetBook.shelf_location || '', newSpineCode);
+      const updatedDesc = updateDescWithSpine(targetBook.description || '', newSpineCode);
+      const ok = await onUpdateBook(bookId, {
+        dewey_code: newSpineData.number || newSpineCode,
+        shelf_location: updatedShelf,
+        description: updatedDesc
+      });
+      if (ok) {
+        if (printModalBook && printModalBook.id === bookId) {
+          setPrintModalBook({
+            ...printModalBook,
+            dewey_code: newSpineData.number || newSpineCode,
+            shelf_location: updatedShelf,
+            description: updatedDesc
+          });
+        }
+      }
+      return !!ok;
+    } catch (err) {
+      console.error('Failed to quick-save spine:', err);
+      return false;
+    }
+  };
+
+  const resetForm = () => {
+    setTitle('');
+    setAuthor('');
+    setIsbn('');
+    setPublisher('');
+    setPublishYear('');
+    setCategoryId(categories[0]?.id || '');
+    setShelfLocation('');
+    setTotalCopies(1);
+    setBarcode(`BOOK-${Math.floor(100000 + Math.random() * 900000)}`);
+    setCoverUrl('');
+    setDescription('');
+    setPages('');
+    setEditingId(null);
+    setCoverCandidates([]);
+    setCoverSearchMsg(null);
+    setSpineData({
+      number: '',
+      letter1: '',
+      letter2: '',
+      letter3: '',
+      isCustomDistinct: false,
+      customStyle: 'standard',
+      customPrefix: '',
+      colorTag: '#2563eb',
+      customFreeText: ''
+    });
+  };
+
+  const handleGenerateBarcode = () => {
+    setBarcode(`BOOK-${Math.floor(100000 + Math.random() * 900000)}`);
+  };
+
+  // Category CRUD Handlers
+  const handleSaveCategory = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!catNameInput.trim()) return;
+
+    setIsCatSubmitting(true);
+    setCatMsg(null);
+    try {
+      if (editingCat) {
+        const res = await fetch(`/api/categories/${editingCat.id}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            name: catNameInput.trim(),
+            color: catColorInput,
+            description: catDescInput.trim(),
+          }),
+        });
+        if (!res.ok) throw new Error('تعذر تحديث بيانات القسم');
+        setCatMsg({ type: 'success', text: `تم تحديث قسم "${catNameInput.trim()}" بنجاح` });
+        setEditingCat(null);
+      } else {
+        const res = await fetch('/api/categories', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            name: catNameInput.trim(),
+            color: catColorInput,
+            description: catDescInput.trim(),
+          }),
+        });
+        if (!res.ok) throw new Error('تعذر إضافة القسم الجديد');
+        const createdCat = await res.json();
+        setCatMsg({ type: 'success', text: `تمت إضافة قسم "${createdCat.name}" بنجاح` });
+        setCategoryId(createdCat.id);
+      }
+      setCatNameInput('');
+      setCatDescInput('');
+      setCatColorInput('#2563eb');
+      if (onRefreshCategories) {
+        onRefreshCategories();
+      }
+    } catch (err: any) {
+      setCatMsg({ type: 'error', text: err.message || 'حدث خطأ أثناء حفظ القسم' });
+    } finally {
+      setIsCatSubmitting(false);
+    }
+  };
+
+  const handleDeleteCategory = async (id: number, name: string) => {
+    if (!confirm(`هل أنت متأكد من حذف قسم "${name}"؟ الكتب المسجلة تحته ستظل محفوظة ولكن بدون قسم محدد.`)) {
+      return;
+    }
+    setIsCatSubmitting(true);
+    setCatMsg(null);
+    try {
+      const res = await fetch(`/api/categories/${id}`, { method: 'DELETE' });
+      if (!res.ok) throw new Error('تعذر حذف القسم');
+      setCatMsg({ type: 'success', text: `تم حذف قسم "${name}" بنجاح` });
+      if (categoryId === id) {
+        setCategoryId('');
+      }
+      if (onRefreshCategories) {
+        onRefreshCategories();
+      }
+    } catch (err: any) {
+      setCatMsg({ type: 'error', text: err.message || 'حدث خطأ أثناء حذف القسم' });
+    } finally {
+      setIsCatSubmitting(false);
+    }
+  };
+
+  const handleStartEditCat = (cat: Category) => {
+    setEditingCat(cat);
+    setCatNameInput(cat.name);
+    setCatColorInput(cat.color || '#2563eb');
+    setCatDescInput(cat.description || '');
+  };
+
+  const handleCancelEditCat = () => {
+    setEditingCat(null);
+    setCatNameInput('');
+    setCatColorInput('#2563eb');
+    setCatDescInput('');
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!title || !author) {
+      alert('يرجى إدخال عنوان الكتاب واسم المؤلف');
+      return;
+    }
+
+    setIsSubmitting(true);
+    const selectedCat = categories.find((c) => c.id === categoryId);
+    const spineCode = formatSpineCode(spineData);
+    const finalShelf = updateShelfWithSpine(shelfLocation, spineCode);
+    const finalDesc = updateDescWithSpine(description, spineCode);
+
+    try {
+      if (editingId) {
+        await onUpdateBook(editingId, {
+          title,
+          author,
+          isbn,
+          publisher,
+          publish_year: publishYear ? Number(publishYear) : undefined,
+          category_id: categoryId ? Number(categoryId) : undefined,
+          category_name: selectedCat?.name || undefined,
+          dewey_code: spineData.number || spineCode || undefined,
+          shelf_location: finalShelf,
+          total_copies: totalCopies,
+          cover_url: coverUrl,
+          description: finalDesc,
+          pages,
+        });
+        alert('تم تحديث بيانات الكتاب وكعب التصنيف بنجاح.');
+        resetForm();
+      } else {
+        await onAddBook({
+          title,
+          author,
+          isbn,
+          publisher,
+          publish_year: publishYear ? Number(publishYear) : undefined,
+          category_id: categoryId ? Number(categoryId) : undefined,
+          category_name: selectedCat?.name || undefined,
+          dewey_code: spineData.number || spineCode || undefined,
+          shelf_location: finalShelf,
+          total_copies: totalCopies,
+          available_copies: totalCopies,
+          barcode,
+          cover_url: coverUrl,
+          description: finalDesc,
+          pages,
+        });
+        alert('تمت إضافة وفهرسة الكتاب الجديد وكعب التصنيف بنجاح في النظام.');
+        resetForm();
+      }
+    } catch (err: any) {
+      alert(err.message || 'حدث خطأ أثناء حفظ الكتاب');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleStartEdit = (book: BookType) => {
+    setEditingId(book.id);
+    setTitle(book.title);
+    setAuthor(book.author);
+    setIsbn(book.isbn || '');
+    setPublisher(book.publisher || '');
+    setPublishYear(book.publish_year || '');
+    setCategoryId(book.category_id || categories[0]?.id || '');
+    // Clean physical shelf location to avoid mixing sticker label into shelf name
+    const cleanShelf = (book.shelf_location || '')
+      .replace(/\s*-\s*\(ملصق:[^)]*\)/gi, '')
+      .replace(/\s*\(ملصق:[^)]*\)/gi, '')
+      .replace(/\s*\|\s*ملصق الكعب:[^|]*/gi, '')
+      .trim();
+    setShelfLocation(cleanShelf || 'القسم العام');
+
+    setTotalCopies(book.total_copies);
+    setBarcode(book.barcode);
+    setCoverUrl(book.cover_url || '');
+
+    // Clean description to avoid duplicating sticker prefix
+    const cleanDesc = (book.description || '')
+      .replace(/ملصق الكعب:[^|]*\|?/gi, '')
+      .trim();
+    setDescription(cleanDesc);
+
+    setPages(book.pages || 200);
+
+    // Extract exact spine sticker code from book metadata (e.g. 020 ف م م)
+    const stickerCode = getBookStickerCode(book) || book.dewey_code;
+    const parsedSpine = parseSpineCode(stickerCode, book.dewey_code);
+    setSpineData(parsedSpine);
+
+    setIsAddingNew(true);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Header */}
+      <div className="bg-white rounded-2xl p-4 sm:p-6 border border-slate-200 shadow-sm flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
+        <div>
+          <div className="flex items-center gap-2 text-indigo-600 mb-1">
+            <PlusCircle className="w-5 h-5" />
+            <span className="text-xs font-bold uppercase tracking-wider">مكتبة ثانوية الفيصل - فهرسة وإدخال الكتب الجديدة</span>
+          </div>
+          <h2 className="text-lg sm:text-xl font-bold text-slate-900">إدخال وفهرسة الكتب وبطاقات ملصقات الكعب والتصنيف</h2>
+          <p className="text-xs text-slate-500">
+            إدخال المقتنيات الجديدة للمكتبة، تصنيف الكتب وتحديد أقسامها، مواقع الأرفف، وطباعة ملصقات الكعب والتصنيف.
+          </p>
+        </div>
+
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 w-full lg:w-auto">
+          <button
+            onClick={() => setIsCategoryModalOpen(true)}
+            className="bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-bold px-4 py-2.5 rounded-xl shadow-2xs transition flex items-center justify-center gap-2 cursor-pointer w-full sm:w-auto"
+          >
+            <Layers className="w-4 h-4 text-indigo-600" />
+            <span>إدارة وتخصيص الأقسام ({categories.length})</span>
+          </button>
+
+          <button
+            onClick={() => setIsImporterOpen(true)}
+            className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-sm transition flex items-center justify-center gap-2 cursor-pointer w-full sm:w-auto"
+          >
+            <FileSpreadsheet className="w-4 h-4" />
+            <span>استيراد الكتب من قوقل شيت</span>
+          </button>
+
+          <button
+            onClick={() => {
+              resetForm();
+              setIsAddingNew(!isAddingNew);
+            }}
+            className="bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-sm transition flex items-center justify-center gap-2 cursor-pointer w-full sm:w-auto"
+          >
+            <PlusCircle className="w-4 h-4" />
+            <span>{editingId ? 'إلغاء التعديل' : isAddingNew ? 'إغلاق نموذج الإدخال' : 'إدخال كتاب يدوي'}</span>
+          </button>
+
+          {onClearAllBooks && books.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setIsClearConfirmOpen(true)}
+              className="bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold px-3 py-2.5 rounded-xl shadow-2xs transition flex items-center justify-center gap-1.5 cursor-pointer w-full sm:w-auto"
+              title="تفريغ وحذف جميع الكتب من الفهرس بالكامل"
+            >
+              <Trash2 className="w-4 h-4 text-rose-600" />
+              <span>تفريغ الفهرس ({books.length})</span>
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Cataloging Form Card */}
+      {isAddingNew && (
+        <div className="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm space-y-5">
+          <div className="flex flex-wrap items-center justify-between border-b border-slate-100 pb-3 gap-2">
+            <h3 className="font-bold text-slate-800 text-sm flex items-center gap-2">
+              <Book className="w-4 h-4 text-blue-600" />
+              <span>{editingId ? 'تعديل بيانات كتاب مفهرس' : 'إدخال بيانات وفهرسة كتاب جديد'}</span>
+            </h3>
+          </div>
+
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 text-xs">
+              {/* Title */}
+              <div className="sm:col-span-2">
+                <label className="block font-bold text-slate-700 mb-1">عنوان الكتاب الرئيسي *</label>
+                <input
+                  id="input-cat-title"
+                  type="text"
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  placeholder="عنوان الكتاب"
+                  className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-slate-900 outline-none focus:bg-white focus:ring-2 focus:ring-blue-500"
+                  required
+                />
+              </div>
+
+              {/* Author */}
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">اسم المؤلف *</label>
+                <input
+                  id="input-cat-author"
+                  type="text"
+                  value={author}
+                  onChange={(e) => setAuthor(e.target.value)}
+                  placeholder="اسم المؤلف"
+                  className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-slate-900 outline-none focus:bg-white focus:ring-2 focus:ring-blue-500"
+                  required
+                />
+              </div>
+
+              {/* Category */}
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="block font-bold text-slate-700">القسم والتصنيف العام</label>
+                  <button
+                    type="button"
+                    onClick={() => setIsCategoryModalOpen(true)}
+                    className="text-[11px] text-blue-600 hover:text-blue-800 font-bold flex items-center gap-1 cursor-pointer"
+                  >
+                    <Layers className="w-3 h-3" />
+                    <span>إدارة الأقسام</span>
+                  </button>
+                </div>
+                {categories.length > 0 ? (
+                  <select
+                    value={categoryId}
+                    onChange={(e) => {
+                      const newId = e.target.value ? Number(e.target.value) : '';
+                      setCategoryId(newId);
+                      if (newId) {
+                        const cat = categories.find((c) => c.id === newId);
+                        if (cat?.dewey_code && !spineData.number) {
+                          setSpineData((prev) => ({ ...prev, number: cat.dewey_code || '' }));
+                        }
+                      }
+                    }}
+                    className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-slate-900 outline-none focus:bg-white focus:ring-2 focus:ring-blue-500"
+                  >
+                    <option value="">-- اختر القسم أو التصنيف --</option>
+                    {categories.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setIsCategoryModalOpen(true)}
+                    className="w-full bg-blue-50 hover:bg-blue-100 text-blue-700 border border-dashed border-blue-300 rounded-lg py-2 px-3 text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer text-right"
+                  >
+                    <PlusCircle className="w-3.5 h-3.5 shrink-0" />
+                    <span>لا توجد تصنيفات بعد - اضغط لإنشاء أقسام وتصنيفات المكتبة</span>
+                  </button>
+                )}
+              </div>
+
+              {/* Shelf Location */}
+              <div className="sm:col-span-2">
+                <label className="block font-bold text-slate-700 mb-1">موقع الرف والقسم</label>
+                <input
+                  type="text"
+                  value={shelfLocation}
+                  onChange={(e) => setShelfLocation(e.target.value)}
+                  placeholder="موقع الرف والقسم"
+                  className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-slate-900 outline-none focus:bg-white focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
+
+              {/* Book Spine Label & Call Number Editor (كعب الكتاب وبطاقة التصنيف المادي) */}
+              <div className="sm:col-span-2 lg:col-span-3">
+                <BookSpineInput
+                  spineData={spineData}
+                  onChange={setSpineData}
+                  title={title}
+                  author={author}
+                  categoryName={categories.find((c) => c.id === categoryId)?.name}
+                  shelfLocation={shelfLocation}
+                  barcode={barcode}
+                />
+              </div>
+
+              {/* ISBN */}
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">الرقم المعياري الدولي (ISBN)</label>
+                <input
+                  type="text"
+                  value={isbn}
+                  onChange={(e) => setIsbn(e.target.value)}
+                  placeholder="الرقم المعياري الدولي"
+                  className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 font-mono text-slate-900 outline-none focus:bg-white focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
+
+              {/* Publisher */}
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">دار النشر</label>
+                <input
+                  type="text"
+                  value={publisher}
+                  onChange={(e) => setPublisher(e.target.value)}
+                  placeholder="دار النشر"
+                  className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-slate-900 outline-none focus:bg-white focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
+
+              {/* Publish Year */}
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">
+                  سنة النشر <span className="text-xs font-normal text-slate-400">(اختياري للكتب القديمة)</span>
+                </label>
+                <input
+                  type="number"
+                  value={publishYear}
+                  onChange={(e) => setPublishYear(e.target.value ? Number(e.target.value) : '')}
+                  placeholder="بدون تاريخ طبع"
+                  className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 font-mono text-slate-900 outline-none focus:bg-white focus:ring-2 focus:ring-blue-500"
+                />
+                <span className="text-[10px] text-slate-400 mt-1 block">
+                  يمكن تركه فارغاً إذا كان الكتاب قديماً ولا يحمل تاريخ طبع
+                </span>
+              </div>
+
+              {/* Total Copies */}
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">عدد النسخ الإجمالي</label>
+                <input
+                  type="number"
+                  min="1"
+                  max="100"
+                  value={totalCopies}
+                  onChange={(e) => setTotalCopies(Number(e.target.value))}
+                  className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 font-mono text-slate-900 outline-none focus:bg-white focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
+
+              {/* Smart Auto Cover Search & Preview */}
+              <div className="sm:col-span-2 lg:col-span-3 bg-gradient-to-r from-blue-50/70 via-indigo-50/50 to-slate-50 border border-blue-200/80 rounded-2xl p-4 space-y-3">
+                <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-8 h-8 rounded-xl bg-blue-600 text-white flex items-center justify-center shrink-0 shadow-xs">
+                      <Sparkles className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <label className="font-bold text-slate-800 text-xs sm:text-sm block">
+                        البحث الذكي التلقائي عن أقرب غلاف لعنوان الكتاب
+                      </label>
+                      <p className="text-[11px] text-slate-500">
+                        يبحث النظام تلقائياً في ويكيبيديا، OpenLibrary، والمستودعات العالمية عن أقرب صورة لعنوان الكتاب ويضعها تلقائياً.
+                      </p>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => handleSearchCover()}
+                    disabled={isSearchingCover || !title.trim()}
+                    className="bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white px-3.5 py-1.5 rounded-xl font-bold text-xs flex items-center gap-1.5 transition cursor-pointer shadow-xs whitespace-nowrap"
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 ${isSearchingCover ? 'animate-spin' : ''}`} />
+                    <span>{isSearchingCover ? 'جاري البحث عن أقرب صورة...' : 'بحث عن أقرب غلاف للعنوان'}</span>
+                  </button>
+                </div>
+
+                {coverSearchMsg && (
+                  <div className="text-[11px] text-emerald-800 bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-lg flex items-center gap-2">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                    <span>{coverSearchMsg}</span>
+                  </div>
+                )}
+
+                <div className="flex flex-col sm:flex-row items-start gap-4 pt-1">
+                  {/* Preview Thumbnail */}
+                  <div className="relative group shrink-0">
+                    {coverUrl ? (
+                      <div className="relative">
+                        <img
+                          src={coverUrl}
+                          alt="غلاف الكتاب"
+                          className="w-20 h-28 object-cover rounded-xl border border-slate-300 shadow-md bg-white"
+                          referrerPolicy="no-referrer"
+                        />
+                        <span className="absolute bottom-1 right-1 bg-black/70 text-white text-[9px] px-1 rounded font-bold">
+                          معاينة
+                        </span>
+                      </div>
+                    ) : (
+                      <div className="w-20 h-28 rounded-xl border-2 border-dashed border-slate-300 flex flex-col items-center justify-center text-slate-400 bg-white/60 p-2 text-center text-[10px]">
+                        <Book className="w-6 h-6 mb-1 text-slate-300" />
+                        <span>سيتم وضع الغلاف تلقائياً</span>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Input & Candidates */}
+                  <div className="flex-1 space-y-2.5 w-full">
+                    <div>
+                      <span className="text-[11px] text-slate-600 font-bold block mb-1">
+                        رابط صورة الغلاف المحدد:
+                      </span>
+                      <input
+                        type="text"
+                        value={coverUrl}
+                        onChange={(e) => setCoverUrl(e.target.value)}
+                        placeholder="سيتم جلب أقرب غلاف للعنوان تلقائياً، أو يمكنك لصق رابط صورة مباشر..."
+                        className="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-slate-900 outline-none focus:ring-2 focus:ring-blue-500 text-xs font-mono"
+                      />
+                    </div>
+
+                    {/* Candidates Selector if multiple found */}
+                    {coverCandidates.length > 1 && (
+                      <div className="space-y-1.5 pt-1">
+                        <span className="text-[11px] text-slate-500 font-bold block">
+                          أغلفة مطابقة إضافية تم العثور عليها (اضغط على أي منها لاختياره مباشرة):
+                        </span>
+                        <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
+                          {coverCandidates.map((cand, idx) => (
+                            <button
+                              key={idx}
+                              type="button"
+                              onClick={() => {
+                                setCoverUrl(cand.url);
+                                setCoverSearchMsg(`تم اختيار: ${cand.title} (${cand.source})`);
+                              }}
+                              className={`flex items-center gap-2 p-1.5 rounded-xl border transition text-right cursor-pointer shrink-0 ${
+                                coverUrl === cand.url
+                                  ? 'bg-blue-100/80 border-blue-500 ring-2 ring-blue-500/20'
+                                  : 'bg-white border-slate-200 hover:bg-slate-50'
+                              }`}
+                              title={cand.title}
+                            >
+                              <img
+                                src={cand.url}
+                                alt=""
+                                className="w-8 h-11 object-cover rounded shadow-2xs shrink-0"
+                                referrerPolicy="no-referrer"
+                              />
+                              <div className="text-[10px] max-w-[130px] truncate leading-tight">
+                                <span className="font-bold text-slate-800 block truncate">{cand.title}</span>
+                                <span className="text-slate-400 text-[9px] block">{cand.source}</span>
+                              </div>
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Description */}
+            <div className="text-xs">
+              <label className="block font-bold text-slate-700 mb-1">نبذة وملخص عن محتوى الكتاب</label>
+              <textarea
+                rows={3}
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                placeholder="أدخل موجزاً عن أهم موضوعات الكتاب والفئة العمرية المستهدفة..."
+                className="w-full bg-slate-50 border border-slate-300 rounded-lg p-3 text-slate-900 outline-none focus:bg-white focus:ring-2 focus:ring-blue-500"
+              />
+            </div>
+
+            <div className="flex items-center justify-end gap-3 pt-2">
+              <button
+                type="button"
+                onClick={resetForm}
+                className="text-xs text-slate-600 hover:text-slate-900 px-4 py-2 rounded-lg border border-slate-300 hover:bg-slate-50"
+              >
+                مسح الحقول
+              </button>
+              <button
+                id="btn-save-catalog-book"
+                type="submit"
+                disabled={isSubmitting}
+                className="bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs px-6 py-2.5 rounded-lg shadow-sm transition flex items-center gap-2 cursor-pointer"
+              >
+                {isSubmitting ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
+                <span>{editingId ? 'حفظ التعديلات' : 'حفظ الكتاب في الفهرس الآلي'}</span>
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Cataloged Books Table / Cards */}
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden p-4 sm:p-6 space-y-4">
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+          <div>
+            <h3 className="font-bold text-slate-900 text-base">سجل المقتنيات والكتب المفهرسة</h3>
+            <p className="text-xs text-slate-500">
+              {catalogSearch || activeAdvBookFilterCount > 0
+                ? `نتائج البحث: ${displayedBooks.length} من إجمالي ${books.length} كتاب`
+                : `إجمالي العناوين: ${books.length} كتاب`}
+            </p>
+          </div>
+
+          <div className="flex items-center gap-2 w-full sm:w-auto">
+            <div className="relative flex-1 sm:w-72">
+              <Search className="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={catalogSearch}
+                onChange={(e) => setCatalogSearch(e.target.value)}
+                placeholder="بحث سريع (عنوان، مؤلف، تصنيف...)"
+                className="w-full bg-slate-50 border border-slate-200 rounded-xl pr-9 pl-8 py-2 text-xs text-slate-900 outline-none focus:bg-white focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition"
+              />
+              {catalogSearch && (
+                <button
+                  type="button"
+                  onClick={() => setCatalogSearch('')}
+                  className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 text-xs p-0.5"
+                >
+                  ✕
+                </button>
+              )}
+            </div>
+
+            <button
+              type="button"
+              id="btn-toggle-adv-book-search"
+              onClick={() => setShowAdvBookSearch(!showAdvBookSearch)}
+              className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold transition cursor-pointer shrink-0 border ${
+                showAdvBookSearch || activeAdvBookFilterCount > 0
+                  ? 'bg-blue-600 text-white border-blue-600 shadow-sm'
+                  : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+              }`}
+              title="البحث المتقدم في مقتنيات المكتبة"
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5" />
+              <span className="hidden xs:inline">بحث متقدم</span>
+              {activeAdvBookFilterCount > 0 && (
+                <span className="bg-white text-blue-700 text-[10px] font-black w-4 h-4 rounded-full flex items-center justify-center">
+                  {activeAdvBookFilterCount}
+                </span>
+              )}
+            </button>
+          </div>
+        </div>
+
+        {/* Advanced Book Search Box / خانة البحث المتقدم في الكتب */}
+        {showAdvBookSearch && (
+          <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 sm:p-5 space-y-4 animate-in fade-in duration-200">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/80 pb-3">
+              <div className="flex items-center gap-2">
+                <div className="w-7 h-7 rounded-lg bg-blue-100 text-blue-700 flex items-center justify-center font-bold">
+                  <SlidersHorizontal className="w-3.5 h-3.5" />
+                </div>
+                <div>
+                  <h4 className="font-bold text-slate-900 text-xs sm:text-sm">خانة البحث المتقدم في الفهرس ومقتنيات الكتب</h4>
+                  <p className="text-[11px] text-slate-500">تصفية دقيقة للكتب حسب العنوان، المؤلف، القسم، موقع الرف، وسنة النشر</p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2">
+                {activeAdvBookFilterCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleResetAdvBookSearch}
+                    className="text-xs text-rose-600 hover:text-rose-700 font-bold flex items-center gap-1 px-2.5 py-1 rounded-lg hover:bg-rose-50 border border-rose-200/60 transition cursor-pointer"
+                  >
+                    <RotateCcw className="w-3 h-3" />
+                    <span>إعادة ضبط ({activeAdvBookFilterCount})</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setShowAdvBookSearch(false)}
+                  className="text-slate-400 hover:text-slate-700 p-1 rounded-lg hover:bg-slate-200 transition cursor-pointer"
+                  title="إغلاق"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">عنوان الكتاب</label>
+                <input
+                  type="text"
+                  value={advBookTitle}
+                  onChange={(e) => setAdvBookTitle(e.target.value)}
+                  placeholder="ابحث بالعنوان..."
+                  className="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-slate-900 outline-none focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
+
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">المؤلف</label>
+                <input
+                  type="text"
+                  value={advBookAuthor}
+                  onChange={(e) => setAdvBookAuthor(e.target.value)}
+                  placeholder="اسم المؤلف..."
+                  className="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-slate-900 outline-none focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
+
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">القسم والتصنيف</label>
+                <select
+                  value={advBookCatId}
+                  onChange={(e) => setAdvBookCatId(e.target.value === 'all' ? 'all' : Number(e.target.value))}
+                  className="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-slate-900 outline-none focus:ring-2 focus:ring-blue-500 font-medium"
+                >
+                  <option value="all">جميع الأقسام والتصنيفات</option>
+                  {categories.map((c) => (
+                    <option key={c.id} value={c.id}>{c.name}</option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">موقع الرف</label>
+                <input
+                  type="text"
+                  value={advBookShelf}
+                  onChange={(e) => setAdvBookShelf(e.target.value)}
+                  placeholder="مثال: رف A-1..."
+                  className="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-slate-900 outline-none focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
+
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">الباركود / ISBN</label>
+                <input
+                  type="text"
+                  value={advBookBarcode}
+                  onChange={(e) => setAdvBookBarcode(e.target.value)}
+                  placeholder="رقم الباركود أو الردمك..."
+                  className="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-slate-900 outline-none focus:ring-2 focus:ring-blue-500 font-mono"
+                />
+              </div>
+
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">سنة النشر</label>
+                <input
+                  type="text"
+                  value={advBookYear}
+                  onChange={(e) => setAdvBookYear(e.target.value)}
+                  placeholder="مثال: 1445 أو 2024..."
+                  className="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-slate-900 outline-none focus:ring-2 focus:ring-blue-500 font-mono"
+                />
+              </div>
+
+              <div className="sm:col-span-2 flex items-end pb-1">
+                <label className="flex items-center gap-2 cursor-pointer select-none text-xs text-slate-700 font-bold bg-white border border-slate-200 px-3.5 py-2.5 rounded-xl w-full">
+                  <input
+                    type="checkbox"
+                    checked={advBookAvailableOnly}
+                    onChange={(e) => setAdvBookAvailableOnly(e.target.checked)}
+                    className="w-4 h-4 text-emerald-600 rounded border-slate-300 focus:ring-emerald-500"
+                  />
+                  <span className="text-emerald-700">عرض الكتب المتاحة للإعارة فقط (نسخ متوفرة &gt; 0)</span>
+                </label>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Active Advanced Filter Summary Badge when panel is collapsed */}
+        {activeAdvBookFilterCount > 0 && !showAdvBookSearch && (
+          <div className="flex flex-wrap items-center justify-between gap-2 bg-blue-50 border border-blue-200 text-blue-900 text-xs px-3.5 py-2 rounded-xl">
+            <div className="flex items-center gap-2">
+              <SlidersHorizontal className="w-3.5 h-3.5 text-blue-700 shrink-0" />
+              <span className="font-bold">فلاتر البحث المتقدم نشطة ({activeAdvBookFilterCount}):</span>
+              <span className="text-slate-600">
+                (النتائج المطابقة: {displayedBooks.length} كتاب)
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setShowAdvBookSearch(true)}
+                className="text-blue-700 underline hover:text-blue-900 text-[11px] font-bold cursor-pointer"
+              >
+                تعديل الفلاتر
+              </button>
+              <button
+                type="button"
+                onClick={handleResetAdvBookSearch}
+                className="text-rose-600 hover:text-rose-700 text-[11px] font-bold cursor-pointer flex items-center gap-0.5"
+              >
+                <X className="w-3 h-3" />
+                <span>إلغاء الفلاتر</span>
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* MOBILE CARDS VIEW */}
+        <div className="block sm:hidden space-y-3">
+          {displayedBooks.length === 0 ? (
+            <div className="text-center py-8 text-slate-400 text-xs bg-slate-50 rounded-xl border border-dashed border-slate-200">
+              {catalogSearch ? 'لا توجد كتب مطابقة لبحثك.' : 'لا توجد كتب مفهرسة حتى الآن.'}
+            </div>
+          ) : (
+            displayedBooks.map((b) => (
+              <div key={`mob-book-${b.id}`} className="p-3.5 rounded-xl border border-slate-200 bg-white space-y-3 shadow-xs">
+                <div className="flex items-start gap-3">
+                  {b.cover_url ? (
+                    <img src={b.cover_url} alt="" className="w-12 h-16 object-cover rounded shadow-xs shrink-0" referrerPolicy="no-referrer" />
+                  ) : (
+                    <div className="w-12 h-16 bg-slate-100 rounded flex items-center justify-center text-slate-400 shrink-0">
+                      <Book className="w-6 h-6" />
+                    </div>
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <p className="font-bold text-slate-900 text-xs leading-snug line-clamp-2">{b.title}</p>
+                    <p className="text-[11px] text-slate-500 mt-0.5">{b.author}</p>
+                    <div className="flex flex-wrap items-center gap-1.5 mt-2">
+                      {b.category_name && (
+                        <span className="text-[10px] bg-blue-50 text-blue-700 px-1.5 py-0.5 rounded font-bold">
+                          {b.category_name}
+                        </span>
+                      )}
+                      {b.shelf_location && (
+                        <span className="text-[10px] bg-slate-100 text-slate-700 px-1.5 py-0.5 rounded">
+                          {b.shelf_location}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="bg-slate-50 p-2.5 rounded-lg text-[11px] flex items-center justify-between">
+                  <div>
+                    <span className="text-slate-500">الموقع: </span>
+                    <span className="text-slate-800 font-medium">{b.shelf_location || 'القسم العام'}</span>
+                  </div>
+                  <div>
+                    <span className="text-slate-500">النسخ: </span>
+                    <span className={`font-bold ${b.available_copies > 0 ? 'text-emerald-700' : 'text-rose-700'}`}>
+                      {b.available_copies} / {b.total_copies}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Spine Badge on Mobile */}
+                <div className="flex items-center justify-between text-xs px-1">
+                  <span className="text-slate-500 text-[11px] font-bold">كعب الكتاب:</span>
+                  <div className="flex items-center gap-1.5">
+                    <span className="font-mono font-bold text-[11px] bg-amber-50 text-amber-900 border border-amber-300 px-2 py-0.5 rounded shadow-2xs">
+                      {getBookStickerCode(b) || b.dewey_code || '—'}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setQuickSpineBook(b)}
+                      className="text-[10px] font-bold text-purple-700 hover:text-purple-900 bg-purple-50 hover:bg-purple-100 px-2 py-0.5 rounded border border-purple-200 cursor-pointer"
+                    >
+                      تغيير الكعب
+                    </button>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-4 gap-1.5 pt-1">
+                  <button
+                    onClick={() => setQuickSpineBook(b)}
+                    className="flex items-center justify-center gap-1 py-2 rounded-lg bg-purple-50 hover:bg-purple-100 text-purple-700 text-xs font-semibold cursor-pointer"
+                    title="تعديل كعب الكتاب"
+                  >
+                    <Bookmark className="w-3.5 h-3.5" />
+                    <span>الكعب</span>
+                  </button>
+                  <button
+                    onClick={() => setPrintModalBook(b)}
+                    className="flex items-center justify-center gap-1 py-2 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-semibold cursor-pointer"
+                  >
+                    <Printer className="w-3.5 h-3.5" />
+                    <span>الملصق</span>
+                  </button>
+                  <button
+                    onClick={() => handleStartEdit(b)}
+                    className="flex items-center justify-center gap-1 py-2 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-700 text-xs font-semibold cursor-pointer"
+                  >
+                    <Edit3 className="w-3.5 h-3.5" />
+                    <span>تعديل</span>
+                  </button>
+                  <button
+                    onClick={async () => {
+                      if (confirm(`هل أنت متأكد من حذف كتاب "${b.title}" من الفهرس؟`)) {
+                        await onDeleteBook(b.id);
+                      }
+                    }}
+                    className="flex items-center justify-center gap-1 py-2 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>حذف</span>
+                  </button>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+
+        {/* DESKTOP TABLE */}
+        <div className="hidden sm:block overflow-x-auto">
+          <table className="w-full text-right text-xs">
+            <thead className="bg-slate-50 text-slate-500 border-y border-slate-200">
+              <tr>
+                <th className="py-3 px-3">العنوان والمؤلف</th>
+                <th className="py-3 px-3">القسم / التصنيف</th>
+                <th className="py-3 px-3">موقع الرف</th>
+                <th className="py-3 px-3">كعب الكتاب / التصنيف</th>
+                <th className="py-3 px-3">النسخ المتاحة</th>
+                <th className="py-3 px-3 text-center">إجراءات</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {displayedBooks.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="py-8 text-center text-slate-400 text-xs">
+                    {catalogSearch ? 'لا توجد كتب مطابقة لكلمة البحث.' : 'لا توجد كتب مفهرسة حتى الآن.'}
+                  </td>
+                </tr>
+              ) : (
+                displayedBooks.map((b) => (
+                <tr key={b.id} className="hover:bg-slate-50/80 transition">
+                  <td className="py-3 px-3">
+                    <div className="flex items-center gap-2.5">
+                      {b.cover_url ? (
+                        <img src={b.cover_url} alt="" className="w-8 h-10 object-cover rounded shadow-xs" referrerPolicy="no-referrer" />
+                      ) : (
+                        <div className="w-8 h-10 bg-slate-100 rounded flex items-center justify-center text-slate-400">
+                          <Book className="w-4 h-4" />
+                        </div>
+                      )}
+                      <div>
+                        <p className="font-bold text-slate-900">{b.title}</p>
+                        <p className="text-[11px] text-slate-500">{b.author}</p>
+                      </div>
+                    </div>
+                  </td>
+                  <td className="py-3 px-3 font-semibold text-slate-700">
+                    {b.category_name || 'عام'}
+                  </td>
+                  <td className="py-3 px-3 text-slate-600">{b.shelf_location || 'المستودع الرئيسي'}</td>
+                  <td className="py-3 px-3">
+                    <div className="flex flex-col gap-1 items-start">
+                      <div className="flex items-center gap-1.5">
+                        <span className="font-mono font-bold text-[11px] bg-amber-50 text-amber-900 border border-amber-300 px-2 py-0.5 rounded shadow-2xs">
+                          {getBookStickerCode(b) || b.dewey_code || '—'}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setQuickSpineBook(b)}
+                          className="text-[10px] text-purple-700 hover:text-purple-900 bg-purple-50 hover:bg-purple-100 px-1.5 py-0.5 rounded border border-purple-200 cursor-pointer font-bold"
+                          title="تعديل وتخصيص كعب الكتاب مباشرة"
+                        >
+                          تغيير الكعب
+                        </button>
+                      </div>
+                      {b.isbn && (
+                        <span className="text-[10px] text-slate-400 font-mono">ISBN: {b.isbn}</span>
+                      )}
+                    </div>
+                  </td>
+                  <td className="py-3 px-3 font-semibold">
+                    <span className={b.available_copies > 0 ? 'text-emerald-700' : 'text-rose-700'}>
+                      {b.available_copies} / {b.total_copies}
+                    </span>
+                  </td>
+                  <td className="py-3 px-3 text-center">
+                    <div className="flex items-center justify-center gap-1.5">
+                      <button
+                        onClick={() => setQuickSpineBook(b)}
+                        className="p-1.5 text-slate-600 hover:text-purple-600 hover:bg-purple-50 rounded-lg transition cursor-pointer"
+                        title="تعديل وتخصيص كعب الكتاب"
+                      >
+                        <Bookmark className="w-4 h-4" />
+                      </button>
+                      <button
+                        onClick={() => setPrintModalBook(b)}
+                        className="p-1.5 text-slate-600 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition cursor-pointer"
+                        title="طباعة بطاقة كعب الكتاب"
+                      >
+                        <Printer className="w-4 h-4" />
+                      </button>
+                      <button
+                        onClick={() => handleStartEdit(b)}
+                        className="p-1.5 text-slate-600 hover:text-amber-600 hover:bg-amber-50 rounded-lg transition cursor-pointer"
+                        title="تعديل بيانات الكتاب"
+                      >
+                        <Edit3 className="w-4 h-4" />
+                      </button>
+                      <button
+                        onClick={async () => {
+                          if (confirm(`هل أنت متأكد من حذف كتاب "${b.title}" من الفهرس؟`)) {
+                            await onDeleteBook(b.id);
+                          }
+                        }}
+                        className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition cursor-pointer"
+                        title="حذف الكتاب"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              )))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* Book Spine Label & Barcode Modal (Printable) */}
+      {printModalBook && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <div className="bg-white rounded-t-3xl sm:rounded-2xl max-w-md w-full shadow-2xl overflow-hidden border border-slate-200 animate-in slide-in-from-bottom sm:slide-in-from-bottom-0 sm:zoom-in-95 duration-200 max-h-[90vh] flex flex-col">
+            <div className="bg-slate-900 text-white p-4 flex items-center justify-between shrink-0">
+              <h4 className="text-sm font-bold flex items-center gap-2">
+                <Printer className="w-4 h-4" />
+                <span>بطاقة وملصق كعب الكتاب (Book Spine Label)</span>
+              </h4>
+              <button
+                onClick={() => setPrintModalBook(null)}
+                className="text-slate-400 hover:text-white w-8 h-8 flex items-center justify-center rounded-full hover:bg-white/10 text-base cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="p-4 sm:p-6 space-y-4 sm:space-y-6 overflow-y-auto flex-1 overscroll-contain">
+              {/* Physical Spine Preview */}
+              {(() => {
+                const printSpine = parseSpineCode(
+                  printModalBook.shelf_location || printModalBook.description,
+                  printModalBook.dewey_code
+                );
+                return (
+                  <div className="bg-slate-100 p-4 sm:p-6 rounded-xl border border-slate-300 flex flex-col items-center justify-center gap-3">
+                    <div className="w-56 bg-white border-2 border-slate-800 rounded-md p-3.5 text-center shadow-md space-y-2 font-sans relative overflow-hidden">
+                      {/* Spine Color Ribbon */}
+                      <div
+                        className="w-full h-2.5 rounded-xs transition-colors mb-1"
+                        style={{ backgroundColor: printSpine.colorTag || '#2563eb' }}
+                      />
+
+                      <p className="text-[10px] uppercase tracking-wider font-bold text-slate-800 border-b border-slate-300 pb-1">
+                        المكتبة المدرسية
+                      </p>
+
+                      {/* Custom Distinctive Badge if customized */}
+                      {printSpine.isCustomDistinct && printSpine.customPrefix && (
+                        <div
+                          className="py-0.5 px-2 rounded text-[10px] font-black text-white shadow-2xs mx-auto"
+                          style={{ backgroundColor: printSpine.colorTag }}
+                        >
+                          [{printSpine.customPrefix}]
+                        </div>
+                      )}
+
+                      {/* Spine Call Label Sticker */}
+                      <div className="bg-slate-50 border-2 border-slate-800 py-2 px-2.5 rounded text-center space-y-1.5">
+                        <div className="border-b border-dashed border-slate-300 pb-1">
+                          <span className="text-[8px] text-slate-400 block">رقم التصنيف</span>
+                          <strong className="text-base font-black font-mono text-slate-900 block">
+                            {printSpine.number || '---'}
+                          </strong>
+                        </div>
+
+                        {/* 3 Letters in 3 boxes */}
+                        <div>
+                          <span className="text-[8px] text-slate-400 block mb-1">رمز المؤلف والعنوان</span>
+                          <div className="grid grid-cols-3 gap-1 px-2">
+                            <div className="bg-white border border-slate-400 rounded py-0.5 font-black text-xs font-mono text-slate-900">
+                              {printSpine.letter1 || '—'}
+                            </div>
+                            <div className="bg-white border border-slate-400 rounded py-0.5 font-black text-xs font-mono text-slate-900">
+                              {printSpine.letter2 || '—'}
+                            </div>
+                            <div className="bg-white border border-slate-400 rounded py-0.5 font-black text-xs font-mono text-slate-900">
+                              {printSpine.letter3 || '—'}
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="border-t border-slate-200 pt-1 text-[9px] text-slate-600 truncate">
+                          الرف: {printModalBook.shelf_location || 'المستودع الرئيسي'}
+                        </div>
+                      </div>
+
+                      {/* Book Identification */}
+                      <div className="pt-1.5 border-t border-slate-200 text-center space-y-0.5">
+                        <p className="text-xs font-bold text-slate-900 line-clamp-2">
+                          {printModalBook.title}
+                        </p>
+                        <p className="text-[10px] text-slate-500 truncate">
+                          المؤلف: {printModalBook.author}
+                        </p>
+                      </div>
+
+                      <div className="text-[9px] font-mono text-slate-400 tracking-widest pt-1">
+                        ||| |||| || | {printModalBook.barcode}
+                      </div>
+                    </div>
+
+                    {/* Button to edit spine directly before printing */}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setQuickSpineBook(printModalBook);
+                      }}
+                      className="text-xs font-bold text-purple-700 bg-purple-50 hover:bg-purple-100 border border-purple-200 px-3 py-1.5 rounded-xl transition flex items-center gap-1.5 cursor-pointer shadow-2xs"
+                    >
+                      <Bookmark className="w-3.5 h-3.5 text-purple-600" />
+                      <span>تعديل وتخصيص الكعب لهذا الكتاب</span>
+                    </button>
+                  </div>
+                );
+              })()}
+
+              <p className="text-xs text-slate-500 text-center">
+                يمكن طباعة هذا الملصق ولصقه على كعب الكتاب وغلافه لسهولة تنظيمه والاستدلال عليه في رفوف المكتبة.
+              </p>
+            </div>
+
+            <div className="bg-slate-50 px-4 sm:px-6 py-3 border-t border-slate-200 flex items-center justify-between shrink-0 safe-bottom">
+              <button
+                onClick={() => setPrintModalBook(null)}
+                className="text-xs text-slate-600 hover:text-slate-900 px-4 py-2 cursor-pointer"
+              >
+                إلغاء
+              </button>
+              <button
+                onClick={() => {
+                  window.print();
+                }}
+                className="bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs px-5 py-2.5 rounded-xl flex items-center gap-1.5 cursor-pointer"
+              >
+                <Printer className="w-4 h-4" />
+                <span>إرسال للطابعة</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Quick Spine Label Modal (for editing any book's spine on the fly) */}
+      <QuickSpineModal
+        book={quickSpineBook}
+        isOpen={!!quickSpineBook}
+        onClose={() => setQuickSpineBook(null)}
+        onSaveSpine={handleSaveQuickSpine}
+      />
+      {/* Google Sheets Importer Modal */}
+      {onBulkImportBooks && (
+        <GoogleSheetsImporterModal
+          isOpen={isImporterOpen}
+          onClose={() => setIsImporterOpen(false)}
+          categories={categories}
+          onBulkImport={onBulkImportBooks}
+          onRefreshCategories={onRefreshCategories}
+        />
+      )}
+
+      {/* Category Manager Modal */}
+      {isCategoryModalOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+          <div className="bg-white rounded-2xl max-w-2xl w-full shadow-2xl border border-slate-200 overflow-hidden flex flex-col my-auto animate-in fade-in zoom-in-95 duration-150">
+            {/* Modal Header */}
+            <div className="bg-slate-900 text-white p-4 sm:p-5 flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-blue-500/20 border border-blue-400/30 flex items-center justify-center text-blue-400">
+                  <Layers className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-white">إدارة وتخصيص أقسام وتصنيفات الكتب</h3>
+                  <p className="text-xs text-slate-300">
+                    أنت كمشرف من يحدد أقسام وتصنيفات المكتبة بحرية كاملة دون تصنيفات افتراضية مفروضة
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() => {
+                  setIsCategoryModalOpen(false);
+                  handleCancelEditCat();
+                  setCatMsg(null);
+                }}
+                className="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800 transition cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Modal Body */}
+            <div className="p-4 sm:p-6 space-y-6 max-h-[75vh] overflow-y-auto">
+              {/* Notification Banner */}
+              {catMsg && (
+                <div
+                  className={`p-3 rounded-xl text-xs font-semibold flex items-center gap-2 ${
+                    catMsg.type === 'success'
+                      ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                      : 'bg-rose-50 text-rose-800 border border-rose-200'
+                  }`}
+                >
+                  {catMsg.type === 'success' ? <Check className="w-4 h-4 text-emerald-600" /> : <AlertCircle className="w-4 h-4 text-rose-600" />}
+                  <span>{catMsg.text}</span>
+                </div>
+              )}
+
+              {/* Add / Edit Category Form */}
+              <div className="bg-slate-50 rounded-xl p-4 border border-slate-200 space-y-3">
+                <div className="flex items-center justify-between">
+                  <h4 className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                    <FolderPlus className="w-4 h-4 text-blue-600" />
+                    <span>{editingCat ? `تعديل قسم: ${editingCat.name}` : 'إضافة قسم أو تصنيف جديد للمكتبة'}</span>
+                  </h4>
+                  {editingCat && (
+                    <button
+                      type="button"
+                      onClick={handleCancelEditCat}
+                      className="text-xs text-slate-500 hover:text-slate-700 underline cursor-pointer"
+                    >
+                      إلغاء التعديل
+                    </button>
+                  )}
+                </div>
+
+                <form onSubmit={handleSaveCategory} className="space-y-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div className="sm:col-span-2">
+                      <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                        اسم القسم / التصنيف *
+                      </label>
+                      <input
+                        type="text"
+                        value={catNameInput}
+                        onChange={(e) => setCatNameInput(e.target.value)}
+                        placeholder="مثال: روايات وقصص، علوم وحاسب، دراسات إسلامية..."
+                        className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-900 outline-none focus:ring-2 focus:ring-blue-500"
+                        required
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                        لون تمييز القسم
+                      </label>
+                      <div className="flex items-center gap-1.5 pt-1">
+                        {[
+                          '#2563eb', // Blue
+                          '#059669', // Emerald
+                          '#7c3aed', // Purple
+                          '#d97706', // Amber
+                          '#dc2626', // Red
+                          '#0d9488', // Teal
+                          '#db2777', // Pink
+                          '#475569', // Slate
+                        ].map((c) => (
+                          <button
+                            key={c}
+                            type="button"
+                            onClick={() => setCatColorInput(c)}
+                            className={`w-6 h-6 rounded-full border-2 transition cursor-pointer shrink-0 ${
+                              catColorInput === c ? 'border-slate-900 scale-110 shadow-xs' : 'border-transparent hover:scale-105'
+                            }`}
+                            style={{ backgroundColor: c }}
+                            title={c}
+                          />
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                      وصف مختصر للقسم (اختياري)
+                    </label>
+                    <input
+                      type="text"
+                      value={catDescInput}
+                      onChange={(e) => setCatDescInput(e.target.value)}
+                      placeholder="وصف مختصر لمحتوى هذا القسم والكتب المدرجة فيه"
+                      className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-900 outline-none focus:ring-2 focus:ring-blue-500"
+                    />
+                  </div>
+
+                  <div className="flex justify-end gap-2 pt-1">
+                    <button
+                      type="submit"
+                      disabled={isCatSubmitting || !catNameInput.trim()}
+                      className="bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold text-xs px-4 py-2 rounded-lg flex items-center gap-1.5 transition cursor-pointer"
+                    >
+                      {editingCat ? <Check className="w-3.5 h-3.5" /> : <PlusCircle className="w-3.5 h-3.5" />}
+                      <span>{isCatSubmitting ? 'جارٍ الحفظ...' : editingCat ? 'تحديث القسم' : 'إضافة القسم للمكتبة'}</span>
+                    </button>
+                  </div>
+                </form>
+
+                {/* Quick supervisor suggestions if supervisor wants quick additions */}
+                {!editingCat && categories.length === 0 && (
+                  <div className="pt-2 border-t border-slate-200/70">
+                    <p className="text-[11px] text-slate-500 font-semibold mb-1.5 flex items-center gap-1">
+                      <Sparkles className="w-3 h-3 text-amber-500" />
+                      <span>مقترحات سريعة يمكنك الضغط عليها لتعبئة الاسم مباشرة:</span>
+                    </p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {[
+                        { name: 'روايات وقصص عالمية', color: '#dc2626' },
+                        { name: 'علوم وتقنية وحاسب', color: '#2563eb' },
+                        { name: 'دراسات ومصادر إسلامية', color: '#059669' },
+                        { name: 'تاريخ وجغرافيا وسير', color: '#475569' },
+                        { name: 'تطوير الذات والمهارات', color: '#7c3aed' },
+                        { name: 'اللغة العربية وبلاغتها', color: '#d97706' },
+                      ].map((item) => (
+                        <button
+                          key={item.name}
+                          type="button"
+                          onClick={() => {
+                            setCatNameInput(item.name);
+                            setCatColorInput(item.color);
+                          }}
+                          className="text-[11px] bg-white hover:bg-blue-50 text-slate-700 hover:text-blue-700 border border-slate-200 hover:border-blue-300 rounded-md px-2 py-1 transition cursor-pointer"
+                        >
+                          + {item.name}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Current Categories List */}
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <h4 className="text-xs font-bold text-slate-800 flex items-center gap-2">
+                    <Layers className="w-4 h-4 text-slate-600" />
+                    <span>أقسام وتصنيفات المكتبة الحالية ({categories.length})</span>
+                  </h4>
+                  <span className="text-[11px] text-slate-500">
+                    إجمالي الكتب المفهرسة: {books.length} كتاب
+                  </span>
+                </div>
+
+                {categories.length === 0 ? (
+                  <div className="text-center py-8 px-4 bg-slate-50 rounded-xl border border-dashed border-slate-300">
+                    <Layers className="w-8 h-8 text-slate-400 mx-auto mb-2 opacity-60" />
+                    <p className="text-xs font-bold text-slate-700">لا توجد أي تصنيفات مضافة بعد</p>
+                    <p className="text-[11px] text-slate-500 mt-1 max-w-md mx-auto">
+                      المكتبة تبدأ بدون تصنيفات مسبقة. استخدم النموذج أعلاه لإنشاء وتحديد الأقسام والتصنيفات المناسبة لنظام مدرستكم.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    {categories.map((cat) => {
+                      const bookCount = books.filter((b) => b.category_id === cat.id).length;
+                      return (
+                        <div
+                          key={cat.id}
+                          className="bg-white rounded-xl p-3 border border-slate-200 hover:border-slate-300 transition flex items-center justify-between gap-2 shadow-2xs"
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <span
+                              className="w-3.5 h-3.5 rounded-full shrink-0 shadow-2xs"
+                              style={{ backgroundColor: cat.color || '#2563eb' }}
+                            />
+                            <div className="min-w-0">
+                              <p className="text-xs font-bold text-slate-900 truncate">{cat.name}</p>
+                              {cat.description && (
+                                <p className="text-[10px] text-slate-500 truncate">{cat.description}</p>
+                              )}
+                              <span className="text-[10px] text-blue-600 font-semibold">
+                                {bookCount} كتاب
+                              </span>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-1 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => handleStartEditCat(cat)}
+                              className="p-1.5 text-slate-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition cursor-pointer"
+                              title="تعديل اسم أو لون القسم"
+                            >
+                              <Edit3 className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteCategory(cat.id, cat.name)}
+                              className="p-1.5 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition cursor-pointer"
+                              title="حذف هذا القسم"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Modal Footer */}
+            <div className="bg-slate-50 p-4 border-t border-slate-200 flex justify-end">
+              <button
+                type="button"
+                onClick={() => {
+                  setIsCategoryModalOpen(false);
+                  handleCancelEditCat();
+                  setCatMsg(null);
+                }}
+                className="bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs px-5 py-2 rounded-xl transition cursor-pointer"
+              >
+                إغلاق
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Clear All Books Confirmation Modal */}
+      {isClearConfirmOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in">
+          <div className="bg-white rounded-3xl max-w-md w-full overflow-hidden shadow-2xl border border-slate-200 text-right">
+            <div className="bg-rose-600 text-white p-5 flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-2xl bg-white/20 text-white flex items-center justify-center">
+                  <Trash2 className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold">تفريغ وحذف جميع كتب الفهرس</h3>
+                  <p className="text-[10px] text-rose-100">تحذير: هذا الإجراء لا يمكن التراجع عنه</p>
+                </div>
+              </div>
+              <button
+                onClick={() => setIsClearConfirmOpen(false)}
+                className="w-8 h-8 rounded-full text-white/70 hover:text-white hover:bg-white/10 flex items-center justify-center cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-4">
+              <div className="bg-rose-50 border border-rose-200 rounded-2xl p-4 text-xs text-rose-900 leading-relaxed flex items-start gap-2.5">
+                <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                <div>
+                  <p className="font-bold mb-1">هل أنت متأكد من تفريغ الفهرس؟</p>
+                  <p>
+                    سيتم حذف جميع الكتب الحالية ({books.length} كتاب) نهائياً من قاعدة بيانات السيرفر ومن الموقع والذاكرة المحلية، وتصفير الفهرس للبدء بكتب مدرستك الحقيقية.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  disabled={isClearingAll}
+                  onClick={() => setIsClearConfirmOpen(false)}
+                  className="px-4 py-2 text-xs font-bold text-slate-600 hover:text-slate-800 hover:bg-slate-100 rounded-xl cursor-pointer"
+                >
+                  إلغاء
+                </button>
+                <button
+                  type="button"
+                  disabled={isClearingAll}
+                  onClick={async () => {
+                    if (!onClearAllBooks) return;
+                    setIsClearingAll(true);
+                    try {
+                      const ok = await onClearAllBooks();
+                      if (ok) {
+                        setIsClearConfirmOpen(false);
+                      } else {
+                        alert('حدث خطأ أثناء تفريغ الكتب');
+                      }
+                    } finally {
+                      setIsClearingAll(false);
+                    }
+                  }}
+                  className="bg-rose-600 hover:bg-rose-700 disabled:bg-slate-400 text-white px-5 py-2.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-xs"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>{isClearingAll ? 'جاري التفريغ...' : 'نعم، تفريغ وحذف كل الكتب'}</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
