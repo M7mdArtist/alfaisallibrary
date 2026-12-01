@@ -871,6 +871,38 @@ async function startServer() {
     }
   });
 
+  // Patrons: Delete account permanently (Strictly restricted to authenticated Super Admin)
+  app.delete('/api/patrons/:id', async (req, res) => {
+    try {
+      const authHeader = req.headers['authorization'] as string;
+      const tokenStr = (authHeader && authHeader.startsWith('Bearer '))
+        ? authHeader.substring(7)
+        : (req.headers['x-auth-token'] as string);
+      const verifiedToken = verifySecureAuthToken(tokenStr);
+      const caller = getCaller(req);
+
+      if (!verifiedToken || verifiedToken.role !== 'admin' || caller.role !== 'admin') {
+        return res.status(403).json({
+          error: 'غير مصرح: حذف الحسابات مقتصر حصرياً على المشرف العام الموثّق.'
+        });
+      }
+
+      const id = Number(req.params.id);
+      const result = await db.deletePatron(id, caller);
+      if (!result.success) {
+        return res.status(400).json({ error: result.error || 'تعذر حذف الحساب' });
+      }
+
+      res.json({
+        success: true,
+        deletedUser: result.deletedUser,
+        message: `تم حذف حساب "${result.deletedUser?.full_name || ''}" بنجاح.`
+      });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
   // Auth: Student / User Change Password
   app.post('/api/auth/change-password', async (req, res) => {
     try {

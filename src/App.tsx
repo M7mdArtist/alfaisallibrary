@@ -703,6 +703,28 @@ export default function App() {
     }
   };
 
+  // Permanent patron deletion (Super Admin only)
+  const handleDeletePatron = async (
+    patronId: number
+  ): Promise<{ success: boolean; message?: string; error?: string }> => {
+    try {
+      const res = await fetch(`/api/patrons/${patronId}`, {
+        method: 'DELETE',
+        headers: {
+          ...getAuthHeaders(),
+        },
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success) {
+        return { success: false, error: data.error || 'تعذر حذف الحساب' };
+      }
+      await refreshData();
+      return { success: true, message: data.message || 'تم حذف الحساب بنجاح' };
+    } catch (err: any) {
+      return { success: false, error: err?.message || 'حدث خطأ في الاتصال بالخادم' };
+    }
+  };
+
   const pendingRequestsCount = borrowRequests.filter((r) => r.status === 'pending').length;
   const urgentAlertsCount = supervisorAlerts?.counts?.urgent || 0;
   const isSupervisorUser = currentUser && (currentUser.role === 'admin' || currentUser.role === 'manager' || currentUser.role === 'librarian');
@@ -988,6 +1010,7 @@ export default function App() {
                       setAuthModalOpen(true);
                     }}
                     onToggleStatus={handleTogglePatronStatus}
+                    onDeletePatron={handleDeletePatron}
                     currentUser={currentUser}
                     onRefreshPatrons={refreshData}
                   />

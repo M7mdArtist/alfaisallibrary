@@ -1,8 +1,50 @@
+# Dependencies & package manager caches
 node_modules/
-build/
+.npm/
+.pnpm-store/
+
+# Build outputs, Vite & PWA dev artifacts
 dist/
+dist-ssr/
+dev-dist/
+build/
 coverage/
-.DS_Store
-*.log
+.vite/
+*.tsbuildinfo
+server.js
+
+# Environment variables & secrets
 .env*
 !.env.example
+*.pem
+*.key
+
+# Local library database, automatic backups & temp files
+local-library-db.json
+local-library-db.*.json
+backups/
+*.bak
+*.tmp
+
+# Logs & runtime process files (PM2 / Node)
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+.pm2/
+pids/
+*.pid
+*.seed
+*.pid.lock
+
+# Editors, OS & workspace metadata
+.aistudio/
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db

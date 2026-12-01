@@ -956,6 +956,102 @@ class DatabaseManager {
     return { success: true, user: updatedUser || undefined };
   }
 
+  async deletePatron(
+    id: number,
+    callerInfo?: { name?: string; role?: any; id?: number }
+  ): Promise<{ success: boolean; error?: string; deletedUser?: { id: number; full_name: string; role: string } }> {
+    await this.init();
+
+    if (callerInfo?.role !== 'admin') {
+      return { success: false, error: 'غير مصرح: صلاحية حذف الحسابات مقتصرة حصرياً على المشرف العام.' };
+    }
+
+    if (!Number.isInteger(id) || id <= 0) {
+      return { success: false, error: 'معرّف الحساب غير صالح.' };
+    }
+
+    const existing = await this.getUserById(id);
+    if (!existing) {
+      return { success: false, error: 'الحساب غير موجود.' };
+    }
+
+    if (callerInfo?.id && existing.id === callerInfo.id) {
+      return { success: false, error: 'لا يمكنك حذف حسابك الشخصي أثناء تسجيل الدخول به.' };
+    }
+
+    if (this.dbType === 'mysql' && this.pool) {
+      const [activeRows] = await this.pool.query<any[]>(
+        "SELECT COUNT(*) as cnt FROM borrow_records WHERE user_id = ? AND status IN ('active', 'overdue', 'renewed')",
+        [id]
+      );
+      if ((activeRows[0]?.cnt || 0) > 0) {
+        return {
+          success: false,
+          error: 'لا يمكن حذف هذا الحساب لأن لديه كتب مستعارة لم يتم إرجاعها بعد. يرجى استرجاع الكتب أولاً.'
+        };
+      }
+
+      await this.pool.query('DELETE FROM borrow_requests WHERE user_id = ?', [id]);
+      await this.pool.query('DELETE FROM reservations WHERE user_id = ?', [id]);
+      await this.pool.query('DELETE FROM borrow_records WHERE user_id = ?', [id]);
+      await this.pool.query('DELETE FROM users WHERE id = ?', [id]);
+    } else {
+      const hasActiveLoan = this.localLoans.some(
+        (l) => l.user_id === id && (l.status === 'active' || l.status === 'overdue' || l.status === 'renewed')
+      );
+      if (hasActiveLoan) {
+        return {
+          success: false,
+          error: 'لا يمكن حذف هذا الحساب لأن لديه كتب مستعارة لم يتم إرجاعها بعد. يرجى استرجاع الكتب أولاً.'
+        };
+      }
+
+      this.localUsers = this.localUsers.filter((u) => u.id !== id);
+      this.localRequests = this.localRequests.filter((r) => r.user_id !== id);
+      this.localLoans = this.localLoans.filter((l) => l.user_id !== id);
+      this.localKioskDevices = this.localKioskDevices.filter((d) => d.user_id !== id);
+      this.saveLocalStore();
+    }
+
+    const roleLabel =
+      existing.role === 'admin'
+        ? 'مشرف عام'
+        : existing.role === 'manager'
+        ? 'مسؤول مكتبة'
+        : existing.role === 'librarian'
+        ? 'موظف إعارة'
+        : existing.role === 'teacher'
+        ? 'معلم'
+        : existing.role === 'search_only'
+        ? 'حساب بحث فقط'
+        : 'طالب';
+
+    this.addLog({
+      action_type: 'user_deleted',
+      actor_id: callerInfo.id,
+      actor_name: callerInfo.name || 'المشرف العام',
+      actor_role: 'admin',
+      target_type: 'user',
+      target_id: id,
+      target_title: existing.full_name,
+      details: {
+        borrower_name: existing.full_name,
+        borrower_id: existing.student_id,
+        borrower_role: existing.role,
+        summary: `تم حذف حساب "${existing.full_name}" (الرتبة: ${roleLabel}، اسم المستخدم: ${existing.username}) نهائياً بواسطة المشرف العام (${callerInfo.name || 'المشرف العام'}).`
+      }
+    }).catch(() => {});
+
+    return {
+      success: true,
+      deletedUser: {
+        id: existing.id,
+        full_name: existing.full_name,
+        role: existing.role
+      }
+    };
+  }
+
   // --- Categories (Managed by Supervisor) ---
   async getCategories() {
     await this.init();

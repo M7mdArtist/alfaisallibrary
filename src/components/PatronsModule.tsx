@@ -23,7 +23,8 @@ import {
   Edit2,
   SlidersHorizontal,
   RotateCcw,
-  Filter
+  Filter,
+  Trash2
 } from 'lucide-react';
 import { User as UserType, BorrowRecord, UserRole } from '../types';
 import { matchesArabic } from '../utils/arabicSearch';
@@ -32,6 +33,7 @@ interface PatronsModuleProps {
   patrons: any[];
   onOpenRegister?: () => void;
   onToggleStatus: (patronId: number, status: 'active' | 'suspended') => Promise<void>;
+  onDeletePatron?: (patronId: number) => Promise<{ success: boolean; message?: string; error?: string }>;
   currentUser: UserType | null;
   onRefreshPatrons?: () => Promise<void>;
 }
@@ -39,6 +41,7 @@ interface PatronsModuleProps {
 export const PatronsModule: React.FC<PatronsModuleProps> = ({
   patrons,
   onToggleStatus,
+  onDeletePatron,
   currentUser,
   onRefreshPatrons,
 }) => {
@@ -113,6 +116,35 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
   // Quick Action feedback
   const [searchOnlyLoadingId, setSearchOnlyLoadingId] = useState<number | null>(null);
   const [actionNotice, setActionNotice] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
+
+  // Permanent Delete Confirmation State (Super Admin Only)
+  const [deleteConfirmPatron, setDeleteConfirmPatron] = useState<any | null>(null);
+  const [isDeletingPatron, setIsDeletingPatron] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+
+  const handleConfirmDeletePatron = async () => {
+    if (!deleteConfirmPatron || !onDeletePatron || !isAdmin) return;
+    setIsDeletingPatron(true);
+    setDeleteError(null);
+    try {
+      const result = await onDeletePatron(deleteConfirmPatron.id);
+      if (!result.success) {
+        setDeleteError(result.error || 'تعذر حذف الحساب');
+        return;
+      }
+      const deletedName = deleteConfirmPatron.full_name || deleteConfirmPatron.username;
+      setDeleteConfirmPatron(null);
+      setActionNotice({
+        text: result.message || `تم حذف حساب "${deletedName}" نهائياً من النظام.`,
+        type: 'success',
+      });
+      setTimeout(() => setActionNotice(null), 5000);
+    } catch (err: any) {
+      setDeleteError(err?.message || 'حدث خطأ غير متوقع أثناء الحذف');
+    } finally {
+      setIsDeletingPatron(false);
+    }
+  };
 
   // Quick toggle Search-Only designation (Authorized for Admin and Manager)
   const handleToggleSearchOnly = async (patronId: number, enable: boolean) => {
@@ -1127,6 +1159,21 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
                       {isActive ? <UserX className="w-4 h-4" /> : <UserCheck className="w-4 h-4" />}
                     </button>
                   )}
+
+                  {/* Permanent Delete Account (Strictly Super Admin only, cannot delete own active account) */}
+                  {isAdmin && currentUser && currentUser.id !== patron.id && onDeletePatron && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDeleteError(null);
+                        setDeleteConfirmPatron(patron);
+                      }}
+                      className="p-2 rounded-lg transition cursor-pointer text-rose-600 hover:text-rose-700 hover:bg-rose-50 border border-rose-200/70"
+                      title="حذف الحساب نهائياً (صلاحية المشرف العام)"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  )}
                 </div>
               </div>
             );
@@ -1954,6 +2001,103 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Permanent Delete Account Confirmation Modal (Super Admin Only) */}
+      {isAdmin && deleteConfirmPatron && (
+        <div className="fixed inset-0 z-50 bg-slate-900/65 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <div className="bg-white rounded-t-3xl sm:rounded-2xl max-w-md w-full shadow-2xl overflow-hidden border border-rose-200 animate-in slide-in-from-bottom sm:slide-in-from-bottom-0 sm:zoom-in-95 duration-200">
+            <div className="bg-rose-600 text-white p-4 sm:p-5 flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-lg bg-white/20 flex items-center justify-center">
+                  <Trash2 className="w-4 h-4" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold">تأكيد حذف الحساب نهائياً</h3>
+                  <p className="text-[11px] text-rose-100">إجراء مقتصر على المشرف العام</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={isDeletingPatron}
+                onClick={() => {
+                  setDeleteConfirmPatron(null);
+                  setDeleteError(null);
+                }}
+                className="text-rose-100 hover:text-white p-1 rounded-lg hover:bg-white/10 transition cursor-pointer disabled:opacity-50"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-4 text-xs">
+              <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-bold text-slate-900 text-sm">{deleteConfirmPatron.full_name}</span>
+                  <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-200 text-slate-800">
+                    {deleteConfirmPatron.role === 'admin'
+                      ? 'مشرف عام'
+                      : deleteConfirmPatron.role === 'manager'
+                      ? 'مسؤول مكتبة'
+                      : deleteConfirmPatron.role === 'librarian'
+                      ? 'موظف إعارة'
+                      : deleteConfirmPatron.role === 'teacher'
+                      ? 'معلم'
+                      : deleteConfirmPatron.is_search_only || deleteConfirmPatron.role === 'search_only'
+                      ? 'حساب بحث فقط'
+                      : 'طالب'}
+                  </span>
+                </div>
+                <p className="text-slate-500 font-mono">اسم المستخدم: {deleteConfirmPatron.username}</p>
+                {deleteConfirmPatron.student_id && (
+                  <p className="text-slate-500 font-mono">الرقم/السجل: {deleteConfirmPatron.student_id}</p>
+                )}
+              </div>
+
+              <div className="bg-amber-50 border border-amber-200 text-amber-900 rounded-xl p-3 flex items-start gap-2.5 leading-relaxed">
+                <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                <span>
+                  سيتم حذف هذا الحساب وطلبات الاستعارة المرتبطة به بشكل دائم ولا يمكن التراجع عن ذلك.
+                  إذا كان لدى الحساب كتب مستعارة لم تُرجع بعد، فلن يسمح النظام بحذفه حتى يتم إرجاعها.
+                </span>
+              </div>
+
+              {deleteError && (
+                <div className="bg-rose-50 border border-rose-200 text-rose-800 rounded-xl p-3 flex items-start gap-2 font-bold">
+                  <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                  <span>{deleteError}</span>
+                </div>
+              )}
+
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  disabled={isDeletingPatron}
+                  onClick={() => {
+                    setDeleteConfirmPatron(null);
+                    setDeleteError(null);
+                  }}
+                  className="px-4 py-2 rounded-xl text-slate-600 hover:bg-slate-100 font-bold transition cursor-pointer disabled:opacity-50"
+                >
+                  إلغاء
+                </button>
+                <button
+                  type="button"
+                  disabled={isDeletingPatron}
+                  onClick={handleConfirmDeletePatron}
+                  className="bg-rose-600 hover:bg-rose-700 text-white font-bold px-5 py-2 rounded-xl shadow-xs transition flex items-center gap-1.5 disabled:bg-slate-400 cursor-pointer"
+                >
+                  {isDeletingPatron ? (
+                    <RefreshCw className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <Trash2 className="w-4 h-4" />
+                  )}
+                  <span>تأكيد الحذف النهائي</span>
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       )}
