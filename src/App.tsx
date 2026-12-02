@@ -11,6 +11,7 @@ import { AuditLogsModule } from './components/AuditLogsModule';
 import { SettingsModule } from './components/SettingsModule';
 import { AuthModal } from './components/AuthModal';
 import { OfflineIndicator } from './components/OfflineIndicator';
+import { useDarkMode } from './hooks/useDarkMode';
 import { saveCatalogOffline, loadCatalogOffline, clearCatalogOffline } from './utils/offlineCatalogStorage';
 import { restoreKioskSession, saveKioskSessionLocally, clearKioskSessionLocally } from './utils/kioskPersistence';
 import {
@@ -22,6 +23,8 @@ import {
   DatabaseStatus,
   BorrowRequest,
   SupervisorAlertsResponse,
+  SavedBookItem,
+  SavedBookListType,
 } from './types';
 import {
   BookOpen,
@@ -42,9 +45,12 @@ import {
   ClipboardList,
   Settings,
   Lock,
+  Sun,
+  Moon,
 } from 'lucide-react';
 
 export default function App() {
+  const { isDark, toggleTheme } = useDarkMode();
   // View mode: student is primary and default
   const [viewMode, setViewMode] = useState<'student' | 'supervisor'>('student');
   const [supervisorTab, setSupervisorTab] = useState<
@@ -68,6 +74,7 @@ export default function App() {
   const [supervisorAlerts, setSupervisorAlerts] = useState<SupervisorAlertsResponse | null>(null);
   const [studentRequests, setStudentRequests] = useState<BorrowRequest[]>([]);
   const [studentLoans, setStudentLoans] = useState<BorrowRecord[]>([]);
+  const [savedBooks, setSavedBooks] = useState<SavedBookItem[]>([]);
 
   // Cross-module states
   const [preselectedBook, setPreselectedBook] = useState<Book | null>(null);
@@ -230,17 +237,21 @@ export default function App() {
     }
   };
 
-  // Fetch student specific data (requests & loans)
+  // Fetch student specific data (requests, loans & saved books)
   const refreshStudentData = async () => {
     if (!currentUser) {
       setStudentRequests([]);
       setStudentLoans([]);
+      setSavedBooks([]);
       return;
     }
     try {
-      const [reqRes, loansRes] = await Promise.all([
+      const [reqRes, loansRes, savedRes] = await Promise.all([
         fetch(`/api/circulation/requests/my/${currentUser.id}`),
         fetch(`/api/circulation/patron/${currentUser.id}`),
+        currentUser.is_search_only || currentUser.role === 'search_only'
+          ? Promise.resolve(null)
+          : fetch(`/api/user/saved-books/${currentUser.id}`),
       ]);
 
       const reqData = await safeJson(reqRes, []);
@@ -248,6 +259,13 @@ export default function App() {
 
       const loansData = await safeJson(loansRes, []);
       setStudentLoans(Array.isArray(loansData) ? loansData : []);
+
+      if (savedRes) {
+        const savedData = await safeJson(savedRes, []);
+        setSavedBooks(Array.isArray(savedData) ? savedData : []);
+      } else {
+        setSavedBooks([]);
+      }
     } catch (err) {
       console.error('Error fetching student data:', err);
     }
@@ -282,6 +300,7 @@ export default function App() {
     setViewMode('student');
     setStudentRequests([]);
     setStudentLoans([]);
+    setSavedBooks([]);
   };
 
   // Student Borrow Request submission
@@ -323,6 +342,65 @@ export default function App() {
     } catch (err: any) {
       alert(err.message || 'حدث خطأ في الاتصال بالخادم');
       return false;
+    }
+  };
+
+  // Toggle favorite or read-later saved book for current user
+  const handleToggleSavedBook = async (
+    bookId: number,
+    listType: SavedBookListType
+  ): Promise<{ saved: boolean; message?: string } | null> => {
+    if (!currentUser) {
+      setAuthModalMode('login');
+      setAuthModalOpen(true);
+      return null;
+    }
+
+    if (currentUser.is_search_only || currentUser.role === 'search_only') {
+      return null;
+    }
+
+    const previous = savedBooks;
+    const exists = savedBooks.some((item) => item.book_id === bookId && item.list_type === listType);
+
+    // Optimistic update for snappy feedback
+    if (exists) {
+      setSavedBooks((prev) => prev.filter((item) => !(item.book_id === bookId && item.list_type === listType)));
+    } else {
+      setSavedBooks((prev) => [
+        {
+          id: Date.now(),
+          user_id: currentUser.id,
+          book_id: bookId,
+          list_type: listType,
+          created_at: new Date().toISOString(),
+        },
+        ...prev,
+      ]);
+    }
+
+    try {
+      const res = await fetch('/api/user/saved-books/toggle', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          userId: currentUser.id,
+          bookId,
+          listType,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setSavedBooks(previous);
+        return null;
+      }
+      if (Array.isArray(data.items)) {
+        setSavedBooks(data.items);
+      }
+      return { saved: Boolean(data.saved), message: data.message };
+    } catch {
+      setSavedBooks(previous);
+      return null;
     }
   };
 
@@ -730,7 +808,7 @@ export default function App() {
   const isSupervisorUser = currentUser && (currentUser.role === 'admin' || currentUser.role === 'manager' || currentUser.role === 'librarian');
 
   return (
-    <div className="min-h-screen bg-slate-100 text-slate-900 font-sans flex flex-col selection:bg-blue-100 selection:text-blue-900" dir="rtl">
+    <div className="min-h-screen bg-slate-100 dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-sans flex flex-col selection:bg-blue-100 dark:selection:bg-blue-900/50 selection:text-blue-900 dark:selection:text-blue-100 transition-colors duration-200" dir="rtl">
       {/* 1. If currently in Student View AND logged in as supervisor: Show Quick Banner to return */}
       {viewMode === 'student' && isSupervisorUser && (
         <div className="bg-slate-900 text-slate-200 px-3 sm:px-4 py-2 border-b border-slate-800 text-xs z-50">
@@ -783,6 +861,18 @@ export default function App() {
 
               {/* Header Actions */}
               <div className="flex items-center justify-between sm:justify-end gap-2 sm:gap-3">
+                {/* Dark Mode Toggle */}
+                <button
+                  id="btn-theme-toggle-supervisor"
+                  type="button"
+                  onClick={toggleTheme}
+                  title={isDark ? 'التبديل إلى الوضع الفاتح' : 'التبديل إلى الوضع الليلي'}
+                  aria-label={isDark ? 'التبديل إلى الوضع الفاتح' : 'التبديل إلى الوضع الليلي'}
+                  className="bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white p-2 rounded-xl border border-slate-700 transition flex items-center justify-center cursor-pointer shadow-xs shrink-0"
+                >
+                  {isDark ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-sky-300" />}
+                </button>
+
                 {/* Switch to student view */}
                 <button
                   id="btn-switch-to-student"
@@ -968,7 +1058,7 @@ export default function App() {
             {loadingInitial ? (
               <div className="flex flex-col items-center justify-center py-20 space-y-4">
                 <div className="w-12 h-12 border-4 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
-                <p className="text-sm font-semibold text-slate-600">جاري تحميل لوحة المشرف...</p>
+                <p className="text-sm font-semibold text-slate-600 dark:text-slate-300">جاري تحميل لوحة المشرف...</p>
               </div>
             ) : (
               <>
@@ -1078,6 +1168,7 @@ export default function App() {
             currentUser={currentUser}
             studentRequests={studentRequests}
             studentLoans={studentLoans}
+            savedBooks={savedBooks}
             onLoginClick={() => {
               setAuthModalMode('login');
               setAuthModalOpen(true);
@@ -1096,17 +1187,18 @@ export default function App() {
             }}
             onLogout={handleLogout}
             onSubmitBorrowRequest={handleSubmitBorrowRequest}
+            onToggleSavedBook={handleToggleSavedBook}
             onRefreshStudentData={refreshStudentData}
           />
         </div>
       )}
 
       {/* Global Footer */}
-      <footer className="bg-white border-t border-slate-200 py-6 text-xs text-slate-500">
+      <footer className="bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 py-6 text-xs text-slate-500 dark:text-slate-400 transition-colors duration-200">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-center text-center">
           <div className="flex items-center gap-2">
             <span className="w-2.5 h-2.5 rounded-full bg-blue-600"></span>
-            <span className="font-bold text-slate-700">مكتبة ثانوية الفيصل</span>
+            <span className="font-bold text-slate-700 dark:text-slate-200">مكتبة ثانوية الفيصل</span>
             <span>-</span>
             <span>بوابة الفهرسة والبحث والاستعارة المدرسية المباشرة</span>
           </div>

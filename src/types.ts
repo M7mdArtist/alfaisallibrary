@@ -84,6 +84,16 @@ export interface Reservation {
   notes?: string;
 }
 
+export type SavedBookListType = 'favorite' | 'read_later';
+
+export interface SavedBookItem {
+  id: number;
+  user_id: number;
+  book_id: number;
+  list_type: SavedBookListType;
+  created_at: string;
+}
+
 export interface SystemSettings {
   school_name: string;
   library_name: string;

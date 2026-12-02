@@ -116,91 +116,91 @@ export const AuditLogsModule: React.FC<AuditLogsModuleProps> = ({ currentUser })
         return {
           label: 'قبول واعتماد طلب استعارة',
           icon: CheckCircle2,
-          bgColor: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+          bgColor: 'bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-900/40 dark:text-emerald-300 dark:border-emerald-700',
           dotColor: 'bg-emerald-500',
         };
       case 'borrow_request_created':
         return {
           label: 'إنشاء طلب استعارة',
           icon: Clock,
-          bgColor: 'bg-blue-50 text-blue-800 border-blue-200',
+          bgColor: 'bg-blue-50 text-blue-800 border-blue-200 dark:bg-blue-900/40 dark:text-blue-300 dark:border-blue-700',
           dotColor: 'bg-blue-500',
         };
       case 'borrow_request_rejected':
         return {
           label: 'رفض طلب استعارة',
           icon: XCircle,
-          bgColor: 'bg-rose-50 text-rose-800 border-rose-200',
+          bgColor: 'bg-rose-50 text-rose-800 border-rose-200 dark:bg-rose-900/40 dark:text-rose-300 dark:border-rose-700',
           dotColor: 'bg-rose-500',
         };
       case 'book_borrowed':
         return {
           label: 'إعارة فورية من المكتب',
           icon: ArrowLeftRight,
-          bgColor: 'bg-purple-50 text-purple-800 border-purple-200',
+          bgColor: 'bg-purple-50 text-purple-800 border-purple-200 dark:bg-purple-900/40 dark:text-purple-300 dark:border-purple-700',
           dotColor: 'bg-purple-500',
         };
       case 'book_returned':
         return {
           label: 'استلام وإرجاع كتاب',
           icon: BookmarkCheck,
-          bgColor: 'bg-teal-50 text-teal-800 border-teal-200',
+          bgColor: 'bg-teal-50 text-teal-800 border-teal-200 dark:bg-teal-900/40 dark:text-teal-300 dark:border-teal-700',
           dotColor: 'bg-teal-500',
         };
       case 'loan_renewed':
         return {
           label: 'تجديد فترة إعارة',
           icon: RotateCcw,
-          bgColor: 'bg-amber-50 text-amber-800 border-amber-200',
+          bgColor: 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-900/40 dark:text-amber-300 dark:border-amber-700',
           dotColor: 'bg-amber-500',
         };
       case 'book_created':
         return {
           label: 'فهرسة كتاب جديد',
           icon: BookOpen,
-          bgColor: 'bg-sky-50 text-sky-800 border-sky-200',
+          bgColor: 'bg-sky-50 text-sky-800 border-sky-200 dark:bg-sky-900/40 dark:text-sky-300 dark:border-sky-700',
           dotColor: 'bg-sky-500',
         };
       case 'book_updated':
         return {
           label: 'تعديل بيانات كتاب',
           icon: BookOpen,
-          bgColor: 'bg-cyan-50 text-cyan-800 border-cyan-200',
+          bgColor: 'bg-cyan-50 text-cyan-800 border-cyan-200 dark:bg-cyan-900/40 dark:text-cyan-300 dark:border-cyan-700',
           dotColor: 'bg-cyan-500',
         };
       case 'book_deleted':
         return {
           label: 'حذف كتاب من الفهرس',
           icon: XCircle,
-          bgColor: 'bg-red-50 text-red-800 border-red-200',
+          bgColor: 'bg-red-50 text-red-800 border-red-200 dark:bg-red-900/40 dark:text-red-300 dark:border-red-700',
           dotColor: 'bg-red-500',
         };
       case 'books_bulk_imported':
         return {
           label: 'استيراد كتب من قوقل شيت',
           icon: Sparkles,
-          bgColor: 'bg-indigo-50 text-indigo-800 border-indigo-200',
+          bgColor: 'bg-indigo-50 text-indigo-800 border-indigo-200 dark:bg-indigo-900/40 dark:text-indigo-300 dark:border-indigo-700',
           dotColor: 'bg-indigo-500',
         };
       case 'user_created':
         return {
           label: 'تسجيل مستخدم جديد',
           icon: User,
-          bgColor: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+          bgColor: 'bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-900/40 dark:text-emerald-300 dark:border-emerald-700',
           dotColor: 'bg-emerald-500',
         };
       case 'user_updated':
         return {
           label: 'تحديث بيانات مستخدم',
           icon: Users,
-          bgColor: 'bg-slate-100 text-slate-800 border-slate-200',
+          bgColor: 'bg-slate-100 text-slate-800 border-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700',
           dotColor: 'bg-slate-500',
         };
       case 'user_status_changed':
         return {
           label: 'تغيير حالة مستخدم (تجميد/تنشيط)',
           icon: Shield,
-          bgColor: 'bg-orange-50 text-orange-800 border-orange-200',
+          bgColor: 'bg-orange-50 text-orange-800 border-orange-200 dark:bg-orange-900/40 dark:text-orange-300 dark:border-orange-700',
           dotColor: 'bg-orange-500',
         };
       case 'category_created':
@@ -209,28 +209,28 @@ export const AuditLogsModule: React.FC<AuditLogsModuleProps> = ({ currentUser })
         return {
           label: 'إدارة الأقسام والتصنيفات',
           icon: Tag,
-          bgColor: 'bg-violet-50 text-violet-800 border-violet-200',
+          bgColor: 'bg-violet-50 text-violet-800 border-violet-200 dark:bg-violet-900/40 dark:text-violet-300 dark:border-violet-700',
           dotColor: 'bg-violet-500',
         };
       case 'settings_updated':
         return {
           label: 'تحديث قواعد وإعدادات النظام',
           icon: Settings,
-          bgColor: 'bg-slate-100 text-slate-800 border-slate-300',
-          dotColor: 'bg-slate-600',
+          bgColor: 'bg-slate-100 text-slate-800 border-slate-300 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700',
+          dotColor: 'bg-slate-600 dark:bg-slate-400',
         };
       case 'user_login':
         return {
           label: 'تسجيل دخول إلى النظام',
           icon: LogIn,
-          bgColor: 'bg-gray-100 text-gray-800 border-gray-200',
+          bgColor: 'bg-gray-100 text-gray-800 border-gray-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700',
           dotColor: 'bg-gray-500',
         };
       default:
         return {
           label: 'عملية نظام',
           icon: FileText,
-          bgColor: 'bg-slate-50 text-slate-800 border-slate-200',
+          bgColor: 'bg-slate-50 text-slate-800 border-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700',
           dotColor: 'bg-slate-400',
         };
     }
@@ -239,17 +239,17 @@ export const AuditLogsModule: React.FC<AuditLogsModuleProps> = ({ currentUser })
   const getRoleBadgeLabel = (role: string) => {
     switch (role) {
       case 'admin':
-        return { text: 'مشرف عام', style: 'bg-rose-100 text-rose-800 border-rose-300' };
+        return { text: 'مشرف عام', style: 'bg-rose-100 text-rose-800 border-rose-300 dark:bg-rose-900/40 dark:text-rose-300 dark:border-rose-700' };
       case 'manager':
-        return { text: 'مسؤول المكتبة', style: 'bg-blue-100 text-blue-800 border-blue-300' };
+        return { text: 'مسؤول المكتبة', style: 'bg-blue-100 text-blue-800 border-blue-300 dark:bg-blue-900/40 dark:text-blue-300 dark:border-blue-700' };
       case 'librarian':
-        return { text: 'أمين / موظف إعارة', style: 'bg-teal-100 text-teal-800 border-teal-300' };
+        return { text: 'أمين / موظف إعارة', style: 'bg-teal-100 text-teal-800 border-teal-300 dark:bg-teal-900/40 dark:text-teal-300 dark:border-teal-700' };
       case 'teacher':
-        return { text: 'معلم', style: 'bg-amber-100 text-amber-800 border-amber-300' };
+        return { text: 'معلم', style: 'bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-900/40 dark:text-amber-300 dark:border-amber-700' };
       case 'student':
-        return { text: 'طالب مستعير', style: 'bg-indigo-100 text-indigo-800 border-indigo-300' };
+        return { text: 'طالب مستعير', style: 'bg-indigo-100 text-indigo-800 border-indigo-300 dark:bg-indigo-900/40 dark:text-indigo-300 dark:border-indigo-700' };
       default:
-        return { text: 'النظام', style: 'bg-slate-100 text-slate-700 border-slate-300' };
+        return { text: 'النظام', style: 'bg-slate-100 text-slate-700 border-slate-300 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700' };
     }
   };
 
@@ -411,21 +411,21 @@ export const AuditLogsModule: React.FC<AuditLogsModuleProps> = ({ currentUser })
   return (
     <div className="space-y-6">
       {/* 1. Header & Role Transparency Notice */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-5 sm:p-6">
+      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs p-5 sm:p-6">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="flex items-start gap-3.5">
-            <div className="w-11 h-11 rounded-2xl bg-amber-500/10 text-amber-600 flex items-center justify-center shrink-0 border border-amber-500/20">
+            <div className="w-11 h-11 rounded-2xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0 border border-amber-500/20">
               <ClipboardList className="w-6 h-6" />
             </div>
             <div>
               <div className="flex items-center gap-2 flex-wrap">
-                <h2 className="text-xl font-black text-slate-900 tracking-tight">سجل العمليات والرقابة الشامل (Audit Logs)</h2>
-                <span className="text-[11px] bg-emerald-50 text-emerald-800 font-bold px-2.5 py-0.5 rounded-full border border-emerald-200 flex items-center gap-1">
-                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
+                <h2 className="text-xl font-black text-slate-900 dark:text-white tracking-tight">سجل العمليات والرقابة الشامل (Audit Logs)</h2>
+                <span className="text-[11px] bg-emerald-50 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-300 font-bold px-2.5 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-700 flex items-center gap-1">
+                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                   صلاحية الكادر الإداري (كشف كامل السجلات والعمليات)
                 </span>
               </div>
-              <p className="text-xs sm:text-sm text-slate-500 mt-1">
+              <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
                 سجل موثق ودقيق لكافة الحركات: تفاصيل المستعير، المعير، الكتاب، توقيت إنشاء الطلب وقبوله، وحركات الفهرسة.
               </p>
             </div>
@@ -435,7 +435,7 @@ export const AuditLogsModule: React.FC<AuditLogsModuleProps> = ({ currentUser })
             <button
               onClick={fetchLogs}
               disabled={isLoading}
-              className="bg-slate-100 hover:bg-slate-200 text-slate-700 px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              className="bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
               title="تحديث السجلات"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
@@ -453,7 +453,7 @@ export const AuditLogsModule: React.FC<AuditLogsModuleProps> = ({ currentUser })
 
             <button
               onClick={handlePrint}
-              className="bg-slate-800 hover:bg-slate-700 text-white px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-xs"
+              className="bg-slate-800 hover:bg-slate-700 dark:bg-slate-700 dark:hover:bg-slate-600 text-white px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-xs"
               title="طباعة تقرير السجل"
             >
               <Printer className="w-3.5 h-3.5" />
@@ -465,53 +465,53 @@ export const AuditLogsModule: React.FC<AuditLogsModuleProps> = ({ currentUser })
 
       {/* 2. KPI Stat Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
-        <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-2xs">
+        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-4 shadow-2xs">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-slate-500">إجمالي العمليات</span>
-            <div className="w-8 h-8 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center text-xs">
+            <span className="text-xs font-bold text-slate-500 dark:text-slate-400">إجمالي العمليات</span>
+            <div className="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 flex items-center justify-center text-xs">
               <ClipboardList className="w-4 h-4" />
             </div>
           </div>
-          <div className="mt-2 text-2xl font-black text-slate-900">{stats.total}</div>
+          <div className="mt-2 text-2xl font-black text-slate-900 dark:text-white">{stats.total}</div>
           <div className="text-[11px] text-slate-400 mt-0.5">عملية مسجلة وموثقة</div>
         </div>
 
-        <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-2xs">
+        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-4 shadow-2xs">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-slate-500">الإعارة والطلبات</span>
-            <div className="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-xs">
+            <span className="text-xs font-bold text-slate-500 dark:text-slate-400">الإعارة والطلبات</span>
+            <div className="w-8 h-8 rounded-xl bg-emerald-50 dark:bg-emerald-900/40 text-emerald-600 dark:text-emerald-400 flex items-center justify-center text-xs">
               <ArrowLeftRight className="w-4 h-4" />
             </div>
           </div>
-          <div className="mt-2 text-2xl font-black text-emerald-600">{stats.circulation}</div>
-          <div className="text-[11px] text-emerald-600/80 mt-0.5">استعارة، إرجاع، واعتماد</div>
+          <div className="mt-2 text-2xl font-black text-emerald-600 dark:text-emerald-400">{stats.circulation}</div>
+          <div className="text-[11px] text-emerald-600/80 dark:text-emerald-400/80 mt-0.5">استعارة، إرجاع، واعتماد</div>
         </div>
 
-        <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-2xs">
+        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-4 shadow-2xs">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-slate-500">الفهرسة والكتب</span>
-            <div className="w-8 h-8 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center text-xs">
+            <span className="text-xs font-bold text-slate-500 dark:text-slate-400">الفهرسة والكتب</span>
+            <div className="w-8 h-8 rounded-xl bg-sky-50 dark:bg-sky-900/40 text-sky-600 dark:text-sky-400 flex items-center justify-center text-xs">
               <BookOpen className="w-4 h-4" />
             </div>
           </div>
-          <div className="mt-2 text-2xl font-black text-sky-600">{stats.books}</div>
-          <div className="text-[11px] text-sky-600/80 mt-0.5">إدخال، استيراد شيت وتعديل</div>
+          <div className="mt-2 text-2xl font-black text-sky-600 dark:text-sky-400">{stats.books}</div>
+          <div className="text-[11px] text-sky-600/80 dark:text-sky-400/80 mt-0.5">إدخال، استيراد شيت وتعديل</div>
         </div>
 
-        <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-2xs">
+        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-4 shadow-2xs">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-slate-500">المستخدمين والحسابات</span>
-            <div className="w-8 h-8 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center text-xs">
+            <span className="text-xs font-bold text-slate-500 dark:text-slate-400">المستخدمين والحسابات</span>
+            <div className="w-8 h-8 rounded-xl bg-indigo-50 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-400 flex items-center justify-center text-xs">
               <Users className="w-4 h-4" />
             </div>
           </div>
-          <div className="mt-2 text-2xl font-black text-indigo-600">{stats.users}</div>
-          <div className="text-[11px] text-indigo-600/80 mt-0.5">تسجيل، تعديل، وتجميد</div>
+          <div className="mt-2 text-2xl font-black text-indigo-600 dark:text-indigo-400">{stats.users}</div>
+          <div className="text-[11px] text-indigo-600/80 dark:text-indigo-400/80 mt-0.5">تسجيل، تعديل، وتجميد</div>
         </div>
       </div>
 
       {/* 3. Filters & Search Toolbar */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-2xs space-y-3">
+      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-4 shadow-2xs space-y-3">
         <div className="flex flex-col md:flex-row gap-3">
           {/* Search bar */}
           <div className="relative flex-1">
@@ -521,12 +521,12 @@ export const AuditLogsModule: React.FC<AuditLogsModuleProps> = ({ currentUser })
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="ابحث باسم المستعير، المعير، عنوان الكتاب، الباركود، أو تفاصيل العملية..."
-              className="w-full pl-9 pr-10 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm focus:outline-hidden focus:ring-2 focus:ring-blue-500 focus:bg-white transition"
+              className="w-full pl-9 pr-10 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 rounded-xl text-xs sm:text-sm focus:outline-hidden focus:ring-2 focus:ring-blue-500 focus:bg-white dark:focus:bg-slate-800 transition"
             />
             {searchQuery && (
               <button
                 onClick={() => setSearchQuery('')}
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1 cursor-pointer"
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1 cursor-pointer"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -542,7 +542,7 @@ export const AuditLogsModule: React.FC<AuditLogsModuleProps> = ({ currentUser })
             <button
               onClick={() => setDateFilter('all')}
               className={`px-3 py-1.5 rounded-lg font-bold transition cursor-pointer whitespace-nowrap ${
-                dateFilter === 'all' ? 'bg-slate-800 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                dateFilter === 'all' ? 'bg-slate-800 dark:bg-blue-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
               }`}
             >
               الكل
@@ -550,7 +550,7 @@ export const AuditLogsModule: React.FC<AuditLogsModuleProps> = ({ currentUser })
             <button
               onClick={() => setDateFilter('today')}
               className={`px-3 py-1.5 rounded-lg font-bold transition cursor-pointer whitespace-nowrap ${
-                dateFilter === 'today' ? 'bg-slate-800 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                dateFilter === 'today' ? 'bg-slate-800 dark:bg-blue-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
               }`}
             >
               اليوم
@@ -558,7 +558,7 @@ export const AuditLogsModule: React.FC<AuditLogsModuleProps> = ({ currentUser })
             <button
               onClick={() => setDateFilter('week')}
               className={`px-3 py-1.5 rounded-lg font-bold transition cursor-pointer whitespace-nowrap ${
-                dateFilter === 'week' ? 'bg-slate-800 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                dateFilter === 'week' ? 'bg-slate-800 dark:bg-blue-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
               }`}
             >
               آخر 7 أيام
@@ -566,7 +566,7 @@ export const AuditLogsModule: React.FC<AuditLogsModuleProps> = ({ currentUser })
             <button
               onClick={() => setDateFilter('month')}
               className={`px-3 py-1.5 rounded-lg font-bold transition cursor-pointer whitespace-nowrap ${
-                dateFilter === 'month' ? 'bg-slate-800 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                dateFilter === 'month' ? 'bg-slate-800 dark:bg-blue-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
               }`}
             >
               آخر شهر
@@ -575,13 +575,13 @@ export const AuditLogsModule: React.FC<AuditLogsModuleProps> = ({ currentUser })
         </div>
 
         {/* Category Tabs */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pt-2 border-t border-slate-100 scrollbar-none text-xs font-bold">
+        <div className="flex items-center gap-1.5 overflow-x-auto pt-2 border-t border-slate-100 dark:border-slate-800 scrollbar-none text-xs font-bold">
           <button
             onClick={() => setCategoryFilter('all')}
             className={`px-3 py-1.5 rounded-xl transition cursor-pointer whitespace-nowrap ${
               categoryFilter === 'all'
                 ? 'bg-blue-600 text-white shadow-xs'
-                : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
             }`}
           >
             جميع العمليات ({logs.length})
@@ -591,7 +591,7 @@ export const AuditLogsModule: React.FC<AuditLogsModuleProps> = ({ currentUser })
             className={`px-3 py-1.5 rounded-xl transition cursor-pointer whitespace-nowrap flex items-center gap-1.5 ${
               categoryFilter === 'circulation'
                 ? 'bg-emerald-600 text-white shadow-xs'
-                : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
             }`}
           >
             <ArrowLeftRight className="w-3.5 h-3.5" />
@@ -602,7 +602,7 @@ export const AuditLogsModule: React.FC<AuditLogsModuleProps> = ({ currentUser })
             className={`px-3 py-1.5 rounded-xl transition cursor-pointer whitespace-nowrap flex items-center gap-1.5 ${
               categoryFilter === 'books'
                 ? 'bg-sky-600 text-white shadow-xs'
-                : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
             }`}
           >
             <BookOpen className="w-3.5 h-3.5" />
@@ -613,7 +613,7 @@ export const AuditLogsModule: React.FC<AuditLogsModuleProps> = ({ currentUser })
             className={`px-3 py-1.5 rounded-xl transition cursor-pointer whitespace-nowrap flex items-center gap-1.5 ${
               categoryFilter === 'users'
                 ? 'bg-indigo-600 text-white shadow-xs'
-                : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
             }`}
           >
             <Users className="w-3.5 h-3.5" />
@@ -623,8 +623,8 @@ export const AuditLogsModule: React.FC<AuditLogsModuleProps> = ({ currentUser })
             onClick={() => setCategoryFilter('system')}
             className={`px-3 py-1.5 rounded-xl transition cursor-pointer whitespace-nowrap flex items-center gap-1.5 ${
               categoryFilter === 'system'
-                ? 'bg-slate-800 text-white shadow-xs'
-                : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                ? 'bg-slate-800 dark:bg-slate-600 text-white shadow-xs'
+                : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
             }`}
           >
             <Settings className="w-3.5 h-3.5" />
@@ -638,7 +638,7 @@ export const AuditLogsModule: React.FC<AuditLogsModuleProps> = ({ currentUser })
               <select
                 value={roleFilter}
                 onChange={(e) => setRoleFilter(e.target.value as any)}
-                className="bg-slate-100 border border-slate-200 rounded-lg text-xs py-1 px-2 font-semibold text-slate-700 focus:outline-hidden"
+                className="bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs py-1 px-2 font-semibold text-slate-700 dark:text-slate-200 focus:outline-hidden"
               >
                 <option value="all">كافة الأدوار</option>
                 {currentUser?.role === 'admin' && (
@@ -654,8 +654,8 @@ export const AuditLogsModule: React.FC<AuditLogsModuleProps> = ({ currentUser })
       </div>
 
       {/* 4. Logs List */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
-        <div className="p-4 bg-slate-50/70 border-b border-slate-200/80 flex items-center justify-between text-xs font-bold text-slate-600">
+      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs overflow-hidden">
+        <div className="p-4 bg-slate-50/70 dark:bg-slate-800/60 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between text-xs font-bold text-slate-600 dark:text-slate-300">
           <span>نتائج السجلات المعروضة: ({filteredLogs.length} عملية)</span>
           <span className="text-[11px] text-slate-400 font-normal">مرتبة تنازلياً حسب الأحدث</span>
         </div>
@@ -663,20 +663,20 @@ export const AuditLogsModule: React.FC<AuditLogsModuleProps> = ({ currentUser })
         {isLoading ? (
           <div className="flex flex-col items-center justify-center py-16 space-y-3">
             <div className="w-10 h-10 border-4 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
-            <p className="text-xs font-bold text-slate-500">جاري قراءة وتجهيز سجلات العمليات والرقابة...</p>
+            <p className="text-xs font-bold text-slate-500 dark:text-slate-400">جاري قراءة وتجهيز سجلات العمليات والرقابة...</p>
           </div>
         ) : filteredLogs.length === 0 ? (
           <div className="text-center py-16 px-4">
-            <div className="w-12 h-12 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3">
+            <div className="w-12 h-12 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-400 flex items-center justify-center mx-auto mb-3">
               <ClipboardList className="w-6 h-6" />
             </div>
-            <h4 className="text-sm font-bold text-slate-700">لا توجد عمليات تطابق معايير البحث المحددة</h4>
+            <h4 className="text-sm font-bold text-slate-700 dark:text-slate-200">لا توجد عمليات تطابق معايير البحث المحددة</h4>
             <p className="text-xs text-slate-400 mt-1 max-w-sm mx-auto">
               جرب تغيير عبارة البحث، إلغاء فلاتر التصفية، أو الضغط على زر التحديث.
             </p>
           </div>
         ) : (
-          <div className="divide-y divide-slate-100">
+          <div className="divide-y divide-slate-100 dark:divide-slate-800">
             {filteredLogs.slice(0, visibleLogsCount).map((log) => {
               const badge = getActionBadge(log.action_type);
               const BadgeIcon = badge.icon;
@@ -693,7 +693,7 @@ export const AuditLogsModule: React.FC<AuditLogsModuleProps> = ({ currentUser })
               return (
                 <div
                   key={log.id}
-                  className="p-4 sm:p-5 hover:bg-slate-50/80 transition flex flex-col md:flex-row md:items-start justify-between gap-4"
+                  className="p-4 sm:p-5 hover:bg-slate-50/80 dark:hover:bg-slate-800/50 transition flex flex-col md:flex-row md:items-start justify-between gap-4"
                 >
                   <div className="space-y-2.5 flex-1 min-w-0">
                     {/* Top line: Action badge, time, actor */}
@@ -710,7 +710,7 @@ export const AuditLogsModule: React.FC<AuditLogsModuleProps> = ({ currentUser })
                         <Clock className="w-3 h-3 text-slate-400" />
                         <span title={log.timestamp}>{formatDateTime(log.timestamp)}</span>
                         {getRelativeTime(log.timestamp) && (
-                          <span className="text-slate-500 font-semibold bg-slate-100 px-1.5 py-0.5 rounded text-[10px]">
+                          <span className="text-slate-500 dark:text-slate-300 font-semibold bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded text-[10px]">
                             {getRelativeTime(log.timestamp)}
                           </span>
                         )}
@@ -730,29 +730,29 @@ export const AuditLogsModule: React.FC<AuditLogsModuleProps> = ({ currentUser })
                     </div>
 
                     {/* Summary text */}
-                    <p className="text-xs sm:text-sm font-bold text-slate-800 leading-relaxed">
+                    <p className="text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-100 leading-relaxed">
                       {log.details.summary}
                     </p>
 
                     {/* Rich Data Highlight for Circulation/Loan/Request (User requested all details) */}
                     {isCirculationAction && (
-                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 bg-slate-50 p-3 rounded-xl border border-slate-200/60 text-xs">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 bg-slate-50 dark:bg-slate-800/70 p-3 rounded-xl border border-slate-200/60 dark:border-slate-700/70 text-xs">
                         {/* Borrower Information */}
                         {log.details.borrower_name && (
                           <div className="space-y-0.5">
                             <span className="text-[10px] font-bold text-slate-400 block">👤 المستعير:</span>
-                            <div className="font-bold text-slate-800 flex items-center gap-1 truncate">
+                            <div className="font-bold text-slate-800 dark:text-slate-100 flex items-center gap-1 truncate">
                               <span>{log.details.borrower_name}</span>
                               {log.details.borrower_role && (
-                                <span className="text-[10px] text-slate-500 font-normal">
+                                <span className="text-[10px] text-slate-500 dark:text-slate-400 font-normal">
                                   ({log.details.borrower_role})
                                 </span>
                               )}
                             </div>
-                            <div className="text-[11px] text-slate-500 flex items-center gap-2">
+                            <div className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-2">
                               {log.details.borrower_grade && <span>{log.details.borrower_grade}</span>}
                               {log.details.borrower_phone && (
-                                <span className="font-mono text-[10px] bg-white px-1 rounded border border-slate-200">
+                                <span className="font-mono text-[10px] bg-white dark:bg-slate-900 px-1 rounded border border-slate-200 dark:border-slate-700">
                                   {log.details.borrower_phone}
                                 </span>
                               )}
@@ -764,10 +764,10 @@ export const AuditLogsModule: React.FC<AuditLogsModuleProps> = ({ currentUser })
                         {log.details.lender_name && (
                           <div className="space-y-0.5">
                             <span className="text-[10px] font-bold text-slate-400 block">👔 المعير / المنفذ:</span>
-                            <div className="font-bold text-slate-800 truncate">
+                            <div className="font-bold text-slate-800 dark:text-slate-100 truncate">
                               {log.details.lender_name}
                             </div>
-                            <div className="text-[11px] text-slate-500">
+                            <div className="text-[11px] text-slate-500 dark:text-slate-400">
                               {log.details.lender_role === 'admin'
                                 ? 'مشرف عام'
                                 : log.details.lender_role === 'manager'
@@ -781,13 +781,13 @@ export const AuditLogsModule: React.FC<AuditLogsModuleProps> = ({ currentUser })
                         {log.details.book_title && (
                           <div className="space-y-0.5 sm:col-span-2 lg:col-span-1">
                             <span className="text-[10px] font-bold text-slate-400 block">📖 الكتاب المعار / المطلوب:</span>
-                            <div className="font-bold text-blue-900 truncate" title={log.details.book_title}>
+                            <div className="font-bold text-blue-900 dark:text-blue-300 truncate" title={log.details.book_title}>
                               {log.details.book_title}
                             </div>
-                            <div className="text-[10px] text-slate-500 flex items-center gap-1.5 font-mono">
+                            <div className="text-[10px] text-slate-500 dark:text-slate-400 flex items-center gap-1.5 font-mono">
                               <span>باركود: {log.details.book_barcode || '—'}</span>
                               {log.details.book_shelf && (
-                                <span className="bg-white px-1 rounded border border-slate-200 font-sans">
+                                <span className="bg-white dark:bg-slate-900 px-1 rounded border border-slate-200 dark:border-slate-700 font-sans">
                                   {log.details.book_shelf}
                                 </span>
                               )}
@@ -797,26 +797,26 @@ export const AuditLogsModule: React.FC<AuditLogsModuleProps> = ({ currentUser })
 
                         {/* Timeline: Request date vs Approval date */}
                         {(log.details.request_created_at || log.details.request_approved_at || log.details.due_date) && (
-                          <div className="sm:col-span-2 lg:col-span-3 pt-2 mt-1 border-t border-slate-200/60 flex items-center gap-3 sm:gap-6 flex-wrap text-[11px]">
+                          <div className="sm:col-span-2 lg:col-span-3 pt-2 mt-1 border-t border-slate-200/60 dark:border-slate-700/70 flex items-center gap-3 sm:gap-6 flex-wrap text-[11px]">
                             {log.details.request_created_at && (
-                              <div className="flex items-center gap-1 text-slate-600">
-                                <Clock className="w-3.5 h-3.5 text-blue-500" />
+                              <div className="flex items-center gap-1 text-slate-600 dark:text-slate-300">
+                                <Clock className="w-3.5 h-3.5 text-blue-500 dark:text-blue-400" />
                                 <span>تاريخ إنشاء طلب الاستعارة:</span>
                                 <strong className="font-mono">{formatDateTime(log.details.request_created_at)}</strong>
                               </div>
                             )}
 
                             {log.details.request_approved_at && (
-                              <div className="flex items-center gap-1 text-emerald-700">
-                                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                              <div className="flex items-center gap-1 text-emerald-700 dark:text-emerald-400">
+                                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                                 <span>تاريخ قبول واعتماد الطلب:</span>
                                 <strong className="font-mono">{formatDateTime(log.details.request_approved_at)}</strong>
                               </div>
                             )}
 
                             {log.details.due_date && (
-                              <div className="flex items-center gap-1 text-purple-700">
-                                <Calendar className="w-3.5 h-3.5 text-purple-600" />
+                              <div className="flex items-center gap-1 text-purple-700 dark:text-purple-400">
+                                <Calendar className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
                                 <span>تاريخ الاستحقاق:</span>
                                 <strong className="font-mono">{log.details.due_date}</strong>
                                 {log.details.loan_days && (
@@ -826,16 +826,16 @@ export const AuditLogsModule: React.FC<AuditLogsModuleProps> = ({ currentUser })
                             )}
 
                             {log.details.return_date && (
-                              <div className="flex items-center gap-1 text-teal-700">
-                                <BookmarkCheck className="w-3.5 h-3.5 text-teal-600" />
+                              <div className="flex items-center gap-1 text-teal-700 dark:text-teal-400">
+                                <BookmarkCheck className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
                                 <span>تاريخ الإرجاع:</span>
                                 <strong className="font-mono">{log.details.return_date}</strong>
                               </div>
                             )}
 
                             {log.details.rejection_reason && (
-                              <div className="flex items-center gap-1 text-rose-700 w-full">
-                                <XCircle className="w-3.5 h-3.5 text-rose-600" />
+                              <div className="flex items-center gap-1 text-rose-700 dark:text-rose-400 w-full">
+                                <XCircle className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400" />
                                 <span>سبب الرفض:</span>
                                 <span className="font-semibold">{log.details.rejection_reason}</span>
                               </div>
@@ -850,9 +850,9 @@ export const AuditLogsModule: React.FC<AuditLogsModuleProps> = ({ currentUser })
                   <div className="flex items-center md:flex-col justify-end gap-2 shrink-0">
                     <button
                       onClick={() => setSelectedLog(log)}
-                      className="bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-2xs whitespace-nowrap"
+                      className="bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-2xs whitespace-nowrap"
                     >
-                      <Eye className="w-3.5 h-3.5 text-blue-600" />
+                      <Eye className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
                       <span>عرض كامل التفاصيل</span>
                     </button>
                   </div>
@@ -863,10 +863,10 @@ export const AuditLogsModule: React.FC<AuditLogsModuleProps> = ({ currentUser })
         )}
 
         {visibleLogsCount < filteredLogs.length && (
-          <div className="p-4 border-t border-slate-100 bg-slate-50/70 flex flex-col items-center gap-2">
-            <p className="text-xs text-slate-500">
-              عرض <strong className="text-slate-800">{Math.min(visibleLogsCount, filteredLogs.length)}</strong> من أصل{' '}
-              <strong className="text-slate-800">{filteredLogs.length}</strong> سجل
+          <div className="p-4 border-t border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/50 flex flex-col items-center gap-2">
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              عرض <strong className="text-slate-800 dark:text-white">{Math.min(visibleLogsCount, filteredLogs.length)}</strong> من أصل{' '}
+              <strong className="text-slate-800 dark:text-white">{filteredLogs.length}</strong> سجل
             </p>
             <button
               type="button"
@@ -881,10 +881,10 @@ export const AuditLogsModule: React.FC<AuditLogsModuleProps> = ({ currentUser })
 
       {/* 5. Detailed Modal for a single log */}
       {selectedLog && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-white w-full max-w-2xl rounded-3xl shadow-2xl border border-slate-200 overflow-hidden my-8 animate-in fade-in zoom-in duration-150">
+        <div className="fixed inset-0 z-50 bg-slate-900/60 dark:bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-white dark:bg-slate-900 w-full max-w-2xl rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden my-8 animate-in fade-in zoom-in duration-150">
             {/* Modal Header */}
-            <div className="p-5 sm:p-6 bg-slate-900 text-white flex items-center justify-between">
+            <div className="p-5 sm:p-6 bg-slate-900 dark:bg-slate-950 text-white flex items-center justify-between border-b border-slate-800">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-xl bg-blue-600 flex items-center justify-center text-white">
                   <ClipboardList className="w-5 h-5" />
@@ -905,16 +905,16 @@ export const AuditLogsModule: React.FC<AuditLogsModuleProps> = ({ currentUser })
             {/* Modal Body */}
             <div className="p-5 sm:p-6 space-y-5 max-h-[75vh] overflow-y-auto text-xs sm:text-sm">
               {/* Action summary header */}
-              <div className="bg-blue-50/70 p-4 rounded-2xl border border-blue-200/80">
+              <div className="bg-blue-50/70 dark:bg-blue-950/40 p-4 rounded-2xl border border-blue-200/80 dark:border-blue-800/60">
                 <div className="flex items-center justify-between gap-2 mb-2 flex-wrap">
-                  <span className="font-black text-blue-900 text-sm">
+                  <span className="font-black text-blue-900 dark:text-blue-200 text-sm">
                     {getActionBadge(selectedLog.action_type).label}
                   </span>
-                  <span className="text-xs text-slate-500 font-bold">
+                  <span className="text-xs text-slate-500 dark:text-slate-400 font-bold">
                     {formatDateTime(selectedLog.timestamp)}
                   </span>
                 </div>
-                <p className="text-slate-700 leading-relaxed font-semibold">
+                <p className="text-slate-700 dark:text-slate-200 leading-relaxed font-semibold">
                   {selectedLog.details.summary}
                 </p>
               </div>
@@ -922,10 +922,10 @@ export const AuditLogsModule: React.FC<AuditLogsModuleProps> = ({ currentUser })
               {/* Data Grid */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 {/* Performer / Actor */}
-                <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-200/80 space-y-1">
+                <div className="bg-slate-50 dark:bg-slate-800/70 p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-700/70 space-y-1">
                   <span className="text-[11px] font-bold text-slate-400 block">المنفذ / المعير:</span>
-                  <div className="font-black text-slate-800 text-sm">{selectedLog.actor_name || 'النظام'}</div>
-                  <div className="text-xs text-slate-500">
+                  <div className="font-black text-slate-800 dark:text-white text-sm">{selectedLog.actor_name || 'النظام'}</div>
+                  <div className="text-xs text-slate-500 dark:text-slate-400">
                     الرتبة: <strong>{getRoleBadgeLabel(selectedLog.actor_role).text}</strong>
                   </div>
                   {selectedLog.actor_identifier && (
@@ -936,29 +936,29 @@ export const AuditLogsModule: React.FC<AuditLogsModuleProps> = ({ currentUser })
                 </div>
 
                 {/* Borrower / Patron */}
-                <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-200/80 space-y-1">
+                <div className="bg-slate-50 dark:bg-slate-800/70 p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-700/70 space-y-1">
                   <span className="text-[11px] font-bold text-slate-400 block">المستعير / الطالب:</span>
-                  <div className="font-black text-slate-800 text-sm">
+                  <div className="font-black text-slate-800 dark:text-white text-sm">
                     {selectedLog.details.borrower_name || 'غير محدد في هذه العملية'}
                   </div>
                   {selectedLog.details.borrower_grade && (
-                    <div className="text-xs text-slate-600">الصف: {selectedLog.details.borrower_grade}</div>
+                    <div className="text-xs text-slate-600 dark:text-slate-300">الصف: {selectedLog.details.borrower_grade}</div>
                   )}
                   {selectedLog.details.borrower_id && (
-                    <div className="text-xs text-slate-600 font-mono">السجل المدني: {selectedLog.details.borrower_id}</div>
+                    <div className="text-xs text-slate-600 dark:text-slate-300 font-mono">السجل المدني: {selectedLog.details.borrower_id}</div>
                   )}
                   {selectedLog.details.borrower_phone && (
-                    <div className="text-xs text-slate-600 font-mono">رقم الجوال: {selectedLog.details.borrower_phone}</div>
+                    <div className="text-xs text-slate-600 dark:text-slate-300 font-mono">رقم الجوال: {selectedLog.details.borrower_phone}</div>
                   )}
                 </div>
 
                 {/* Book Details */}
-                <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-200/80 space-y-1 sm:col-span-2">
+                <div className="bg-slate-50 dark:bg-slate-800/70 p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-700/70 space-y-1 sm:col-span-2">
                   <span className="text-[11px] font-bold text-slate-400 block">الكتاب المعني:</span>
-                  <div className="font-black text-slate-800 text-sm">
+                  <div className="font-black text-slate-800 dark:text-white text-sm">
                     {selectedLog.details.book_title || '—'}
                   </div>
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 pt-1 text-xs text-slate-600">
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 pt-1 text-xs text-slate-600 dark:text-slate-300">
                     <div>الباركود: <strong className="font-mono">{selectedLog.details.book_barcode || '—'}</strong></div>
                     <div>موقع الرف: <strong>{selectedLog.details.book_shelf || '—'}</strong></div>
                     <div>القسم: <strong>{selectedLog.details.book_category || '—'}</strong></div>
@@ -967,35 +967,35 @@ export const AuditLogsModule: React.FC<AuditLogsModuleProps> = ({ currentUser })
 
                 {/* Timeline info */}
                 {(selectedLog.details.request_created_at || selectedLog.details.request_approved_at || selectedLog.details.due_date) && (
-                  <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-200/80 space-y-2 sm:col-span-2">
+                  <div className="bg-slate-50 dark:bg-slate-800/70 p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-700/70 space-y-2 sm:col-span-2">
                     <span className="text-[11px] font-bold text-slate-400 block">الجدول الزمني للإعارة والطلب:</span>
                     <div className="space-y-1.5 text-xs">
                       {selectedLog.details.request_created_at && (
                         <div className="flex items-center justify-between">
-                          <span className="text-slate-500">متى أُنشئ طلب الاستعارة:</span>
-                          <strong className="font-mono text-slate-800">{formatDateTime(selectedLog.details.request_created_at)}</strong>
+                          <span className="text-slate-500 dark:text-slate-400">متى أُنشئ طلب الاستعارة:</span>
+                          <strong className="font-mono text-slate-800 dark:text-slate-100">{formatDateTime(selectedLog.details.request_created_at)}</strong>
                         </div>
                       )}
                       {selectedLog.details.request_approved_at && (
-                        <div className="flex items-center justify-between text-emerald-700">
+                        <div className="flex items-center justify-between text-emerald-700 dark:text-emerald-400">
                           <span>متى تم قبول واعتماد الطلب:</span>
                           <strong className="font-mono">{formatDateTime(selectedLog.details.request_approved_at)}</strong>
                         </div>
                       )}
                       {selectedLog.details.loan_days && (
                         <div className="flex items-center justify-between">
-                          <span className="text-slate-500">مدة الإعارة المعتمدة:</span>
-                          <strong className="text-slate-800">{selectedLog.details.loan_days} يوماً</strong>
+                          <span className="text-slate-500 dark:text-slate-400">مدة الإعارة المعتمدة:</span>
+                          <strong className="text-slate-800 dark:text-slate-100">{selectedLog.details.loan_days} يوماً</strong>
                         </div>
                       )}
                       {selectedLog.details.due_date && (
-                        <div className="flex items-center justify-between text-purple-700">
+                        <div className="flex items-center justify-between text-purple-700 dark:text-purple-400">
                           <span>تاريخ الاستحقاق المحدد:</span>
                           <strong className="font-mono">{selectedLog.details.due_date}</strong>
                         </div>
                       )}
                       {selectedLog.details.return_date && (
-                        <div className="flex items-center justify-between text-teal-700">
+                        <div className="flex items-center justify-between text-teal-700 dark:text-teal-400">
                           <span>تاريخ الإرجاع الفعلي:</span>
                           <strong className="font-mono">{selectedLog.details.return_date}</strong>
                         </div>
@@ -1010,18 +1010,18 @@ export const AuditLogsModule: React.FC<AuditLogsModuleProps> = ({ currentUser })
                 <span className="text-[11px] font-bold text-slate-400 block font-mono">
                   البصمة الرقمية للعملية (Audit Payload):
                 </span>
-                <pre className="bg-slate-900 text-emerald-400 p-3.5 rounded-xl text-[11px] font-mono overflow-x-auto max-h-40 leading-relaxed border border-slate-800" dir="ltr">
+                <pre className="bg-slate-900 dark:bg-slate-950 text-emerald-400 p-3.5 rounded-xl text-[11px] font-mono overflow-x-auto max-h-40 leading-relaxed border border-slate-800" dir="ltr">
                   {JSON.stringify(selectedLog, null, 2)}
                 </pre>
               </div>
             </div>
 
             {/* Modal Footer */}
-            <div className="p-4 bg-slate-50 border-t border-slate-200 flex items-center justify-between">
+            <div className="p-4 bg-slate-50 dark:bg-slate-800/60 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between">
               <span className="text-[11px] text-slate-400">سجل غير قابل للتعديل لضمان الأمان والنزاهة</span>
               <button
                 onClick={() => setSelectedLog(null)}
-                className="bg-slate-800 hover:bg-slate-700 text-white px-4 py-2 rounded-xl text-xs font-bold transition cursor-pointer"
+                className="bg-slate-800 hover:bg-slate-700 dark:bg-slate-700 dark:hover:bg-slate-600 text-white px-4 py-2 rounded-xl text-xs font-bold transition cursor-pointer"
               >
                 إغلاق
               </button>

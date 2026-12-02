@@ -4,6 +4,17 @@
     <meta charset="UTF-8" />
     <script>
       (function() {
+        try {
+          var savedTheme = localStorage.getItem('faisal_theme_mode');
+          var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+          if (savedTheme === 'dark' || (!savedTheme && prefersDark)) {
+            document.documentElement.classList.add('dark');
+          }
+        } catch (_) {}
+      })();
+    </script>
+    <script>
+      (function() {
         // Safely ignore benign Vite WebSocket/HMR transport errors in AI Studio iframe environment
         function isViteWsError(err) {
           if (!err) return false;
@@ -71,7 +82,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
   </head>
-  <body class="bg-slate-50 text-slate-900 font-['Cairo',sans-serif] antialiased min-h-screen">
+  <body class="bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-['Cairo',sans-serif] antialiased min-h-screen transition-colors duration-200">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

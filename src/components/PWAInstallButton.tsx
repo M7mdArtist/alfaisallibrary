@@ -65,27 +65,27 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'h
 
         {showIOSGuide && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 backdrop-blur-xs p-4 animate-in fade-in">
-            <div className="w-full max-w-sm rounded-3xl bg-white p-5 shadow-2xl border border-slate-200 text-right">
-              <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+            <div className="w-full max-w-sm rounded-3xl bg-white dark:bg-slate-900 p-5 shadow-2xl border border-slate-200 dark:border-slate-800 text-right">
+              <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
                 <div className="flex items-center gap-2">
-                  <div className="w-8 h-8 rounded-xl bg-blue-100 text-blue-700 flex items-center justify-center">
+                  <div className="w-8 h-8 rounded-xl bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-400 flex items-center justify-center">
                     <Smartphone className="w-4 h-4" />
                   </div>
-                  <h3 className="text-sm font-bold text-slate-900">تثبيت على iPhone / iPad</h3>
+                  <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">تثبيت على iPhone / iPad</h3>
                 </div>
                 <button
                   onClick={() => setShowIOSGuide(false)}
-                  className="w-7 h-7 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center cursor-pointer"
+                  className="w-7 h-7 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center cursor-pointer"
                 >
                   <X className="w-4 h-4" />
                 </button>
               </div>
 
-              <div className="py-4 space-y-3 text-xs text-slate-600">
-                <p className="font-semibold text-slate-800">
+              <div className="py-4 space-y-3 text-xs text-slate-600 dark:text-slate-300">
+                <p className="font-semibold text-slate-800 dark:text-slate-100">
                   لتشغيل المكتبة كتطبيق دائم يعمل بدون إنترنت على جهازك:
                 </p>
-                <div className="bg-slate-50 p-3 rounded-2xl border border-slate-200/80 space-y-2">
+                <div className="bg-slate-50 dark:bg-slate-800/70 p-3 rounded-2xl border border-slate-200/80 dark:border-slate-700 space-y-2">
                   <div className="flex items-start gap-2">
                     <span className="w-5 h-5 rounded-full bg-blue-600 text-white text-[11px] font-bold flex items-center justify-center shrink-0">1</span>
                     <span>اضغط على زر <strong>المشاركة (Share)</strong> في شريط متصفح سفاري بالأسفل.</span>

@@ -134,21 +134,21 @@ export const BorrowRequestsReviewModule: React.FC<BorrowRequestsReviewModuleProp
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+      <div className="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2 text-indigo-600 mb-1">
+          <div className="flex items-center gap-2 text-indigo-600 dark:text-indigo-400 mb-1">
             <Inbox className="w-5 h-5" />
             <span className="text-xs font-bold uppercase tracking-wider">مكتبة ثانوية الفيصل - اعتماد الطلبات</span>
           </div>
-          <h2 className="text-xl font-bold text-slate-900">مراجعة طلبات استعارة الكتب المدرسية</h2>
-          <p className="text-xs text-slate-500 mt-0.5">
+          <h2 className="text-xl font-bold text-slate-900 dark:text-slate-100">مراجعة طلبات استعارة الكتب المدرسية</h2>
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
             الاطلاع على طلبات الاستعارة المقدمة من الطلاب، مراجعة توفر النسخ، وتأكيد الموافقة أو الرفض مع تحديد الأسباب.
           </p>
         </div>
 
         <button
           onClick={onRefresh}
-          className="bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold px-4 py-2.5 rounded-xl border border-slate-200 transition flex items-center gap-2 cursor-pointer shadow-xs"
+          className="bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 transition flex items-center gap-2 cursor-pointer shadow-xs"
         >
           <RefreshCw className="w-4 h-4" />
           <span>تحديث الطلبات</span>
@@ -161,67 +161,67 @@ export const BorrowRequestsReviewModule: React.FC<BorrowRequestsReviewModuleProp
           onClick={() => setStatusFilter('pending')}
           className={`p-4 rounded-2xl border transition cursor-pointer ${
             statusFilter === 'pending'
-              ? 'bg-amber-50 border-amber-400 ring-2 ring-amber-200'
-              : 'bg-white border-slate-200 hover:border-amber-300'
+              ? 'bg-amber-50 dark:bg-amber-950/50 border-amber-400 dark:border-amber-600 ring-2 ring-amber-200 dark:ring-amber-500/30'
+              : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 hover:border-amber-300 dark:hover:border-amber-600'
           }`}
         >
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-slate-600">طلبات قيد المراجعة</span>
-            <span className="w-7 h-7 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center font-bold text-xs">
+            <span className="text-xs font-bold text-slate-600 dark:text-slate-300">طلبات قيد المراجعة</span>
+            <span className="w-7 h-7 rounded-lg bg-amber-100 dark:bg-amber-900/60 text-amber-700 dark:text-amber-300 flex items-center justify-center font-bold text-xs">
               <Clock className="w-4 h-4" />
             </span>
           </div>
-          <div className="text-2xl font-black text-amber-600 mt-2">{pendingCount}</div>
-          <p className="text-[11px] text-slate-400 mt-1">تنتظر قرار الاعتماد</p>
+          <div className="text-2xl font-black text-amber-600 dark:text-amber-400 mt-2">{pendingCount}</div>
+          <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-1">تنتظر قرار الاعتماد</p>
         </div>
 
         <div
           onClick={() => setStatusFilter('approved')}
           className={`p-4 rounded-2xl border transition cursor-pointer ${
             statusFilter === 'approved'
-              ? 'bg-emerald-50 border-emerald-400 ring-2 ring-emerald-200'
-              : 'bg-white border-slate-200 hover:border-emerald-300'
+              ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-400 dark:border-emerald-600 ring-2 ring-emerald-200 dark:ring-emerald-500/30'
+              : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 hover:border-emerald-300 dark:hover:border-emerald-600'
           }`}
         >
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-slate-600">طلبات مقبولة ومعتمدة</span>
-            <span className="w-7 h-7 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold text-xs">
+            <span className="text-xs font-bold text-slate-600 dark:text-slate-300">طلبات مقبولة ومعتمدة</span>
+            <span className="w-7 h-7 rounded-lg bg-emerald-100 dark:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 flex items-center justify-center font-bold text-xs">
               <CheckCircle2 className="w-4 h-4" />
             </span>
           </div>
-          <div className="text-2xl font-black text-emerald-600 mt-2">{approvedCount}</div>
-          <p className="text-[11px] text-slate-400 mt-1">تم تسليمها أو حجزها</p>
+          <div className="text-2xl font-black text-emerald-600 dark:text-emerald-400 mt-2">{approvedCount}</div>
+          <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-1">تم تسليمها أو حجزها</p>
         </div>
 
         <div
           onClick={() => setStatusFilter('rejected')}
           className={`p-4 rounded-2xl border transition cursor-pointer ${
             statusFilter === 'rejected'
-              ? 'bg-rose-50 border-rose-400 ring-2 ring-rose-200'
-              : 'bg-white border-slate-200 hover:border-rose-300'
+              ? 'bg-rose-50 dark:bg-rose-950/50 border-rose-400 dark:border-rose-600 ring-2 ring-rose-200 dark:ring-rose-500/30'
+              : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 hover:border-rose-300 dark:hover:border-rose-600'
           }`}
         >
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-slate-600">طلبات مرفوضة</span>
-            <span className="w-7 h-7 rounded-lg bg-rose-100 text-rose-700 flex items-center justify-center font-bold text-xs">
+            <span className="text-xs font-bold text-slate-600 dark:text-slate-300">طلبات مرفوضة</span>
+            <span className="w-7 h-7 rounded-lg bg-rose-100 dark:bg-rose-900/60 text-rose-700 dark:text-rose-300 flex items-center justify-center font-bold text-xs">
               <XCircle className="w-4 h-4" />
             </span>
           </div>
-          <div className="text-2xl font-black text-rose-600 mt-2">{rejectedCount}</div>
-          <p className="text-[11px] text-slate-400 mt-1">مع أسباب الرفض المسجلة</p>
+          <div className="text-2xl font-black text-rose-600 dark:text-rose-400 mt-2">{rejectedCount}</div>
+          <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-1">مع أسباب الرفض المسجلة</p>
         </div>
       </div>
 
       {/* Search & Filter bar */}
-      <div className="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm flex flex-col md:flex-row items-center justify-between gap-3 sm:gap-4">
+      <div className="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col md:flex-row items-center justify-between gap-3 sm:gap-4">
         <div className="relative w-full md:w-80">
-          <Search className="w-4 h-4 text-slate-400 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <Search className="w-4 h-4 text-slate-400 dark:text-slate-500 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="ابحث باسم الطالب، السجل المدني، عنوان الكتاب..."
-            className="w-full bg-slate-50 border border-slate-200 rounded-xl pr-10 pl-4 py-2.5 text-base sm:text-xs text-slate-900 focus:bg-white focus:ring-2 focus:ring-blue-500 outline-none"
+            className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl pr-10 pl-4 py-2.5 text-base sm:text-xs text-slate-900 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-900 focus:ring-2 focus:ring-blue-500 outline-none placeholder:text-slate-400 dark:placeholder:text-slate-500"
           />
         </div>
 
@@ -230,8 +230,8 @@ export const BorrowRequestsReviewModule: React.FC<BorrowRequestsReviewModuleProp
             onClick={() => setStatusFilter('all')}
             className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer whitespace-nowrap shrink-0 ${
               statusFilter === 'all'
-                ? 'bg-slate-900 text-white'
-                : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                ? 'bg-slate-900 dark:bg-blue-600 text-white'
+                : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
             }`}
           >
             جميع الطلبات ({requests.length})
@@ -241,7 +241,7 @@ export const BorrowRequestsReviewModule: React.FC<BorrowRequestsReviewModuleProp
             className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer whitespace-nowrap shrink-0 ${
               statusFilter === 'pending'
                 ? 'bg-amber-600 text-white'
-                : 'bg-amber-50 text-amber-700 hover:bg-amber-100'
+                : 'bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/60'
             }`}
           >
             قيد الانتظار ({pendingCount})
@@ -251,7 +251,7 @@ export const BorrowRequestsReviewModule: React.FC<BorrowRequestsReviewModuleProp
             className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer whitespace-nowrap shrink-0 ${
               statusFilter === 'approved'
                 ? 'bg-emerald-600 text-white'
-                : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                : 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/60'
             }`}
           >
             المقبولة ({approvedCount})
@@ -261,7 +261,7 @@ export const BorrowRequestsReviewModule: React.FC<BorrowRequestsReviewModuleProp
             className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer whitespace-nowrap shrink-0 ${
               statusFilter === 'rejected'
                 ? 'bg-rose-600 text-white'
-                : 'bg-rose-50 text-rose-700 hover:bg-rose-100'
+                : 'bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-900/60'
             }`}
           >
             المرفوضة ({rejectedCount})
@@ -272,10 +272,10 @@ export const BorrowRequestsReviewModule: React.FC<BorrowRequestsReviewModuleProp
       {/* Requests List */}
       <div className="space-y-3.5">
         {filteredRequests.length === 0 ? (
-          <div className="bg-white rounded-2xl p-12 border border-slate-200 text-center space-y-3">
-            <Inbox className="w-12 h-12 text-slate-300 mx-auto" />
-            <h3 className="text-sm font-bold text-slate-700">لا توجد طلبات استعارة مطابقة للبحث</h3>
-            <p className="text-xs text-slate-400">يمكنك تغيير الفلتر أو البحث عن اسم طالب آخر.</p>
+          <div className="bg-white dark:bg-slate-900 rounded-2xl p-12 border border-slate-200 dark:border-slate-800 text-center space-y-3">
+            <Inbox className="w-12 h-12 text-slate-300 dark:text-slate-600 mx-auto" />
+            <h3 className="text-sm font-bold text-slate-700 dark:text-slate-200">لا توجد طلبات استعارة مطابقة للبحث</h3>
+            <p className="text-xs text-slate-400 dark:text-slate-500">يمكنك تغيير الفلتر أو البحث عن اسم طالب آخر.</p>
           </div>
         ) : (
           filteredRequests.map((req) => {
@@ -283,7 +283,7 @@ export const BorrowRequestsReviewModule: React.FC<BorrowRequestsReviewModuleProp
             return (
               <div
                 key={req.id}
-                className="bg-white rounded-2xl p-5 border border-slate-200 shadow-xs hover:border-slate-300 transition flex flex-col md:flex-row items-start md:items-center justify-between gap-5"
+                className="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-xs hover:border-slate-300 dark:hover:border-slate-700 transition flex flex-col md:flex-row items-start md:items-center justify-between gap-5"
               >
                 {/* Info Left */}
                 <div className="flex items-start gap-4">
@@ -292,29 +292,29 @@ export const BorrowRequestsReviewModule: React.FC<BorrowRequestsReviewModuleProp
                       src={req.book_cover_url}
                       alt={req.book_title}
                       referrerPolicy="no-referrer"
-                      className="w-16 h-22 object-cover rounded-lg border border-slate-200 shrink-0 shadow-2xs"
+                      className="w-16 h-22 object-cover rounded-lg border border-slate-200 dark:border-slate-700 shrink-0 shadow-2xs"
                     />
                   ) : (
-                    <div className="w-16 h-22 bg-slate-100 rounded-lg flex items-center justify-center text-slate-400 shrink-0">
+                    <div className="w-16 h-22 bg-slate-100 dark:bg-slate-800 rounded-lg flex items-center justify-center text-slate-400 dark:text-slate-500 shrink-0">
                       <BookOpen className="w-6 h-6" />
                     </div>
                   )}
 
                   <div className="space-y-1.5">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className="text-xs font-mono font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded">
+                      <span className="text-xs font-mono font-bold text-slate-500 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded">
                         طلب #{req.id}
                       </span>
-                      <h3 className="text-base font-bold text-slate-900">{req.book_title}</h3>
+                      <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">{req.book_title}</h3>
                       <span
                         className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full ${
                           req.status === 'pending'
-                            ? 'bg-amber-100 text-amber-800'
+                            ? 'bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300'
                             : req.status === 'approved'
-                            ? 'bg-emerald-100 text-emerald-800'
+                            ? 'bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300'
                             : req.status === 'rejected'
-                            ? 'bg-rose-100 text-rose-800'
-                            : 'bg-slate-100 text-slate-700'
+                            ? 'bg-rose-100 dark:bg-rose-950/70 text-rose-800 dark:text-rose-300'
+                            : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300'
                         }`}
                       >
                         {req.status === 'pending' && 'قيد المراجعة'}
@@ -324,13 +324,13 @@ export const BorrowRequestsReviewModule: React.FC<BorrowRequestsReviewModuleProp
                       </span>
 
                       {req.loan_type === 'internal' ? (
-                        <span className="inline-flex items-center gap-1 bg-amber-50 text-amber-900 border border-amber-300 text-[10px] font-bold px-2 py-0.5 rounded-full">
-                          <School className="w-3 h-3 text-amber-600" />
+                        <span className="inline-flex items-center gap-1 bg-amber-50 dark:bg-amber-950/50 text-amber-900 dark:text-amber-200 border border-amber-300 dark:border-amber-800/70 text-[10px] font-bold px-2 py-0.5 rounded-full">
+                          <School className="w-3 h-3 text-amber-600 dark:text-amber-400" />
                           <span>استعارة داخلية (قاعة المكتبة)</span>
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1 bg-blue-50 text-blue-900 border border-blue-200 text-[10px] font-bold px-2 py-0.5 rounded-full">
-                          <Home className="w-3 h-3 text-blue-600" />
+                        <span className="inline-flex items-center gap-1 bg-blue-50 dark:bg-blue-950/50 text-blue-900 dark:text-blue-200 border border-blue-200 dark:border-blue-800/70 text-[10px] font-bold px-2 py-0.5 rounded-full">
+                          <Home className="w-3 h-3 text-blue-600 dark:text-blue-400" />
                           <span>استعارة خارجية (للمنزل)</span>
                         </span>
                       )}
@@ -338,89 +338,89 @@ export const BorrowRequestsReviewModule: React.FC<BorrowRequestsReviewModuleProp
                       {/* عدد النسخ - واضح ومميز */}
                       {copiesInfo.available > 0 ? (
                         <span
-                          className="inline-flex items-center gap-1.5 bg-emerald-50 text-emerald-800 border border-emerald-300/80 text-xs font-bold px-2.5 py-0.5 rounded-full shadow-2xs"
+                          className="inline-flex items-center gap-1.5 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300 border border-emerald-300/80 dark:border-emerald-800/70 text-xs font-bold px-2.5 py-0.5 rounded-full shadow-2xs"
                           title={`المتوفر للإعارة حالياً: ${copiesInfo.available} من أصل ${copiesInfo.total} نسخ`}
                         >
-                          <Layers className="w-3.5 h-3.5 text-emerald-600" />
+                          <Layers className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                           <span>
-                            النسخ المتوفرة: <strong className="font-mono text-emerald-950 font-black">{copiesInfo.available}</strong> من {copiesInfo.total}
+                            النسخ المتوفرة: <strong className="font-mono text-emerald-950 dark:text-emerald-200 font-black">{copiesInfo.available}</strong> من {copiesInfo.total}
                           </span>
                         </span>
                       ) : (
                         <span
-                          className="inline-flex items-center gap-1.5 bg-rose-50 text-rose-800 border border-rose-300 text-xs font-bold px-2.5 py-0.5 rounded-full shadow-2xs"
+                          className="inline-flex items-center gap-1.5 bg-rose-50 dark:bg-rose-950/50 text-rose-800 dark:text-rose-300 border border-rose-300 dark:border-rose-800/70 text-xs font-bold px-2.5 py-0.5 rounded-full shadow-2xs"
                           title={`جميع النسخ (${copiesInfo.total}) معارة أو غير متوفرة حالياً`}
                         >
-                          <AlertTriangle className="w-3.5 h-3.5 text-rose-600" />
+                          <AlertTriangle className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400" />
                           <span>
-                            نفدت النسخ: <strong className="font-mono text-rose-950 font-black">0</strong> من {copiesInfo.total} متوفرة
+                            نفدت النسخ: <strong className="font-mono text-rose-950 dark:text-rose-200 font-black">0</strong> من {copiesInfo.total} متوفرة
                           </span>
                         </span>
                       )}
 
                       {copiesInfo.shelf && (
-                        <span className="inline-flex items-center gap-1 bg-slate-100 text-slate-700 border border-slate-200 text-[11px] font-medium px-2 py-0.5 rounded-md">
-                          <MapPin className="w-3 h-3 text-slate-500" />
+                        <span className="inline-flex items-center gap-1 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 text-[11px] font-medium px-2 py-0.5 rounded-md">
+                          <MapPin className="w-3 h-3 text-slate-500 dark:text-slate-400" />
                           <span>الرف: {copiesInfo.shelf}</span>
                         </span>
                       )}
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                    <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
                       {req.book_author && <span>المؤلف: {req.book_author}</span>}
                       {req.book_barcode && (
                         <>
-                          <span className="text-slate-300">•</span>
-                          <span className="font-mono">الباركود/الكعب: <strong className="text-slate-700">{req.book_barcode}</strong></span>
+                          <span className="text-slate-300 dark:text-slate-600">•</span>
+                          <span className="font-mono">الباركود/الكعب: <strong className="text-slate-700 dark:text-slate-200">{req.book_barcode}</strong></span>
                         </>
                       )}
                     </div>
 
                   {/* Student Details */}
-                  <div className="flex flex-wrap items-center gap-3 pt-1 text-xs text-slate-700 bg-slate-50 p-2.5 rounded-xl border border-slate-200/60">
-                    <div className="flex items-center gap-1.5 font-bold text-blue-900">
-                      <User className="w-3.5 h-3.5 text-blue-600" />
+                  <div className="flex flex-wrap items-center gap-3 pt-1 text-xs text-slate-700 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/70 p-2.5 rounded-xl border border-slate-200/60 dark:border-slate-700">
+                    <div className="flex items-center gap-1.5 font-bold text-blue-900 dark:text-blue-300">
+                      <User className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
                       <span>{req.user_name}</span>
                     </div>
                     {req.user_grade && (
                       <>
-                        <span className="text-slate-400">|</span>
+                        <span className="text-slate-400 dark:text-slate-600">|</span>
                         <span>الصف: <strong>{req.user_grade}</strong></span>
                       </>
                     )}
                     {req.user_student_id && (
                       <>
-                        <span className="text-slate-400">|</span>
+                        <span className="text-slate-400 dark:text-slate-600">|</span>
                         <span className="flex items-center gap-1 font-mono">
-                          <span className="text-slate-500 font-sans">السجل المدني:</span>
-                          <strong className="text-slate-800">{req.user_student_id}</strong>
+                          <span className="text-slate-500 dark:text-slate-400 font-sans">السجل المدني:</span>
+                          <strong className="text-slate-800 dark:text-slate-100">{req.user_student_id}</strong>
                         </span>
                       </>
                     )}
                     {req.user_phone && (
                       <>
-                        <span className="text-slate-400">|</span>
+                        <span className="text-slate-400 dark:text-slate-600">|</span>
                         <span className="flex items-center gap-1 font-mono">
-                          <span className="text-slate-500 font-sans">رقم الجوال:</span>
-                          <strong className="text-slate-800">{req.user_phone}</strong>
+                          <span className="text-slate-500 dark:text-slate-400 font-sans">رقم الجوال:</span>
+                          <strong className="text-slate-800 dark:text-slate-100">{req.user_phone}</strong>
                         </span>
                       </>
                     )}
                   </div>
 
                   {req.notes && (
-                    <p className="text-xs text-amber-800 bg-amber-50 p-2 rounded-lg border border-amber-200/60">
+                    <p className="text-xs text-amber-800 dark:text-amber-200 bg-amber-50 dark:bg-amber-950/40 p-2 rounded-lg border border-amber-200/60 dark:border-amber-800/60">
                       <strong>ملاحظة الطالب:</strong> {req.notes}
                     </p>
                   )}
 
                   {req.reject_reason && (
-                    <p className="text-xs text-rose-800 bg-rose-50 p-2 rounded-lg border border-rose-200/60">
+                    <p className="text-xs text-rose-800 dark:text-rose-200 bg-rose-50 dark:bg-rose-950/40 p-2 rounded-lg border border-rose-200/60 dark:border-rose-800/60">
                       <strong>سبب الرفض:</strong> {req.reject_reason}
                     </p>
                   )}
 
-                  <div className="text-[11px] text-slate-400 flex items-center gap-1.5">
+                  <div className="text-[11px] text-slate-400 dark:text-slate-500 flex items-center gap-1.5">
                     <Calendar className="w-3 h-3" />
                     <span>تاريخ تقديم الطلب: {new Date(req.request_date).toLocaleString('ar-SA')}</span>
                     {req.processed_by && (
@@ -431,13 +431,13 @@ export const BorrowRequestsReviewModule: React.FC<BorrowRequestsReviewModuleProp
               </div>
 
               {/* Actions Right */}
-              <div className="flex flex-wrap items-center gap-2 w-full md:w-auto md:self-center shrink-0 pt-2 md:pt-0 border-t border-slate-100 md:border-t-0">
+              <div className="flex flex-wrap items-center gap-2 w-full md:w-auto md:self-center shrink-0 pt-2 md:pt-0 border-t border-slate-100 dark:border-slate-800 md:border-t-0">
                 {req.status === 'pending' ? (
                   <>
                     <button
                       onClick={() => openApproveModal(req)}
                       disabled={actionLoading === req.id}
-                      className="flex-1 md:flex-initial justify-center bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-4 py-2.5 rounded-xl transition flex items-center gap-1.5 shadow-xs cursor-pointer disabled:bg-slate-300"
+                      className="flex-1 md:flex-initial justify-center bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-4 py-2.5 rounded-xl transition flex items-center gap-1.5 shadow-xs cursor-pointer disabled:bg-slate-300 dark:disabled:bg-slate-700"
                     >
                       <CheckCircle2 className="w-4 h-4" />
                       <span>قبول الطلب</span>
@@ -445,14 +445,14 @@ export const BorrowRequestsReviewModule: React.FC<BorrowRequestsReviewModuleProp
                     <button
                       onClick={() => setRejectModalReq(req)}
                       disabled={actionLoading === req.id}
-                      className="flex-1 md:flex-initial justify-center bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold px-4 py-2.5 rounded-xl transition flex items-center gap-1.5 cursor-pointer"
+                      className="flex-1 md:flex-initial justify-center bg-rose-50 dark:bg-rose-950/50 hover:bg-rose-100 dark:hover:bg-rose-900/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800/70 text-xs font-bold px-4 py-2.5 rounded-xl transition flex items-center gap-1.5 cursor-pointer"
                     >
                       <XCircle className="w-4 h-4" />
                       <span>رفض الطلب</span>
                     </button>
                   </>
                 ) : (
-                  <span className="text-xs text-slate-400 italic">
+                  <span className="text-xs text-slate-400 dark:text-slate-500 italic">
                     تمت معالجة هذا الطلب
                   </span>
                 )}
@@ -467,22 +467,22 @@ export const BorrowRequestsReviewModule: React.FC<BorrowRequestsReviewModuleProp
       {loanDaysModal && (() => {
         const modalCopies = getBookCopiesInfo(loanDaysModal);
         return (
-          <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
-            <div className="bg-white rounded-t-3xl sm:rounded-2xl max-w-md w-full p-4 sm:p-6 shadow-xl border border-slate-200 space-y-4 animate-in slide-in-from-bottom sm:slide-in-from-bottom-0 sm:zoom-in-95 duration-200 max-h-[92vh] overflow-y-auto overscroll-contain safe-bottom">
+          <div className="fixed inset-0 z-50 bg-slate-900/60 dark:bg-slate-950/75 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+            <div className="bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-2xl max-w-md w-full p-4 sm:p-6 shadow-xl border border-slate-200 dark:border-slate-800 space-y-4 animate-in slide-in-from-bottom sm:slide-in-from-bottom-0 sm:zoom-in-95 duration-200 max-h-[92vh] overflow-y-auto overscroll-contain safe-bottom text-slate-900 dark:text-slate-100">
               <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2 text-emerald-600">
+                <div className="flex items-center gap-2 text-emerald-600 dark:text-emerald-400">
                   <CheckCircle2 className="w-5 h-5" />
-                  <h3 className="text-base font-bold text-slate-900">اعتماد طلب الاستعارة وتحديد المدة</h3>
+                  <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">اعتماد طلب الاستعارة وتحديد المدة</h3>
                 </div>
                 <button
                   onClick={() => setLoanDaysModal(null)}
-                  className="text-slate-400 hover:text-slate-600 w-8 h-8 flex items-center justify-center rounded-full hover:bg-slate-100 text-base cursor-pointer"
+                  className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 w-8 h-8 flex items-center justify-center rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 text-base cursor-pointer"
                 >
                   ✕
                 </button>
               </div>
-              <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-200 text-xs flex flex-wrap items-center gap-3 text-slate-700">
-                <span className="font-bold text-blue-900">{loanDaysModal.user_name}</span>
+              <div className="bg-slate-50 dark:bg-slate-800/70 p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs flex flex-wrap items-center gap-3 text-slate-700 dark:text-slate-300">
+                <span className="font-bold text-blue-900 dark:text-blue-300">{loanDaysModal.user_name}</span>
                 {loanDaysModal.user_grade && <span>الصف: <strong>{loanDaysModal.user_grade}</strong></span>}
                 {loanDaysModal.user_student_id && (
                   <span className="font-mono">السجل المدني: <strong>{loanDaysModal.user_student_id}</strong></span>
@@ -493,30 +493,30 @@ export const BorrowRequestsReviewModule: React.FC<BorrowRequestsReviewModuleProp
               </div>
 
               {/* Book & Copies Info Box */}
-              <div className="bg-slate-50 p-3 rounded-2xl border border-slate-200 space-y-2">
+              <div className="bg-slate-50 dark:bg-slate-800/70 p-3 rounded-2xl border border-slate-200 dark:border-slate-700 space-y-2">
                 <div className="flex items-center justify-between text-xs">
-                  <span className="text-slate-600 font-medium">حالة النسخ في المكتبة:</span>
+                  <span className="text-slate-600 dark:text-slate-300 font-medium">حالة النسخ في المكتبة:</span>
                   {modalCopies.available > 0 ? (
-                    <span className="inline-flex items-center gap-1 font-bold text-emerald-800 bg-emerald-100/80 px-2.5 py-0.5 rounded-lg border border-emerald-300">
-                      <Layers className="w-3.5 h-3.5 text-emerald-700" />
+                    <span className="inline-flex items-center gap-1 font-bold text-emerald-800 dark:text-emerald-300 bg-emerald-100/80 dark:bg-emerald-950/60 px-2.5 py-0.5 rounded-lg border border-emerald-300 dark:border-emerald-800/70">
+                      <Layers className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" />
                       <span>متوفر {modalCopies.available} من أصل {modalCopies.total} نسخ</span>
                     </span>
                   ) : (
-                    <span className="inline-flex items-center gap-1 font-bold text-rose-800 bg-rose-100/90 px-2.5 py-0.5 rounded-lg border border-rose-300 animate-pulse">
-                      <AlertTriangle className="w-3.5 h-3.5 text-rose-700" />
+                    <span className="inline-flex items-center gap-1 font-bold text-rose-800 dark:text-rose-300 bg-rose-100/90 dark:bg-rose-950/60 px-2.5 py-0.5 rounded-lg border border-rose-300 dark:border-rose-800/70 animate-pulse">
+                      <AlertTriangle className="w-3.5 h-3.5 text-rose-700 dark:text-rose-400" />
                       <span>نفدت النسخ (0 من {modalCopies.total} متوفرة)</span>
                     </span>
                   )}
                 </div>
                 {modalCopies.shelf && (
-                  <div className="flex items-center gap-1.5 text-xs text-slate-600">
+                  <div className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300">
                     <MapPin className="w-3.5 h-3.5 text-slate-400" />
                     <span>موقع الرف: <strong>{modalCopies.shelf}</strong></span>
                   </div>
                 )}
                 {modalCopies.available === 0 && (
-                  <div className="p-2 bg-rose-50 border border-rose-200 rounded-xl text-rose-800 text-[11px] font-bold flex items-center gap-1.5">
-                    <AlertCircle className="w-3.5 h-3.5 text-rose-600 shrink-0" />
+                  <div className="p-2 bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800/70 rounded-xl text-rose-800 dark:text-rose-200 text-[11px] font-bold flex items-center gap-1.5">
+                    <AlertCircle className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400 shrink-0" />
                     <span>تنبيه: جميع نسخ هذا الكتاب معارة حالياً.</span>
                   </div>
                 )}
@@ -524,7 +524,7 @@ export const BorrowRequestsReviewModule: React.FC<BorrowRequestsReviewModuleProp
 
             {/* Loan Type Choice */}
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1.5">نوع الاستعارة المعتمدة:</label>
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">نوع الاستعارة المعتمدة:</label>
               <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
@@ -535,13 +535,13 @@ export const BorrowRequestsReviewModule: React.FC<BorrowRequestsReviewModuleProp
                   className={`p-2.5 rounded-xl border text-right transition cursor-pointer flex items-center gap-2 ${
                     approvalLoanType === 'external'
                       ? 'bg-blue-600 text-white border-blue-600 shadow-2xs font-bold'
-                      : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                      : 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700'
                   }`}
                 >
                   <Home className="w-4 h-4 shrink-0" />
                   <div>
                     <span className="text-xs block">استعارة خارجية</span>
-                    <span className={`text-[10px] block ${approvalLoanType === 'external' ? 'text-blue-100' : 'text-slate-500'}`}>
+                    <span className={`text-[10px] block ${approvalLoanType === 'external' ? 'text-blue-100' : 'text-slate-500 dark:text-slate-400'}`}>
                       للمنزل (أيام محددة)
                     </span>
                   </div>
@@ -556,13 +556,13 @@ export const BorrowRequestsReviewModule: React.FC<BorrowRequestsReviewModuleProp
                   className={`p-2.5 rounded-xl border text-right transition cursor-pointer flex items-center gap-2 ${
                     approvalLoanType === 'internal'
                       ? 'bg-amber-600 text-white border-amber-600 shadow-2xs font-bold'
-                      : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                      : 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700'
                   }`}
                 >
                   <School className="w-4 h-4 shrink-0" />
                   <div>
                     <span className="text-xs block">استعارة داخلية</span>
-                    <span className={`text-[10px] block ${approvalLoanType === 'internal' ? 'text-amber-100' : 'text-slate-500'}`}>
+                    <span className={`text-[10px] block ${approvalLoanType === 'internal' ? 'text-amber-100' : 'text-slate-500 dark:text-slate-400'}`}>
                       قاعة المكتبة (نفس اليوم)
                     </span>
                   </div>
@@ -571,8 +571,8 @@ export const BorrowRequestsReviewModule: React.FC<BorrowRequestsReviewModuleProp
             </div>
 
             {/* Duration Selector for Approved Loan */}
-            <div className="bg-slate-50 p-3.5 rounded-2xl border border-slate-200 space-y-2.5">
-              <label className="block text-xs font-bold text-slate-800">
+            <div className="bg-slate-50 dark:bg-slate-800/70 p-3.5 rounded-2xl border border-slate-200 dark:border-slate-700 space-y-2.5">
+              <label className="block text-xs font-bold text-slate-800 dark:text-slate-200">
                 {approvalLoanType === 'internal' ? 'مدة الاستعارة الداخلية المعتمدة:' : 'مدة الإعارة الخارجية المعتمدة:'}
               </label>
 
@@ -594,7 +594,7 @@ export const BorrowRequestsReviewModule: React.FC<BorrowRequestsReviewModuleProp
                       className={`py-2 px-1 text-xs font-bold rounded-xl border transition cursor-pointer text-center ${
                         !isCustomDays && selectedDays === item.days
                           ? 'bg-amber-600 text-white border-amber-600 shadow-2xs'
-                          : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                          : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800'
                       }`}
                     >
                       {item.label}
@@ -609,8 +609,8 @@ export const BorrowRequestsReviewModule: React.FC<BorrowRequestsReviewModuleProp
                     }}
                     className={`py-2 px-1 text-xs font-bold rounded-xl border transition cursor-pointer text-center ${
                       isCustomDays
-                        ? 'bg-amber-600 text-white border-amber-600 shadow-2xs ring-2 ring-amber-200'
-                        : 'bg-white border-dashed border-amber-300 text-amber-800 hover:bg-amber-50'
+                        ? 'bg-amber-600 text-white border-amber-600 shadow-2xs ring-2 ring-amber-200 dark:ring-amber-500/40'
+                        : 'bg-white dark:bg-slate-900 border-dashed border-amber-300 dark:border-amber-700 text-amber-800 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-950/40'
                     }`}
                   >
                     مدة محددة ✍️
@@ -634,7 +634,7 @@ export const BorrowRequestsReviewModule: React.FC<BorrowRequestsReviewModuleProp
                       className={`py-2 px-1 text-xs font-bold rounded-xl border transition cursor-pointer text-center ${
                         !isCustomDays && selectedDays === item.days
                           ? 'bg-blue-600 text-white border-blue-600 shadow-2xs'
-                          : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                          : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800'
                       }`}
                     >
                       {item.label}
@@ -649,8 +649,8 @@ export const BorrowRequestsReviewModule: React.FC<BorrowRequestsReviewModuleProp
                     }}
                     className={`py-2 px-1 text-xs font-bold rounded-xl border transition cursor-pointer text-center ${
                       isCustomDays
-                        ? 'bg-blue-600 text-white border-blue-600 shadow-2xs ring-2 ring-blue-200'
-                        : 'bg-white border-dashed border-blue-300 text-blue-800 hover:bg-blue-50'
+                        ? 'bg-blue-600 text-white border-blue-600 shadow-2xs ring-2 ring-blue-200 dark:ring-blue-500/40'
+                        : 'bg-white dark:bg-slate-900 border-dashed border-blue-300 dark:border-blue-700 text-blue-800 dark:text-blue-300 hover:bg-blue-50 dark:hover:bg-blue-950/40'
                     }`}
                   >
                     مدة محددة ✍️
@@ -660,10 +660,10 @@ export const BorrowRequestsReviewModule: React.FC<BorrowRequestsReviewModuleProp
 
               {/* Custom Number Input */}
               {isCustomDays && (
-                <div className="bg-white p-3 rounded-xl border-2 border-amber-300 space-y-1.5 animate-in fade-in duration-150">
-                  <div className="flex items-center justify-between text-xs font-bold text-slate-700">
+                <div className="bg-white dark:bg-slate-900 p-3 rounded-xl border-2 border-amber-300 dark:border-amber-700 space-y-1.5 animate-in fade-in duration-150">
+                  <div className="flex items-center justify-between text-xs font-bold text-slate-700 dark:text-slate-200">
                     <span>اكتب عدد الأيام يدوياً:</span>
-                    <span className="text-[10px] text-amber-800 bg-amber-50 px-2 py-0.5 rounded border border-amber-200 font-mono">
+                    <span className="text-[10px] text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/50 px-2 py-0.5 rounded border border-amber-200 dark:border-amber-800 font-mono">
                       {parseInt(customDaysValue, 10) === 0 ? 'نفس اليوم' : `${parseInt(customDaysValue, 10) || 0} يوم`}
                     </span>
                   </div>
@@ -675,7 +675,7 @@ export const BorrowRequestsReviewModule: React.FC<BorrowRequestsReviewModuleProp
                         const cur = parseInt(customDaysValue, 10) || min;
                         setCustomDaysValue(Math.max(min, cur - 1).toString());
                       }}
-                      className="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold flex items-center justify-center transition cursor-pointer"
+                      className="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 font-bold flex items-center justify-center transition cursor-pointer"
                     >
                       -
                     </button>
@@ -686,7 +686,7 @@ export const BorrowRequestsReviewModule: React.FC<BorrowRequestsReviewModuleProp
                       value={customDaysValue}
                       onChange={(e) => setCustomDaysValue(e.target.value)}
                       placeholder={approvalLoanType === 'internal' ? '0 لنفس اليوم، أو اكتب الأيام' : 'مثال: 10'}
-                      className="flex-1 text-center font-bold font-mono py-1.5 px-3 border border-slate-300 rounded-lg text-xs outline-none focus:ring-2 focus:ring-blue-500"
+                      className="flex-1 text-center font-bold font-mono py-1.5 px-3 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 rounded-lg text-xs outline-none focus:ring-2 focus:ring-blue-500"
                     />
                     <button
                       type="button"
@@ -694,7 +694,7 @@ export const BorrowRequestsReviewModule: React.FC<BorrowRequestsReviewModuleProp
                         const cur = parseInt(customDaysValue, 10) || 0;
                         setCustomDaysValue((cur + 1).toString());
                       }}
-                      className="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold flex items-center justify-center transition cursor-pointer"
+                      className="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 font-bold flex items-center justify-center transition cursor-pointer"
                     >
                       +
                     </button>
@@ -703,17 +703,17 @@ export const BorrowRequestsReviewModule: React.FC<BorrowRequestsReviewModuleProp
               )}
             </div>
 
-            <div className="bg-emerald-50 p-3 rounded-xl border border-emerald-200 text-emerald-800 text-xs flex items-start gap-2">
-              <Check className="w-4 h-4 shrink-0 mt-0.5 text-emerald-600" />
+            <div className="bg-emerald-50 dark:bg-emerald-950/40 p-3 rounded-xl border border-emerald-200 dark:border-emerald-800/70 text-emerald-800 dark:text-emerald-200 text-xs flex items-start gap-2">
+              <Check className="w-4 h-4 shrink-0 mt-0.5 text-emerald-600 dark:text-emerald-400" />
               <span>
                 سيتم خصم نسخة واحدة من الفهرس تلقائياً وإصدار موعد استرجاع وتنبيه الطالب بالتوجه لاستلام الكتاب.
               </span>
             </div>
 
-            <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
+            <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
               <button
                 onClick={() => setLoanDaysModal(null)}
-                className="text-xs text-slate-600 hover:text-slate-900 px-4 py-2 rounded-lg border border-slate-200 hover:bg-slate-50 cursor-pointer"
+                className="text-xs text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white px-4 py-2 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
               >
                 إلغاء
               </button>
@@ -733,21 +733,21 @@ export const BorrowRequestsReviewModule: React.FC<BorrowRequestsReviewModuleProp
 
       {/* Reject Modal */}
       {rejectModalReq && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
-          <div className="bg-white rounded-t-3xl sm:rounded-2xl max-w-md w-full p-4 sm:p-6 shadow-xl border border-slate-200 space-y-4 animate-in slide-in-from-bottom sm:slide-in-from-bottom-0 sm:zoom-in-95 duration-200 max-h-[92vh] overflow-y-auto overscroll-contain safe-bottom">
+        <div className="fixed inset-0 z-50 bg-slate-900/60 dark:bg-slate-950/75 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <div className="bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-2xl max-w-md w-full p-4 sm:p-6 shadow-xl border border-slate-200 dark:border-slate-800 space-y-4 animate-in slide-in-from-bottom sm:slide-in-from-bottom-0 sm:zoom-in-95 duration-200 max-h-[92vh] overflow-y-auto overscroll-contain safe-bottom text-slate-900 dark:text-slate-100">
             <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2 text-rose-600">
+              <div className="flex items-center gap-2 text-rose-600 dark:text-rose-400">
                 <XCircle className="w-5 h-5" />
-                <h3 className="text-base font-bold text-slate-900">رفض طلب الاستعارة</h3>
+                <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">رفض طلب الاستعارة</h3>
               </div>
               <button
                 onClick={() => setRejectModalReq(null)}
-                className="text-slate-400 hover:text-slate-600 w-8 h-8 flex items-center justify-center rounded-full hover:bg-slate-100 text-base cursor-pointer"
+                className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 w-8 h-8 flex items-center justify-center rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 text-base cursor-pointer"
               >
                 ✕
               </button>
             </div>
-            <p className="text-xs text-slate-600">
+            <p className="text-xs text-slate-600 dark:text-slate-300">
               أنت بصدد رفض طلب استعارة كتاب <strong>"{rejectModalReq.book_title}"</strong> للطالب{' '}
               <strong>"{rejectModalReq.user_name}"</strong>. يرجى تحديد سبب الرفض ليظهر للطالب:
             </p>
@@ -755,14 +755,14 @@ export const BorrowRequestsReviewModule: React.FC<BorrowRequestsReviewModuleProp
             {(() => {
               const rejectCopies = getBookCopiesInfo(rejectModalReq);
               return (
-                <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-200 text-xs flex items-center justify-between">
-                  <span className="text-slate-500 font-medium">حالة النسخ لهذا الكتاب:</span>
+                <div className="bg-slate-50 dark:bg-slate-800/70 p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs flex items-center justify-between">
+                  <span className="text-slate-500 dark:text-slate-400 font-medium">حالة النسخ لهذا الكتاب:</span>
                   {rejectCopies.available > 0 ? (
-                    <span className="font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
+                    <span className="font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 px-2 py-0.5 rounded border border-emerald-200 dark:border-emerald-800/70">
                       متوفر {rejectCopies.available} من أصل {rejectCopies.total} نسخ
                     </span>
                   ) : (
-                    <span className="font-bold text-rose-700 bg-rose-50 px-2 py-0.5 rounded border border-rose-200">
+                    <span className="font-bold text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/60 px-2 py-0.5 rounded border border-rose-200 dark:border-rose-800/70">
                       نفدت النسخ بالكامل (0 من {rejectCopies.total})
                     </span>
                   )}
@@ -779,7 +779,7 @@ export const BorrowRequestsReviewModule: React.FC<BorrowRequestsReviewModuleProp
               ].map((reason) => (
                 <label
                   key={reason}
-                  className="flex items-center gap-2.5 p-2.5 rounded-lg border border-slate-200 hover:bg-slate-50 cursor-pointer"
+                  className="flex items-center gap-2.5 p-2.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
                 >
                   <input
                     type="radio"
@@ -789,7 +789,7 @@ export const BorrowRequestsReviewModule: React.FC<BorrowRequestsReviewModuleProp
                     onChange={(e) => setRejectReason(e.target.value)}
                     className="text-rose-600"
                   />
-                  <span className="text-slate-700">{reason}</span>
+                  <span className="text-slate-700 dark:text-slate-200">{reason}</span>
                 </label>
               ))}
 
@@ -799,15 +799,15 @@ export const BorrowRequestsReviewModule: React.FC<BorrowRequestsReviewModuleProp
                   placeholder="أو اكتب سبباً مخصصاً..."
                   value={rejectReason}
                   onChange={(e) => setRejectReason(e.target.value)}
-                  className="w-full bg-slate-50 border border-slate-300 rounded-lg p-2.5 text-base sm:text-xs text-slate-800 outline-none focus:bg-white focus:ring-2 focus:ring-rose-500"
+                  className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg p-2.5 text-base sm:text-xs text-slate-800 dark:text-slate-100 outline-none focus:bg-white dark:focus:bg-slate-900 focus:ring-2 focus:ring-rose-500 placeholder:text-slate-400 dark:placeholder:text-slate-500"
                 />
               </div>
             </div>
 
-            <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
+            <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
               <button
                 onClick={() => setRejectModalReq(null)}
-                className="text-xs text-slate-600 hover:text-slate-900 px-4 py-2 rounded-lg border border-slate-200 hover:bg-slate-50 cursor-pointer"
+                className="text-xs text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white px-4 py-2 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
               >
                 إلغاء
               </button>

@@ -761,27 +761,27 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
   return (
     <div className="space-y-6">
       {/* Top Banner */}
-      <div className="bg-white rounded-2xl p-4 sm:p-6 border border-slate-200 shadow-sm flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
+      <div className="bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-6 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2 text-blue-600 mb-1">
+          <div className="flex items-center gap-2 text-blue-600 dark:text-blue-400 mb-1">
             <ArrowLeftRight className="w-5 h-5" />
             <span className="text-xs font-bold uppercase tracking-wider">مكتبة ثانوية الفيصل - التداول والإعارة المباشرة</span>
           </div>
-          <h2 className="text-lg sm:text-xl font-bold text-slate-900">مكتب إعارة واسترجاع كتب المدرسة</h2>
-          <p className="text-xs text-slate-500">
+          <h2 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-slate-100">مكتب إعارة واسترجاع كتب المدرسة</h2>
+          <p className="text-xs text-slate-500 dark:text-slate-400">
             تنفيذ عمليات الإعارة المباشرة للطلاب، إرجاع الكتب المستلمة، وتمديد فترات الاستعارة.
           </p>
         </div>
 
         {/* Sub-tabs switch */}
-        <div className="flex items-center p-1 bg-slate-100 rounded-xl border border-slate-200 text-xs font-semibold overflow-x-auto scrollbar-none w-full lg:w-auto">
+        <div className="flex items-center p-1 bg-slate-100 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold overflow-x-auto scrollbar-none w-full lg:w-auto">
           <button
             id="subtab-checkout"
             onClick={() => setActiveSubTab('checkout')}
             className={`flex items-center gap-1.5 px-3.5 sm:px-4 py-2 rounded-lg transition whitespace-nowrap shrink-0 cursor-pointer ${
               activeSubTab === 'checkout'
-                ? 'bg-white text-blue-700 shadow-sm font-bold'
-                : 'text-slate-600 hover:text-slate-900'
+                ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-400 shadow-sm font-bold'
+                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
             }`}
           >
             <BookCheck className="w-4 h-4" />
@@ -792,8 +792,8 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
             onClick={() => setActiveSubTab('checkin')}
             className={`flex items-center gap-1.5 px-3.5 sm:px-4 py-2 rounded-lg transition whitespace-nowrap shrink-0 cursor-pointer ${
               activeSubTab === 'checkin'
-                ? 'bg-white text-blue-700 shadow-sm font-bold'
-                : 'text-slate-600 hover:text-slate-900'
+                ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-400 shadow-sm font-bold'
+                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
             }`}
           >
             <ArrowLeftRight className="w-4 h-4" />
@@ -804,8 +804,8 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
             onClick={() => setActiveSubTab('active_list')}
             className={`flex items-center gap-1.5 px-3.5 sm:px-4 py-2 rounded-lg transition whitespace-nowrap shrink-0 cursor-pointer ${
               activeSubTab === 'active_list'
-                ? 'bg-white text-blue-700 shadow-sm font-bold'
-                : 'text-slate-600 hover:text-slate-900'
+                ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-400 shadow-sm font-bold'
+                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
             }`}
           >
             <Clock className="w-4 h-4" />
@@ -820,14 +820,14 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
           id="banner-circ-offline"
           className={`p-4 rounded-2xl border flex flex-col md:flex-row items-start md:items-center justify-between gap-4 transition-all shadow-xs ${
             !isOnline
-              ? 'bg-rose-50/90 border-rose-300 text-rose-950'
-              : 'bg-amber-50/90 border-amber-300 text-amber-950'
+              ? 'bg-rose-50/90 dark:bg-rose-950/50 border-rose-300 dark:border-rose-800 text-rose-950 dark:text-rose-200'
+              : 'bg-amber-50/90 dark:bg-amber-950/50 border-amber-300 dark:border-amber-800 text-amber-950 dark:text-amber-200'
           }`}
         >
           <div className="flex items-start gap-3">
             <div
               className={`p-2.5 rounded-xl shrink-0 ${
-                !isOnline ? 'bg-rose-100 text-rose-600' : 'bg-amber-100 text-amber-700'
+                !isOnline ? 'bg-rose-100 dark:bg-rose-900/60 text-rose-600 dark:text-rose-300' : 'bg-amber-100 dark:bg-amber-900/60 text-amber-700 dark:text-amber-300'
               }`}
             >
               <WifiOff className="w-5 h-5" />
@@ -841,13 +841,13 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
                 </span>
                 <span
                   className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full ${
-                    !isOnline ? 'bg-rose-200 text-rose-900' : 'bg-amber-200 text-amber-900'
+                    !isOnline ? 'bg-rose-200 dark:bg-rose-900 text-rose-900 dark:text-rose-200' : 'bg-amber-200 dark:bg-amber-900 text-amber-900 dark:text-amber-200'
                   }`}
                 >
                   {offlineQueue.length} إعارات مؤجلة
                 </span>
               </div>
-              <p className="text-xs text-slate-600 mt-1 leading-relaxed">
+              <p className="text-xs text-slate-600 dark:text-slate-300 mt-1 leading-relaxed">
                 {!isOnline
                   ? 'لا تتوقف عن خدمة الطلاب! الإعارات الجديدة تُحفظ بأمان في ذاكرة الجهاز المشفرة محلياً، وسترتفع تلقائياً إلى الخادم فور استعادة الاتصال.'
                   : `تم تسجيل ${offlineQueue.length} عملية إعارة محلياً أثناء انقطاع سابق للشبكة. يمكنك الضغط على زر المزامنة الآن لترحيلها لقاعدة البيانات.`}
@@ -877,21 +877,21 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
         <div
           className={`p-4 rounded-xl flex items-center justify-between border text-sm animate-in fade-in duration-200 ${
             actionMessage.type === 'success'
-              ? 'bg-emerald-50 text-emerald-900 border-emerald-200'
-              : 'bg-rose-50 text-rose-900 border-rose-200'
+              ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-900 dark:text-emerald-200 border-emerald-200 dark:border-emerald-800'
+              : 'bg-rose-50 dark:bg-rose-950/50 text-rose-900 dark:text-rose-200 border-rose-200 dark:border-rose-800'
           }`}
         >
           <div className="flex items-center gap-2">
             {actionMessage.type === 'success' ? (
-              <CheckCircle className="w-5 h-5 text-emerald-600 shrink-0" />
+              <CheckCircle className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0" />
             ) : (
-              <AlertCircle className="w-5 h-5 text-rose-600 shrink-0" />
+              <AlertCircle className="w-5 h-5 text-rose-600 dark:text-rose-400 shrink-0" />
             )}
             <span>{actionMessage.text}</span>
           </div>
           <button
             onClick={() => setActionMessage(null)}
-            className="text-xs font-semibold hover:opacity-75 px-2"
+            className="text-xs font-semibold hover:opacity-75 px-2 cursor-pointer"
           >
             إغلاق
           </button>
@@ -901,19 +901,19 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
       {/* 1. CHECKOUT TAB */}
       {activeSubTab === 'checkout' && (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <div className="lg:col-span-2 bg-white rounded-2xl p-6 border border-slate-200 shadow-sm space-y-6">
-            <h3 className="text-base font-bold text-slate-800 flex items-center gap-2 border-b border-slate-100 pb-3">
-              <BookCheck className="w-5 h-5 text-blue-600" />
+          <div className="lg:col-span-2 bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm space-y-6">
+            <h3 className="text-base font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2 border-b border-slate-100 dark:border-slate-800 pb-3">
+              <BookCheck className="w-5 h-5 text-blue-600 dark:text-blue-400" />
               <span>تسجيل إعارة كتاب لطالب أو معلم</span>
             </h3>
 
             <form onSubmit={handleIssueBook} className="space-y-5">
               {/* Book Selection / Title or Number */}
               <div ref={bookContainerRef} className="relative">
-                <label className="block text-xs font-bold text-slate-700 mb-1.5 flex items-center justify-between">
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5 flex items-center justify-between">
                   <span>اسم الكتاب أو رقمه أو الرقم المعياري (ISBN) *</span>
                   {isBookDropdownOpen && matchingBooks.length > 0 && (
-                    <span className="text-[11px] text-blue-600 font-medium">
+                    <span className="text-[11px] text-blue-600 dark:text-blue-400 font-medium">
                       {matchingBooks.length} كتاب مطابق
                     </span>
                   )}
@@ -932,7 +932,7 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
                     }}
                     onKeyDown={handleBookKeyDown}
                     placeholder="اكتب اسم الكتاب أو رقمه لتظهر لك الخيارات المنسدلة..."
-                    className="w-full bg-slate-50 border border-slate-300 rounded-xl px-4 py-2.5 pe-16 text-sm text-slate-900 focus:bg-white focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition"
+                    className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-4 py-2.5 pe-16 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:bg-white dark:focus:bg-slate-800 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition"
                     required
                     autoComplete="off"
                   />
@@ -946,7 +946,7 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
                           setIsBookDropdownOpen(true);
                           setHighlightedIndex(-1);
                         }}
-                        className="p-1 hover:bg-slate-200 rounded-md text-slate-400 hover:text-slate-600 transition cursor-pointer"
+                        className="p-1 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-md text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition cursor-pointer"
                         title="مسح الحقل"
                       >
                         <X className="w-3.5 h-3.5" />
@@ -955,10 +955,10 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
                     <button
                       type="button"
                       onClick={() => setIsBookDropdownOpen((prev) => !prev)}
-                      className="p-1 hover:bg-slate-200 rounded-md text-slate-400 hover:text-slate-700 transition cursor-pointer"
+                      className="p-1 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-md text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition cursor-pointer"
                       title="عرض قائمة الكتب المنسدلة"
                     >
-                      <ChevronDown className={`w-4 h-4 transition-transform duration-200 ${isBookDropdownOpen ? 'rotate-180 text-blue-600' : ''}`} />
+                      <ChevronDown className={`w-4 h-4 transition-transform duration-200 ${isBookDropdownOpen ? 'rotate-180 text-blue-600 dark:text-blue-400' : ''}`} />
                     </button>
                   </div>
                 </div>
@@ -967,7 +967,7 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
                 {isBookDropdownOpen && (
                   <div
                     id="dropdown-circ-books"
-                    className="absolute z-30 left-0 right-0 top-full mt-1.5 bg-white border border-slate-200 rounded-xl shadow-2xl max-h-72 overflow-y-auto divide-y divide-slate-100"
+                    className="absolute z-30 left-0 right-0 top-full mt-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-2xl max-h-72 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800"
                   >
                     {matchingBooks.length > 0 ? (
                       matchingBooks.map((b, index) => {
@@ -986,25 +986,25 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
                             onMouseEnter={() => setHighlightedIndex(index)}
                             className={`w-full text-right px-4 py-3 transition flex items-center justify-between gap-3 text-xs cursor-pointer ${
                               isHighlighted || isSelected
-                                ? 'bg-blue-50/90 text-blue-950'
-                                : 'hover:bg-slate-50 text-slate-800'
+                                ? 'bg-blue-50/90 dark:bg-blue-950/60 text-blue-950 dark:text-blue-100'
+                                : 'hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200'
                             }`}
                           >
                             <div className="flex-1 min-w-0">
                               <div className="flex items-center gap-2">
-                                <span className="font-bold text-slate-900 truncate text-sm sm:text-xs">
+                                <span className="font-bold text-slate-900 dark:text-slate-100 truncate text-sm sm:text-xs">
                                   {b.title}
                                 </span>
                                 {b.call_number && (
-                                  <span className="text-[10px] font-mono bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded border border-slate-200 shrink-0">
+                                  <span className="text-[10px] font-mono bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 px-1.5 py-0.5 rounded border border-slate-200 dark:border-slate-700 shrink-0">
                                     {b.call_number}
                                   </span>
                                 )}
                               </div>
-                              <div className="flex items-center gap-3 mt-1 text-[11px] text-slate-500">
+                              <div className="flex items-center gap-3 mt-1 text-[11px] text-slate-500 dark:text-slate-400">
                                 {b.author && <span>المؤلف: {b.author}</span>}
-                                {b.category_name && <span className="text-slate-400">• {b.category_name}</span>}
-                                {b.barcode && <span className="font-mono text-[10px] text-slate-400">• باركود: {b.barcode}</span>}
+                                {b.category_name && <span className="text-slate-400 dark:text-slate-500">• {b.category_name}</span>}
+                                {b.barcode && <span className="font-mono text-[10px] text-slate-400 dark:text-slate-500">• باركود: {b.barcode}</span>}
                               </div>
                             </div>
 
@@ -1012,19 +1012,19 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
                               <span
                                 className={`text-[10px] font-medium px-2 py-0.5 rounded-full ${
                                   isAvailable
-                                    ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                                    : 'bg-red-50 text-red-600 border border-red-200'
+                                    ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800'
+                                    : 'bg-red-50 dark:bg-rose-950/60 text-red-600 dark:text-rose-300 border border-red-200 dark:border-rose-800'
                                 }`}
                               >
                                 {isAvailable ? `متاح (${b.available_copies})` : 'مستعار بالكامل'}
                               </span>
-                              {isSelected && <Check className="w-4 h-4 text-blue-600 shrink-0" />}
+                              {isSelected && <Check className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />}
                             </div>
                           </button>
                         );
                       })
                     ) : (
-                      <div className="p-4 text-center text-xs text-slate-500">
+                      <div className="p-4 text-center text-xs text-slate-500 dark:text-slate-400">
                         لا توجد كتب مطابقة لبحثك «{bookBarcode}»
                       </div>
                     )}
@@ -1034,13 +1034,13 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
                 {/* Quick select buttons from available books if dropdown is closed */}
                 {!isBookDropdownOpen && books.length > 0 && (
                   <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px]">
-                    <span className="text-slate-400">كتب مقترحة:</span>
+                    <span className="text-slate-400 dark:text-slate-500">كتب مقترحة:</span>
                     {books.slice(0, 4).map((b) => (
                       <button
                         key={b.id}
                         type="button"
                         onClick={() => handleSelectBook(b)}
-                        className="bg-slate-100 hover:bg-slate-200 text-slate-700 px-2.5 py-1 rounded-lg border border-slate-200 transition cursor-pointer"
+                        className="bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 transition cursor-pointer"
                       >
                         {b.title.slice(0, 20)} {b.title.length > 20 ? '...' : ''}
                       </button>
@@ -1050,21 +1050,21 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
               </div>
 
               {/* Patron Selection Mode: Clear Choice between Registered Account vs New Account */}
-              <div className="bg-slate-50/80 border border-slate-200 rounded-2xl p-4 sm:p-5 space-y-4 shadow-2xs">
+              <div className="bg-slate-50/80 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-2xl p-4 sm:p-5 space-y-4 shadow-2xs">
                 {/* Header with Title and Mode Indicator */}
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200/80 pb-3">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200/80 dark:border-slate-700 pb-3">
                   <div>
-                    <h4 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                      <Users className="w-4 h-4 text-blue-600" />
+                    <h4 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+                      <Users className="w-4 h-4 text-blue-600 dark:text-blue-400" />
                       <span>بيانات المستعير (طالب / معلم)</span>
                     </h4>
-                    <p className="text-[11px] text-slate-500 mt-0.5">
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
                       حدد إذا كان المستعير يمتلك حساباً مسجلاً في النظام، أو قم بإنشاء حساب جديد له فوراً
                     </p>
                   </div>
 
                   <div className="flex items-center gap-1.5 self-start sm:self-auto">
-                    <span className="text-[10px] font-bold px-2.5 py-1 rounded-full bg-blue-100/80 text-blue-800 border border-blue-200">
+                    <span className="text-[10px] font-bold px-2.5 py-1 rounded-full bg-blue-100/80 dark:bg-blue-950/60 text-blue-800 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
                       {patronMode === 'registered' ? 'الخيار الحالي: حساب مسجل' : 'الخيار الحالي: حساب جديد فوراً'}
                     </span>
                   </div>
@@ -1072,7 +1072,7 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
 
                 {/* Two Large Choice Selector Cards */}
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-2">
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-2">
                     اختر حالة حساب المستعير:
                   </label>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -1082,15 +1082,15 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
                       onClick={() => setPatronMode('registered')}
                       className={`relative p-3.5 sm:p-4 rounded-2xl border-2 text-right transition-all cursor-pointer flex items-start gap-3.5 ${
                         patronMode === 'registered'
-                          ? 'bg-white border-blue-600 shadow-sm ring-4 ring-blue-500/10'
-                          : 'bg-white/70 border-slate-200 hover:border-slate-300 hover:bg-white text-slate-600'
+                          ? 'bg-white dark:bg-slate-900 border-blue-600 dark:border-blue-500 shadow-sm ring-4 ring-blue-500/10'
+                          : 'bg-white/70 dark:bg-slate-900/50 border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 hover:bg-white dark:hover:bg-slate-900 text-slate-600 dark:text-slate-300'
                       }`}
                     >
                       <div
                         className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 transition-colors ${
                           patronMode === 'registered'
                             ? 'bg-blue-600 text-white shadow-xs'
-                            : 'bg-slate-100 text-slate-500'
+                            : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400'
                         }`}
                       >
                         <UserCheck className="w-5 h-5" />
@@ -1098,24 +1098,24 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
 
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center justify-between gap-1">
-                          <strong className={`text-sm font-bold block ${patronMode === 'registered' ? 'text-blue-950' : 'text-slate-800'}`}>
+                          <strong className={`text-sm font-bold block ${patronMode === 'registered' ? 'text-blue-950 dark:text-blue-200' : 'text-slate-800 dark:text-slate-200'}`}>
                             حساب مسجل مسبقاً
                           </strong>
                           <span
                             className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 transition ${
                               patronMode === 'registered'
                                 ? 'border-blue-600 bg-blue-600 text-white'
-                                : 'border-slate-300 bg-white'
+                                : 'border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800'
                             }`}
                           >
                             {patronMode === 'registered' && <Check className="w-3 h-3 stroke-[3]" />}
                           </span>
                         </div>
-                        <p className="text-[11px] text-slate-500 leading-relaxed mt-1">
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed mt-1">
                           البحث في بيانات الطلاب والمعلمين المسجلين (بالاسم، السجل المدني، أو المعرف).
                         </p>
                         {selectedPatronObj && patronMode === 'registered' && (
-                          <div className="mt-2 inline-flex items-center gap-1.5 text-[11px] text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md font-medium border border-emerald-200">
+                          <div className="mt-2 inline-flex items-center gap-1.5 text-[11px] text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 px-2 py-0.5 rounded-md font-medium border border-emerald-200 dark:border-emerald-800">
                             <CheckCircle className="w-3 h-3" />
                             <span>محدد: {selectedPatronObj.full_name || selectedPatronObj.username}</span>
                           </div>
@@ -1129,15 +1129,15 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
                       onClick={() => setPatronMode('new')}
                       className={`relative p-3.5 sm:p-4 rounded-2xl border-2 text-right transition-all cursor-pointer flex items-start gap-3.5 ${
                         patronMode === 'new'
-                          ? 'bg-white border-blue-600 shadow-sm ring-4 ring-blue-500/10'
-                          : 'bg-white/70 border-slate-200 hover:border-slate-300 hover:bg-white text-slate-600'
+                          ? 'bg-white dark:bg-slate-900 border-blue-600 dark:border-blue-500 shadow-sm ring-4 ring-blue-500/10'
+                          : 'bg-white/70 dark:bg-slate-900/50 border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 hover:bg-white dark:hover:bg-slate-900 text-slate-600 dark:text-slate-300'
                       }`}
                     >
                       <div
                         className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 transition-colors ${
                           patronMode === 'new'
                             ? 'bg-blue-600 text-white shadow-xs'
-                            : 'bg-slate-100 text-slate-500'
+                            : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400'
                         }`}
                       >
                         <UserPlus className="w-5 h-5" />
@@ -1146,10 +1146,10 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center justify-between gap-1">
                           <div className="flex items-center gap-1.5 flex-wrap">
-                            <strong className={`text-sm font-bold block ${patronMode === 'new' ? 'text-blue-950' : 'text-slate-800'}`}>
+                            <strong className={`text-sm font-bold block ${patronMode === 'new' ? 'text-blue-950 dark:text-blue-200' : 'text-slate-800 dark:text-slate-200'}`}>
                               تسجيل حساب جديد فوراً
                             </strong>
-                            <span className="text-[10px] font-bold bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded">
+                            <span className="text-[10px] font-bold bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 px-1.5 py-0.5 rounded">
                               تسجيل فوري
                             </span>
                           </div>
@@ -1157,13 +1157,13 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
                             className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 transition ${
                               patronMode === 'new'
                                 ? 'border-blue-600 bg-blue-600 text-white'
-                                : 'border-slate-300 bg-white'
+                                : 'border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800'
                             }`}
                           >
                             {patronMode === 'new' && <Check className="w-3 h-3 stroke-[3]" />}
                           </span>
                         </div>
-                        <p className="text-[11px] text-slate-500 leading-relaxed mt-1">
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed mt-1">
                           إنشاء حساب جديد للمستعير مباشرة وإتمام الإعارة له في نفس الخطوة دون مغادرة المكتب.
                         </p>
                       </div>
@@ -1176,40 +1176,40 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
                   <div className="space-y-3 pt-1 animate-in fade-in duration-150">
                     {/* If a patron is currently selected, show their full info card */}
                     {selectedPatronObj ? (
-                      <div className="bg-white border-2 border-blue-400/80 rounded-2xl p-4 shadow-2xs flex items-center justify-between gap-3">
+                      <div className="bg-white dark:bg-slate-900 border-2 border-blue-400/80 dark:border-blue-600 rounded-2xl p-4 shadow-2xs flex items-center justify-between gap-3">
                         <div className="flex items-center gap-3 min-w-0">
                           <div className="w-12 h-12 rounded-2xl bg-blue-600 text-white font-bold text-base flex items-center justify-center shadow-xs shrink-0">
                             {(selectedPatronObj.full_name || selectedPatronObj.username || 'م').slice(0, 1)}
                           </div>
                           <div className="min-w-0">
                             <div className="flex items-center gap-2 flex-wrap">
-                              <h5 className="text-sm font-bold text-slate-900 truncate">
+                              <h5 className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">
                                 {selectedPatronObj.full_name || selectedPatronObj.username}
                               </h5>
                               {selectedPatronObj.is_search_only || selectedPatronObj.role === 'search_only' ? (
-                                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-100 text-purple-800 border border-purple-300">
+                                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-100 dark:bg-purple-950/60 text-purple-800 dark:text-purple-300 border border-purple-300 dark:border-purple-800">
                                   🔍 حساب بحث فقط (معطّل للإعارة)
                                 </span>
                               ) : (
-                                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
                                   {selectedPatronObj.role === 'teacher' ? 'معلم' : 'طالب مدرسي'}
                                 </span>
                               )}
                             </div>
                             {(selectedPatronObj.is_search_only || selectedPatronObj.role === 'search_only') && (
-                              <p className="text-[11px] text-purple-700 font-semibold bg-purple-50 px-2 py-1 rounded-lg border border-purple-200 mt-1">
+                              <p className="text-[11px] text-purple-700 dark:text-purple-300 font-semibold bg-purple-50 dark:bg-purple-950/50 px-2 py-1 rounded-lg border border-purple-200 dark:border-purple-800 mt-1">
                                 ⚠️ تنبيه: تم تحديد هذا الحساب كـ (حساب بحث فقط) في النظام، ولا يمكن استخدامه لتسجيل إعارات.
                               </p>
                             )}
-                            <div className="text-[11px] text-slate-500 flex items-center gap-3 flex-wrap mt-0.5">
+                            <div className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-3 flex-wrap mt-0.5">
                               {selectedPatronObj.grade_section && (
-                                <span className="font-medium text-slate-700">الصف: {selectedPatronObj.grade_section}</span>
+                                <span className="font-medium text-slate-700 dark:text-slate-300">الصف: {selectedPatronObj.grade_section}</span>
                               )}
                               {selectedPatronObj.student_id && (
-                                <span className="font-mono text-slate-600">السجل المدني: {selectedPatronObj.student_id}</span>
+                                <span className="font-mono text-slate-600 dark:text-slate-400">السجل المدني: {selectedPatronObj.student_id}</span>
                               )}
                               {selectedPatronObj.phone && (
-                                <span className="font-mono text-slate-600">رقم الجوال: {selectedPatronObj.phone}</span>
+                                <span className="font-mono text-slate-600 dark:text-slate-400">رقم الجوال: {selectedPatronObj.phone}</span>
                               )}
                             </div>
                           </div>
@@ -1223,16 +1223,16 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
                             setPatronPhone('');
                             setIsPatronDropdownOpen(true);
                           }}
-                          className="text-xs text-rose-600 hover:text-rose-700 hover:bg-rose-50 px-3 py-1.5 rounded-xl border border-rose-200 transition cursor-pointer shrink-0 font-medium"
+                          className="text-xs text-rose-600 dark:text-rose-400 hover:text-rose-700 dark:hover:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/50 px-3 py-1.5 rounded-xl border border-rose-200 dark:border-rose-800 transition cursor-pointer shrink-0 font-medium"
                         >
                           تغيير المستعير
                         </button>
                       </div>
                     ) : (
                       <div>
-                        <label className="block text-xs font-bold text-slate-700 mb-1.5 flex items-center justify-between">
+                        <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5 flex items-center justify-between">
                           <span>ابحث بالاسم أو السجل المدني أو اسم المستخدم *</span>
-                          <span className="text-[10px] text-blue-600 font-normal">اختر من القائمة المنسدلة</span>
+                          <span className="text-[10px] text-blue-600 dark:text-blue-400 font-normal">اختر من القائمة المنسدلة</span>
                         </label>
                         <div className="relative" ref={patronContainerRef}>
                           <input
@@ -1252,7 +1252,7 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
                             }}
                             onKeyDown={handlePatronKeyDown}
                             placeholder="اكتب اسم الطالب، السجل المدني، أو رقم الهوية..."
-                            className="w-full bg-white border border-slate-300 rounded-xl px-4 py-2.5 text-sm text-slate-900 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none pl-20 shadow-2xs"
+                            className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl px-4 py-2.5 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none pl-20 shadow-2xs"
                             autoComplete="off"
                           />
                           <div className="absolute left-2.5 top-1/2 -translate-y-1/2 flex items-center gap-1">
@@ -1265,7 +1265,7 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
                                   setIsPatronDropdownOpen(true);
                                   setPatronHighlightedIndex(-1);
                                 }}
-                                className="text-slate-400 hover:text-slate-600 p-1 rounded-md cursor-pointer"
+                                className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1 rounded-md cursor-pointer"
                                 title="إفراغ الحقل"
                               >
                                 <X className="w-4 h-4" />
@@ -1274,12 +1274,12 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
                             <button
                               type="button"
                               onClick={() => setIsPatronDropdownOpen((prev) => !prev)}
-                              className="text-slate-400 hover:text-blue-600 p-1 rounded-md transition cursor-pointer"
+                              className="text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 p-1 rounded-md transition cursor-pointer"
                               title="فتح القائمة"
                             >
                               <ChevronDown
                                 className={`w-4 h-4 transition-transform duration-200 ${
-                                  isPatronDropdownOpen ? 'rotate-180 text-blue-600' : ''
+                                  isPatronDropdownOpen ? 'rotate-180 text-blue-600 dark:text-blue-400' : ''
                                 }`}
                               />
                             </button>
@@ -1287,17 +1287,17 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
 
                           {/* Dropdown Menu for Patrons */}
                           {isPatronDropdownOpen && (
-                            <div className="absolute z-40 left-0 right-0 mt-1 bg-white border border-slate-200 rounded-2xl shadow-xl max-h-72 overflow-y-auto divide-y divide-slate-100">
-                              <div className="p-2.5 bg-slate-50 text-[11px] text-slate-600 font-medium flex items-center justify-between sticky top-0 border-b border-slate-200 z-10">
-                                <span className="flex items-center gap-1 font-bold text-slate-800">
-                                  <Users className="w-3.5 h-3.5 text-blue-600" />
+                            <div className="absolute z-40 left-0 right-0 mt-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl shadow-xl max-h-72 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">
+                              <div className="p-2.5 bg-slate-50 dark:bg-slate-800 text-[11px] text-slate-600 dark:text-slate-300 font-medium flex items-center justify-between sticky top-0 border-b border-slate-200 dark:border-slate-700 z-10">
+                                <span className="flex items-center gap-1 font-bold text-slate-800 dark:text-slate-100">
+                                  <Users className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
                                   اختر المستعير من القائمة ({matchingPatrons.length} مطابق)
                                 </span>
-                                <span className="text-[10px] text-slate-400">Enter للاختيار</span>
+                                <span className="text-[10px] text-slate-400 dark:text-slate-500">Enter للاختيار</span>
                               </div>
 
                               {matchingPatrons.length === 0 ? (
-                                <div className="p-4 text-center text-xs text-slate-600 space-y-2.5">
+                                <div className="p-4 text-center text-xs text-slate-600 dark:text-slate-400 space-y-2.5">
                                   <p>لم يتم العثور على مستعير مسجل مسبقاً مطابق لـ «{patronIdentifier}».</p>
                                   <button
                                     type="button"
@@ -1306,7 +1306,7 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
                                       setPatronMode('new');
                                       setNewFullName(patronIdentifier);
                                     }}
-                                    className="inline-flex items-center gap-1.5 text-xs font-bold text-blue-700 hover:text-blue-800 bg-blue-50 hover:bg-blue-100 px-3.5 py-2 rounded-xl border border-blue-200 cursor-pointer shadow-2xs transition"
+                                    className="inline-flex items-center gap-1.5 text-xs font-bold text-blue-700 dark:text-blue-300 hover:text-blue-800 dark:hover:text-blue-200 bg-blue-50 dark:bg-blue-950/60 hover:bg-blue-100 dark:hover:bg-blue-950 px-3.5 py-2 rounded-xl border border-blue-200 dark:border-blue-800 cursor-pointer shadow-2xs transition"
                                   >
                                     <UserPlus className="w-4 h-4" />
                                     <span>إنشاء حساب جديد باسم «{patronIdentifier}» فوراً</span>
@@ -1329,25 +1329,25 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
                                       onMouseEnter={() => setPatronHighlightedIndex(idx)}
                                       className={`p-3 cursor-pointer transition flex items-center justify-between gap-3 text-right ${
                                         isSelected
-                                          ? 'bg-blue-50/90 border-r-4 border-blue-600'
+                                          ? 'bg-blue-50/90 dark:bg-blue-950/60 border-r-4 border-blue-600'
                                           : isHighlighted
-                                          ? 'bg-slate-50'
-                                          : 'hover:bg-slate-50/70'
+                                          ? 'bg-slate-50 dark:bg-slate-800'
+                                          : 'hover:bg-slate-50/70 dark:hover:bg-slate-800/70'
                                       }`}
                                     >
                                       <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                                        <div className="w-8 h-8 rounded-full bg-blue-100 text-blue-700 flex items-center justify-center font-bold text-xs shrink-0">
+                                        <div className="w-8 h-8 rounded-full bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300 flex items-center justify-center font-bold text-xs shrink-0">
                                           {(p.full_name || p.username || 'م').slice(0, 1)}
                                         </div>
                                         <div className="min-w-0">
-                                          <div className="text-xs font-bold text-slate-900 truncate">
+                                          <div className="text-xs font-bold text-slate-900 dark:text-slate-100 truncate">
                                             {p.full_name || p.username}
                                           </div>
-                                          <div className="text-[11px] text-slate-500 flex items-center gap-2 flex-wrap mt-0.5">
+                                          <div className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-2 flex-wrap mt-0.5">
                                             {p.username && <span className="font-mono">@{p.username}</span>}
                                             {p.student_id && <span>السجل المدني: {p.student_id}</span>}
                                             {p.grade_section && <span>الصف: {p.grade_section}</span>}
-                                            {p.phone && <span className="font-mono text-slate-600">📞 {p.phone}</span>}
+                                            {p.phone && <span className="font-mono text-slate-600 dark:text-slate-300">📞 {p.phone}</span>}
                                           </div>
                                         </div>
                                       </div>
@@ -1356,10 +1356,10 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
                                         <span
                                           className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
                                             p.role === 'student'
-                                              ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                              ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800'
                                               : p.role === 'teacher'
-                                              ? 'bg-purple-50 text-purple-700 border border-purple-200'
-                                              : 'bg-blue-50 text-blue-700 border border-blue-200'
+                                              ? 'bg-purple-50 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800'
+                                              : 'bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800'
                                           }`}
                                         >
                                           {roleLabel}
@@ -1376,13 +1376,13 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
                         {/* Quick suggestions if empty and closed */}
                         {!isPatronDropdownOpen && internalPatrons.length > 0 && !patronIdentifier && (
                           <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px]">
-                            <span className="text-slate-400">مستعيرون مقترحون:</span>
+                            <span className="text-slate-400 dark:text-slate-500">مستعيرون مقترحون:</span>
                             {internalPatrons.slice(0, 4).map((p) => (
                               <button
                                 key={p.id}
                                 type="button"
                                 onClick={() => handleSelectPatron(p)}
-                                className="bg-white hover:bg-blue-50 text-slate-700 hover:text-blue-700 px-2.5 py-1 rounded-lg border border-slate-200 hover:border-blue-300 transition cursor-pointer"
+                                className="bg-white dark:bg-slate-900 hover:bg-blue-50 dark:hover:bg-blue-950/50 text-slate-700 dark:text-slate-300 hover:text-blue-700 dark:hover:text-blue-300 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 hover:border-blue-300 dark:hover:border-blue-700 transition cursor-pointer"
                               >
                                 {p.full_name || p.username}
                               </button>
@@ -1394,9 +1394,9 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
 
                     {/* Optional Phone input for supervisor */}
                     <div>
-                      <label className="block text-xs font-bold text-slate-700 mb-1 flex items-center justify-between">
+                      <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1 flex items-center justify-between">
                         <span>رقم الجوال للتواصل</span>
-                        <span className="text-[10px] text-slate-500 font-medium bg-white border border-slate-200 px-2 py-0.5 rounded-full">اختياري للتواصل</span>
+                        <span className="text-[10px] text-slate-500 dark:text-slate-400 font-medium bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-2 py-0.5 rounded-full">اختياري للتواصل</span>
                       </label>
                       <input
                         id="input-circ-patron-phone"
@@ -1404,7 +1404,7 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
                         value={patronPhone}
                         onChange={(e) => setPatronPhone(e.target.value)}
                         placeholder="05xxxxxxxx (يُملأ تلقائياً في حال وجوده في الحساب)"
-                        className="w-full bg-white border border-slate-300 rounded-xl px-4 py-2 text-sm text-slate-900 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none font-mono shadow-2xs"
+                        className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl px-4 py-2 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none font-mono shadow-2xs"
                       />
                     </div>
                   </div>
@@ -1412,29 +1412,29 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
 
                 {/* MODE 2 FORM: NEW PATRON REGISTRATION */}
                 {patronMode === 'new' && (
-                  <div className="bg-white border-2 border-blue-200 rounded-2xl p-4 sm:p-5 space-y-4 animate-in fade-in duration-150 shadow-2xs">
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                  <div className="bg-white dark:bg-slate-900 border-2 border-blue-200 dark:border-blue-800 rounded-2xl p-4 sm:p-5 space-y-4 animate-in fade-in duration-150 shadow-2xs">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-3">
                       <div className="flex items-center gap-2.5">
-                        <span className="w-8 h-8 rounded-xl bg-blue-100 text-blue-700 flex items-center justify-center font-bold">
+                        <span className="w-8 h-8 rounded-xl bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-400 flex items-center justify-center font-bold">
                           <UserPlus className="w-4 h-4" />
                         </span>
                         <div>
-                          <strong className="text-xs sm:text-sm font-bold text-slate-900 block">
+                          <strong className="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100 block">
                             تسجيل مستعير جديد مباشرة في النظام
                           </strong>
-                          <span className="text-[11px] text-slate-500">
+                          <span className="text-[11px] text-slate-500 dark:text-slate-400">
                             سيتم إنشاء الحساب تلقائياً في قاعدة البيانات وتخصيص الإعارة له فورياً
                           </span>
                         </div>
                       </div>
 
                       {/* Role Selector: Student vs Teacher */}
-                      <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl text-xs self-start sm:self-auto">
+                      <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl text-xs self-start sm:self-auto">
                         <button
                           type="button"
                           onClick={() => setNewRole('student')}
                           className={`px-3 py-1 rounded-lg cursor-pointer font-bold transition ${
-                            newRole === 'student' ? 'bg-white text-blue-700 shadow-2xs' : 'text-slate-600 hover:text-slate-900'
+                            newRole === 'student' ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-400 shadow-2xs' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
                           }`}
                         >
                           طالب مدرسي
@@ -1443,7 +1443,7 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
                           type="button"
                           onClick={() => setNewRole('teacher')}
                           className={`px-3 py-1 rounded-lg cursor-pointer font-bold transition ${
-                            newRole === 'teacher' ? 'bg-white text-purple-700 shadow-2xs' : 'text-slate-600 hover:text-slate-900'
+                            newRole === 'teacher' ? 'bg-white dark:bg-slate-900 text-purple-700 dark:text-purple-400 shadow-2xs' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
                           }`}
                         >
                           معلم / موظف
@@ -1454,16 +1454,16 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                       {/* Full Name */}
                       <div className="sm:col-span-2">
-                        <label className="block text-xs font-bold text-slate-700 mb-1 flex items-center justify-between">
+                        <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1 flex items-center justify-between">
                           <span>اسم المستعير الكامل (ثلاثي أو رباعي) *</span>
-                          <span className="text-[10px] text-rose-500 font-normal">مطلوب</span>
+                          <span className="text-[10px] text-rose-500 dark:text-rose-400 font-normal">مطلوب</span>
                         </label>
                         <input
                           type="text"
                           value={newFullName}
                           onChange={(e) => setNewFullName(e.target.value)}
                           placeholder="الاسم الكامل"
-                          className="w-full bg-slate-50 focus:bg-white border border-slate-300 rounded-xl px-4 py-2.5 text-sm text-slate-900 focus:ring-2 focus:ring-blue-500 outline-none transition"
+                          className="w-full bg-slate-50 dark:bg-slate-800 focus:bg-white dark:focus:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-4 py-2.5 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:ring-2 focus:ring-blue-500 outline-none transition"
                           required
                         />
                       </div>
@@ -1473,13 +1473,13 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
                         <div className="grid grid-cols-2 gap-2.5">
                           {/* Grade 1 to 3 */}
                           <div>
-                            <label className="block text-xs font-bold text-slate-700 mb-1">
+                            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
                               الصف (1 إلى 3) *
                             </label>
                             <select
                               value={newGrade}
                               onChange={(e) => setNewGrade(e.target.value as '1' | '2' | '3')}
-                              className="w-full bg-slate-50 focus:bg-white border border-slate-300 rounded-xl px-3 py-2 text-sm text-slate-900 font-bold focus:ring-2 focus:ring-blue-500 outline-none cursor-pointer"
+                              className="w-full bg-slate-50 dark:bg-slate-800 focus:bg-white dark:focus:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-900 dark:text-slate-100 font-bold focus:ring-2 focus:ring-blue-500 outline-none cursor-pointer"
                             >
                               <option value="1">الصف 1 (الأول الثانوي)</option>
                               <option value="2">الصف 2 (الثاني الثانوي)</option>
@@ -1489,13 +1489,13 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
 
                           {/* Section 1 to 6 */}
                           <div>
-                            <label className="block text-xs font-bold text-slate-700 mb-1">
+                            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
                               الشعبة (1 إلى 6) *
                             </label>
                             <select
                               value={newSection}
                               onChange={(e) => setNewSection(e.target.value as any)}
-                              className="w-full bg-slate-50 focus:bg-white border border-slate-300 rounded-xl px-3 py-2 text-sm text-slate-900 font-bold focus:ring-2 focus:ring-blue-500 outline-none cursor-pointer"
+                              className="w-full bg-slate-50 dark:bg-slate-800 focus:bg-white dark:focus:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-900 dark:text-slate-100 font-bold focus:ring-2 focus:ring-blue-500 outline-none cursor-pointer"
                             >
                               <option value="1">شعبة 1</option>
                               <option value="2">شعبة 2</option>
@@ -1508,7 +1508,7 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
                         </div>
                       ) : (
                         <div>
-                          <label className="block text-xs font-bold text-slate-700 mb-1">
+                          <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
                             التخصص / القسم *
                           </label>
                           <input
@@ -1516,7 +1516,7 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
                             value={newTeacherDept}
                             onChange={(e) => setNewTeacherDept(e.target.value)}
                             placeholder="مثال: قسم اللغة العربية"
-                            className="w-full bg-slate-50 focus:bg-white border border-slate-300 rounded-xl px-3.5 py-2 text-sm text-slate-900 focus:ring-2 focus:ring-blue-500 outline-none"
+                            className="w-full bg-slate-50 dark:bg-slate-800 focus:bg-white dark:focus:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3.5 py-2 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:ring-2 focus:ring-blue-500 outline-none"
                           />
                         </div>
                       )}
@@ -1524,46 +1524,46 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
                       {/* Civil ID & Phone */}
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
-                          <label className="block text-xs font-bold text-slate-700 mb-1 flex items-center justify-between">
+                          <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1 flex items-center justify-between">
                             <span>رقم السجل المدني (10 أرقام)</span>
-                            <span className="text-[10px] text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded font-bold">موصى به</span>
+                            <span className="text-[10px] text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 px-1.5 py-0.5 rounded font-bold">موصى به</span>
                           </label>
                           <input
                             type="text"
                             value={newCivilId}
                             onChange={(e) => setNewCivilId(e.target.value)}
                             placeholder="مثال: 10xxxxxxxx"
-                            className="w-full bg-slate-50 focus:bg-white border border-slate-300 rounded-xl px-3.5 py-2 text-sm text-slate-900 focus:ring-2 focus:ring-blue-500 outline-none font-mono"
+                            className="w-full bg-slate-50 dark:bg-slate-800 focus:bg-white dark:focus:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3.5 py-2 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:ring-2 focus:ring-blue-500 outline-none font-mono"
                           />
                         </div>
 
                         <div>
-                          <label className="block text-xs font-bold text-slate-700 mb-1 flex items-center justify-between">
+                          <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1 flex items-center justify-between">
                             <span>رقم الجوال</span>
-                            <span className="text-[10px] text-slate-400 font-medium">اختياري للتواصل</span>
+                            <span className="text-[10px] text-slate-400 dark:text-slate-500 font-medium">اختياري للتواصل</span>
                           </label>
                           <input
                             type="text"
                             value={newPhone}
                             onChange={(e) => setNewPhone(e.target.value)}
                             placeholder="05xxxxxxxx"
-                            className="w-full bg-slate-50 focus:bg-white border border-slate-300 rounded-xl px-3.5 py-2 text-sm text-slate-900 focus:ring-2 focus:ring-blue-500 outline-none font-mono"
+                            className="w-full bg-slate-50 dark:bg-slate-800 focus:bg-white dark:focus:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3.5 py-2 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:ring-2 focus:ring-blue-500 outline-none font-mono"
                           />
                         </div>
                       </div>
 
                       {/* Credentials Section with Explanation */}
-                      <div className="sm:col-span-2 bg-slate-50/70 p-3 rounded-xl border border-slate-200/80 space-y-2.5">
+                      <div className="sm:col-span-2 bg-slate-50/70 dark:bg-slate-800/70 p-3 rounded-xl border border-slate-200/80 dark:border-slate-700 space-y-2.5">
                         <div className="flex items-center justify-between">
-                          <label className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                          <label className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
                             <span>بيانات الدخول للنظام (اسم المستخدم وكلمة المرور)</span>
                           </label>
                           {newUsername.trim() && newPassword.trim() ? (
-                            <span className="text-[10px] font-bold text-emerald-700 bg-emerald-100/70 px-2 py-0.5 rounded-full border border-emerald-300">
+                            <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-100/70 dark:bg-emerald-950/60 px-2 py-0.5 rounded-full border border-emerald-300 dark:border-emerald-800">
                               ✓ تسجيل الدخول مفعّل فوراً
                             </span>
                           ) : (
-                            <span className="text-[10px] font-bold text-amber-800 bg-amber-100/70 px-2 py-0.5 rounded-full border border-amber-300">
+                            <span className="text-[10px] font-bold text-amber-800 dark:text-amber-300 bg-amber-100/70 dark:bg-amber-950/60 px-2 py-0.5 rounded-full border border-amber-300 dark:border-amber-800">
                               🔒 تسجيل الدخول معطّل حتى التعيين
                             </span>
                           )}
@@ -1571,7 +1571,7 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
 
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                           <div>
-                            <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                            <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
                               اسم المستخدم (اختياري)
                             </label>
                             <input
@@ -1579,12 +1579,12 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
                               value={newUsername}
                               onChange={(e) => setNewUsername(e.target.value)}
                               placeholder="اتركه فارغاً لتعطيل الدخول لحين التعيين"
-                              className="w-full bg-white border border-slate-300 rounded-lg px-3 py-1.5 text-xs text-slate-900 focus:ring-2 focus:ring-blue-500 outline-none font-mono"
+                              className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-1.5 text-xs text-slate-900 dark:text-slate-100 dark:placeholder:text-slate-500 focus:ring-2 focus:ring-blue-500 outline-none font-mono"
                             />
                           </div>
 
                           <div>
-                            <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                            <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
                               كلمة المرور (اختياري)
                             </label>
                             <input
@@ -1592,34 +1592,34 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
                               value={newPassword}
                               onChange={(e) => setNewPassword(e.target.value)}
                               placeholder="اتركه فارغاً لتعطيل الدخول لحين التعيين"
-                              className="w-full bg-white border border-slate-300 rounded-lg px-3 py-1.5 text-xs text-slate-900 focus:ring-2 focus:ring-blue-500 outline-none font-mono"
+                              className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-1.5 text-xs text-slate-900 dark:text-slate-100 dark:placeholder:text-slate-500 focus:ring-2 focus:ring-blue-500 outline-none font-mono"
                             />
                           </div>
                         </div>
 
                         {/* Informative Guidance */}
                         {!(newUsername.trim() && newPassword.trim()) ? (
-                          <p className="text-[11px] text-amber-800 bg-amber-50/90 p-2 rounded-lg border border-amber-200/80 leading-relaxed">
+                          <p className="text-[11px] text-amber-800 dark:text-amber-300 bg-amber-50/90 dark:bg-amber-950/40 p-2 rounded-lg border border-amber-200/80 dark:border-amber-800/70 leading-relaxed">
                             💡 <strong>ملاحظة هامة:</strong> إذا لم تقم بتحديد اسم مستخدم وكلمة مرور الآن، سيُنشأ الحساب للإعارة الفورية فقط، ولن يتمكن الطالب من تسجيل الدخول حتى تقوم بتحديد بيانات الدخول وتفعيلها لاحقاً من <strong>قائمة تنظيم حسابات الطلبة</strong>.
                           </p>
                         ) : (
-                          <p className="text-[11px] text-emerald-800 bg-emerald-50/90 p-2 rounded-lg border border-emerald-200/80 leading-relaxed">
+                          <p className="text-[11px] text-emerald-800 dark:text-emerald-300 bg-emerald-50/90 dark:bg-emerald-950/40 p-2 rounded-lg border border-emerald-200/80 dark:border-emerald-800/70 leading-relaxed">
                             ✓ سيتمكن الطالب من تسجيل الدخول فوراً باستخدام البيانات المحددة أعلاه.
                           </p>
                         )}
                       </div>
                     </div>
 
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2.5 border-t border-slate-100">
-                      <span className="text-[11px] text-slate-600 flex items-center gap-1.5">
-                        <Sparkles className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2.5 border-t border-slate-100 dark:border-slate-800">
+                      <span className="text-[11px] text-slate-600 dark:text-slate-400 flex items-center gap-1.5">
+                        <Sparkles className="w-3.5 h-3.5 text-amber-500 dark:text-amber-400 shrink-0" />
                         <span>يمكنك الضغط مباشرة على زر الإعارة بالأسفل لإنشاء الحساب وإعارته معاً في خطوة واحدة!</span>
                       </span>
                       <div className="flex items-center gap-2 self-start sm:self-auto">
                         <button
                           type="button"
                           onClick={() => setPatronMode('registered')}
-                          className="text-xs text-slate-600 hover:text-slate-900 px-3 py-1.5 rounded-xl border border-slate-200 hover:bg-slate-50 transition cursor-pointer"
+                          className="text-xs text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 transition cursor-pointer"
                         >
                           إلغاء والعودة للبحث
                         </button>
@@ -1627,7 +1627,7 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
                           type="button"
                           onClick={handleQuickRegisterPatron}
                           disabled={isProcessing || !newFullName.trim()}
-                          className="text-xs bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold px-3 py-1.5 rounded-xl border border-blue-200 transition cursor-pointer disabled:opacity-50"
+                          className="text-xs bg-blue-50 dark:bg-blue-950/60 hover:bg-blue-100 dark:hover:bg-blue-900/60 text-blue-700 dark:text-blue-300 font-bold px-3 py-1.5 rounded-xl border border-blue-200 dark:border-blue-800 transition cursor-pointer disabled:opacity-50"
                         >
                           إنشاء الحساب وتحديده فقط
                         </button>
@@ -1639,9 +1639,9 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
 
               {/* Loan Type Selector (استعارة خارجية vs استعارة داخلية) */}
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1.5 flex items-center justify-between">
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5 flex items-center justify-between">
                   <span>نوع الاستعارة المطلوبة</span>
-                  <span className="text-[10px] text-blue-600 font-normal">حدد نمط الإعارة المعتمد</span>
+                  <span className="text-[10px] text-blue-600 dark:text-blue-400 font-normal">حدد نمط الإعارة المعتمد</span>
                 </label>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <button
@@ -1649,19 +1649,19 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
                     onClick={() => setLoanType('external')}
                     className={`p-3 rounded-2xl border text-right transition cursor-pointer flex items-start gap-3 ${
                       loanType === 'external'
-                        ? 'bg-blue-50/80 border-blue-500 text-blue-900 shadow-2xs ring-2 ring-blue-100'
-                        : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+                        ? 'bg-blue-50/80 dark:bg-blue-950/50 border-blue-500 dark:border-blue-600 text-blue-900 dark:text-blue-100 shadow-2xs ring-2 ring-blue-100 dark:ring-blue-900/40'
+                        : 'bg-white dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
                     }`}
                   >
-                    <div className={`p-2 rounded-xl shrink-0 ${loanType === 'external' ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-500'}`}>
+                    <div className={`p-2 rounded-xl shrink-0 ${loanType === 'external' ? 'bg-blue-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400'}`}>
                       <Home className="w-4 h-4" />
                     </div>
                     <div>
                       <div className="flex items-center gap-1.5">
                         <strong className="text-xs font-bold block">استعارة خارجية (للمنزل)</strong>
-                        {loanType === 'external' && <Check className="w-3.5 h-3.5 text-blue-600" />}
+                        {loanType === 'external' && <Check className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />}
                       </div>
-                      <p className="text-[10px] text-slate-500 mt-0.5 leading-snug">
+                      <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 leading-snug">
                         خروج الكتاب خارج المدرسة للقراءة المنزلية لفترة محددة بالأيام.
                       </p>
                     </div>
@@ -1675,19 +1675,19 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
                     }}
                     className={`p-3 rounded-2xl border text-right transition cursor-pointer flex items-start gap-3 ${
                       loanType === 'internal'
-                        ? 'bg-amber-50/80 border-amber-500 text-amber-900 shadow-2xs ring-2 ring-amber-100'
-                        : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+                        ? 'bg-amber-50/80 dark:bg-amber-950/50 border-amber-500 dark:border-amber-600 text-amber-900 dark:text-amber-100 shadow-2xs ring-2 ring-amber-100 dark:ring-amber-900/40'
+                        : 'bg-white dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
                     }`}
                   >
-                    <div className={`p-2 rounded-xl shrink-0 ${loanType === 'internal' ? 'bg-amber-600 text-white' : 'bg-slate-100 text-slate-500'}`}>
+                    <div className={`p-2 rounded-xl shrink-0 ${loanType === 'internal' ? 'bg-amber-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400'}`}>
                       <School className="w-4 h-4" />
                     </div>
                     <div>
                       <div className="flex items-center gap-1.5">
                         <strong className="text-xs font-bold block">استعارة داخلية (قاعة المكتبة)</strong>
-                        {loanType === 'internal' && <Check className="w-3.5 h-3.5 text-amber-600" />}
+                        {loanType === 'internal' && <Check className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />}
                       </div>
-                      <p className="text-[10px] text-slate-500 mt-0.5 leading-snug">
+                      <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 leading-snug">
                         مطالعة وبحث داخل مركز مصادر التعلم / قاعة المكتبة مع تحديد المدة.
                       </p>
                     </div>
@@ -1696,17 +1696,17 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
               </div>
 
               {/* Loan Duration Selector - Supports both External & Internal Loans + Custom Duration */}
-              <div className="bg-slate-50/80 border border-slate-200 rounded-2xl p-4 space-y-3">
+              <div className="bg-slate-50/80 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-2xl p-4 space-y-3">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">
-                  <label className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
-                    <Clock className="w-4 h-4 text-blue-600" />
+                  <label className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+                    <Clock className="w-4 h-4 text-blue-600 dark:text-blue-400" />
                     <span>
                       {loanType === 'internal' ? 'مدة الاستعارة الداخلية (قاعة المكتبة):' : 'مدة الاستعارة الخارجية (للمنزل):'}
                     </span>
                   </label>
-                  <span className="text-[11px] font-bold text-slate-700 bg-white px-2.5 py-1 rounded-lg border border-slate-200 shadow-2xs inline-flex items-center gap-1">
+                  <span className="text-[11px] font-bold text-slate-700 dark:text-slate-300 bg-white dark:bg-slate-900 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 shadow-2xs inline-flex items-center gap-1">
                     <span>موعد الاسترجاع:</span>
-                    <strong className={loanType === 'internal' ? 'text-amber-800' : 'text-blue-800'}>
+                    <strong className={loanType === 'internal' ? 'text-amber-800 dark:text-amber-300' : 'text-blue-800 dark:text-blue-300'}>
                       {dueDatePreview.text}
                     </strong>
                   </span>
@@ -1731,11 +1731,11 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
                         className={`p-2.5 rounded-xl border text-center transition cursor-pointer ${
                           !isCustomDays && internalLoanDays === opt.days
                             ? 'bg-amber-500 border-amber-600 text-white font-bold shadow-xs'
-                            : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                            : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800'
                         }`}
                       >
                         <span className="block text-xs font-bold">{opt.label}</span>
-                        <span className={`text-[10px] block mt-0.5 ${!isCustomDays && internalLoanDays === opt.days ? 'text-amber-100' : 'text-slate-400'}`}>
+                        <span className={`text-[10px] block mt-0.5 ${!isCustomDays && internalLoanDays === opt.days ? 'text-amber-100' : 'text-slate-400 dark:text-slate-500'}`}>
                           {opt.sub}
                         </span>
                       </button>
@@ -1750,12 +1750,12 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
                       }}
                       className={`p-2.5 rounded-xl border text-center transition cursor-pointer col-span-2 sm:col-span-1 ${
                         isCustomDays
-                          ? 'bg-amber-600 border-amber-700 text-white font-bold shadow-xs ring-2 ring-amber-200'
-                          : 'bg-white border-dashed border-amber-300 text-amber-800 hover:bg-amber-50'
+                          ? 'bg-amber-600 border-amber-700 text-white font-bold shadow-xs ring-2 ring-amber-200 dark:ring-amber-900/50'
+                          : 'bg-white dark:bg-slate-900 border-dashed border-amber-300 dark:border-amber-700 text-amber-800 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-950/40'
                       }`}
                     >
                       <span className="block text-xs font-bold">مدة محددة ✍️</span>
-                      <span className={`text-[10px] block mt-0.5 ${isCustomDays ? 'text-amber-100' : 'text-amber-600'}`}>
+                      <span className={`text-[10px] block mt-0.5 ${isCustomDays ? 'text-amber-100' : 'text-amber-600 dark:text-amber-400'}`}>
                         كتابة الرقم يدوياً
                       </span>
                     </button>
@@ -1778,11 +1778,11 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
                         className={`p-2.5 rounded-xl border text-center transition cursor-pointer ${
                           !isCustomDays && loanDays === opt.days
                             ? 'bg-blue-600 border-blue-700 text-white font-bold shadow-xs'
-                            : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                            : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800'
                         }`}
                       >
                         <span className="block text-xs font-bold">{opt.label}</span>
-                        <span className={`text-[10px] block mt-0.5 ${!isCustomDays && loanDays === opt.days ? 'text-blue-100' : 'text-slate-400'}`}>
+                        <span className={`text-[10px] block mt-0.5 ${!isCustomDays && loanDays === opt.days ? 'text-blue-100' : 'text-slate-400 dark:text-slate-500'}`}>
                           {opt.days} يوم
                         </span>
                       </button>
@@ -1797,12 +1797,12 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
                       }}
                       className={`p-2.5 rounded-xl border text-center transition cursor-pointer col-span-2 sm:col-span-1 ${
                         isCustomDays
-                          ? 'bg-blue-600 border-blue-700 text-white font-bold shadow-xs ring-2 ring-blue-200'
-                          : 'bg-white border-dashed border-blue-300 text-blue-800 hover:bg-blue-50'
+                          ? 'bg-blue-600 border-blue-700 text-white font-bold shadow-xs ring-2 ring-blue-200 dark:ring-blue-900/50'
+                          : 'bg-white dark:bg-slate-900 border-dashed border-blue-300 dark:border-blue-700 text-blue-800 dark:text-blue-300 hover:bg-blue-50 dark:hover:bg-blue-950/40'
                       }`}
                     >
                       <span className="block text-xs font-bold">مدة محددة ✍️</span>
-                      <span className={`text-[10px] block mt-0.5 ${isCustomDays ? 'text-blue-100' : 'text-blue-600'}`}>
+                      <span className={`text-[10px] block mt-0.5 ${isCustomDays ? 'text-blue-100' : 'text-blue-600 dark:text-blue-400'}`}>
                         كتابة الرقم يدوياً
                       </span>
                     </button>
@@ -1811,13 +1811,13 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
 
                 {/* Custom Days Input Field when "مدة محددة" is selected */}
                 {isCustomDays && (
-                  <div className="bg-white p-3.5 rounded-xl border-2 border-amber-400/80 shadow-xs space-y-2 animate-in fade-in duration-150">
+                  <div className="bg-white dark:bg-slate-900 p-3.5 rounded-xl border-2 border-amber-400/80 dark:border-amber-600/80 shadow-xs space-y-2 animate-in fade-in duration-150">
                     <div className="flex items-center justify-between">
-                      <label className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
-                        <Calendar className="w-4 h-4 text-amber-600" />
+                      <label className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+                        <Calendar className="w-4 h-4 text-amber-600 dark:text-amber-400" />
                         <span>اكتب مدة الاستعارة بالرقم (عدد الأيام):</span>
                       </label>
-                      <span className="text-[11px] font-bold text-amber-800 bg-amber-50 px-2.5 py-0.5 rounded-full border border-amber-200">
+                      <span className="text-[11px] font-bold text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/60 px-2.5 py-0.5 rounded-full border border-amber-200 dark:border-amber-800">
                         مدة محددة يدوياً
                       </span>
                     </div>
@@ -1831,7 +1831,7 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
                           const newVal = Math.max(minVal, (isNaN(currentVal) ? minVal : currentVal) - 1);
                           setCustomDaysValue(newVal.toString());
                         }}
-                        className="w-10 h-10 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-lg flex items-center justify-center transition cursor-pointer"
+                        className="w-10 h-10 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 font-bold text-lg flex items-center justify-center transition cursor-pointer"
                         title="إنقاص يوم"
                       >
                         -
@@ -1845,10 +1845,10 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
                           value={customDaysValue}
                           onChange={(e) => setCustomDaysValue(e.target.value)}
                           placeholder={loanType === 'internal' ? '0 لنفس اليوم، أو اكتب الأيام' : 'مثال: 10'}
-                          className="w-full text-center text-base font-bold font-mono py-2 px-3 border border-slate-300 rounded-xl focus:ring-2 focus:ring-amber-500 outline-none"
+                          className="w-full text-center text-base font-bold font-mono py-2 px-3 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 dark:placeholder:text-slate-500 border border-slate-300 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-amber-500 outline-none"
                           autoFocus
                         />
-                        <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs text-slate-400 font-medium pointer-events-none">
+                        <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs text-slate-400 dark:text-slate-500 font-medium pointer-events-none">
                           {parseInt(customDaysValue, 10) === 0 ? 'نفس اليوم' : 'يوم'}
                         </span>
                       </div>
@@ -1860,14 +1860,14 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
                           const newVal = (isNaN(currentVal) ? (loanType === 'internal' ? 0 : 1) : currentVal) + 1;
                           setCustomDaysValue(newVal.toString());
                         }}
-                        className="w-10 h-10 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-lg flex items-center justify-center transition cursor-pointer"
+                        className="w-10 h-10 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 font-bold text-lg flex items-center justify-center transition cursor-pointer"
                         title="زيادة يوم"
                       >
                         +
                       </button>
                     </div>
 
-                    <p className="text-[11px] text-slate-500 leading-relaxed">
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
                       💡 يمكنك كتابة أي عدد تريده من الأيام (مثل: {loanType === 'internal' ? '0 لنفس اليوم، 4، 5، 10' : '5، 10، 45، 60'}). سيقوم النظام آلياً بحساب موعد الاستحقاق ومتابعته.
                     </p>
                   </div>
@@ -1879,7 +1879,7 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
                 id="btn-submit-issue-loan"
                 type="submit"
                 disabled={isProcessing}
-                className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3.5 px-6 rounded-xl shadow-md hover:shadow-lg transition flex items-center justify-center gap-2.5 disabled:bg-slate-400 cursor-pointer"
+                className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3.5 px-6 rounded-xl shadow-md hover:shadow-lg transition flex items-center justify-center gap-2.5 disabled:bg-slate-400 dark:disabled:bg-slate-700 cursor-pointer"
               >
                 {isProcessing ? (
                   <RefreshCw className="w-5 h-5 animate-spin" />
@@ -1900,9 +1900,9 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
           {/* Side Book & Patron & Policy Preview Cards */}
           <div className="space-y-4">
             {/* Side Book Preview Card */}
-            <div className="bg-slate-50 rounded-2xl p-5 border border-slate-200">
-              <h4 className="text-xs font-bold uppercase text-slate-700 tracking-wider mb-3 flex items-center gap-1.5">
-                <BookOpen className="w-4 h-4 text-blue-600" />
+            <div className="bg-slate-50 dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800">
+              <h4 className="text-xs font-bold uppercase text-slate-700 dark:text-slate-300 tracking-wider mb-3 flex items-center gap-1.5">
+                <BookOpen className="w-4 h-4 text-blue-600 dark:text-blue-400" />
                 <span>معاينة الكتاب المحدد</span>
               </h4>
 
@@ -1918,45 +1918,45 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
                       />
                     )}
                     <div>
-                      <h5 className="font-bold text-slate-900 text-xs">{foundBook.title}</h5>
-                      <p className="text-[11px] text-slate-500">{foundBook.author}</p>
+                      <h5 className="font-bold text-slate-900 dark:text-slate-100 text-xs">{foundBook.title}</h5>
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400">{foundBook.author}</p>
                       {foundBook.category_name && (
-                        <span className="text-[10px] text-blue-700 bg-blue-50 px-1.5 py-0.5 rounded">
+                        <span className="text-[10px] text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-950/60 px-1.5 py-0.5 rounded">
                           {foundBook.category_name}
                         </span>
                       )}
                     </div>
                   </div>
 
-                  <div className="border-t border-slate-200 pt-2 text-xs space-y-1">
+                  <div className="border-t border-slate-200 dark:border-slate-800 pt-2 text-xs space-y-1">
                     <div className="flex justify-between">
-                      <span className="text-slate-500">النسخ المتاحة:</span>
-                      <strong className={foundBook.available_copies > 0 ? 'text-emerald-600' : 'text-rose-600'}>
+                      <span className="text-slate-500 dark:text-slate-400">النسخ المتاحة:</span>
+                      <strong className={foundBook.available_copies > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}>
                         {foundBook.available_copies} من {foundBook.total_copies}
                       </strong>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-slate-500">موقع الرف:</span>
-                      <span className="text-slate-700">{foundBook.shelf_location || 'القسم العام'}</span>
+                      <span className="text-slate-500 dark:text-slate-400">موقع الرف:</span>
+                      <span className="text-slate-700 dark:text-slate-300">{foundBook.shelf_location || 'القسم العام'}</span>
                     </div>
                   </div>
                 </div>
               ) : (
-                <p className="text-xs text-slate-400 py-6 text-center">
+                <p className="text-xs text-slate-400 dark:text-slate-500 py-6 text-center">
                   اختر أو اكتب اسم الكتاب لعرض تفاصيله والتأكد من توفره.
                 </p>
               )}
             </div>
 
             {/* Side Patron Preview Card */}
-            <div className="bg-slate-50 rounded-2xl p-5 border border-slate-200">
-              <h4 className="text-xs font-bold uppercase text-slate-700 tracking-wider mb-3 flex items-center justify-between">
+            <div className="bg-slate-50 dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800">
+              <h4 className="text-xs font-bold uppercase text-slate-700 dark:text-slate-300 tracking-wider mb-3 flex items-center justify-between">
                 <span className="flex items-center gap-1.5">
-                  <User className="w-4 h-4 text-blue-600" />
+                  <User className="w-4 h-4 text-blue-600 dark:text-blue-400" />
                   <span>معاينة المستعير المحدد</span>
                 </span>
                 <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                  patronMode === 'registered' ? 'bg-blue-100 text-blue-800' : 'bg-amber-100 text-amber-800'
+                  patronMode === 'registered' ? 'bg-blue-100 dark:bg-blue-950/60 text-blue-800 dark:text-blue-300' : 'bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300'
                 }`}>
                   {patronMode === 'registered' ? 'حساب مسجل' : 'حساب جديد'}
                 </span>
@@ -1970,41 +1970,41 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
                         {(foundPatron.full_name || foundPatron.username || 'م').slice(0, 1)}
                       </div>
                       <div className="min-w-0">
-                        <h5 className="font-bold text-slate-900 text-xs truncate">
+                        <h5 className="font-bold text-slate-900 dark:text-slate-100 text-xs truncate">
                           {foundPatron.full_name || foundPatron.username}
                         </h5>
-                        <p className="text-[11px] text-slate-500">
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400">
                           {foundPatron.role === 'teacher' ? 'معلم' : 'طالب مدرسي'}
                           {foundPatron.grade_section && ` • ${foundPatron.grade_section}`}
                         </p>
                         {foundPatron.student_id && (
-                          <span className="text-[10px] font-mono text-slate-600 block mt-0.5">
+                          <span className="text-[10px] font-mono text-slate-600 dark:text-slate-400 block mt-0.5">
                             السجل المدني: {foundPatron.student_id}
                           </span>
                         )}
                         {foundPatron.phone && (
-                          <span className="text-[10px] font-mono text-slate-600 block mt-0.5">
+                          <span className="text-[10px] font-mono text-slate-600 dark:text-slate-400 block mt-0.5">
                             رقم الجوال: {foundPatron.phone}
                           </span>
                         )}
                       </div>
                     </div>
 
-                    <div className="border-t border-slate-200 pt-2 text-xs space-y-1">
+                    <div className="border-t border-slate-200 dark:border-slate-800 pt-2 text-xs space-y-1">
                       <div className="flex justify-between">
-                        <span className="text-slate-500">الإعارات الحالية:</span>
-                        <strong className="text-blue-700 font-mono">
+                        <span className="text-slate-500 dark:text-slate-400">الإعارات الحالية:</span>
+                        <strong className="text-blue-700 dark:text-blue-400 font-mono">
                           {activeLoans.filter(l => l.user_id === foundPatron.id || l.student_id === foundPatron.student_id || l.user_name === foundPatron.full_name).length} كتاب
                         </strong>
                       </div>
                       <div className="flex justify-between">
-                        <span className="text-slate-500">حالة الحساب:</span>
-                        <span className="text-emerald-700 font-bold">نشط ومؤهل للإعارة</span>
+                        <span className="text-slate-500 dark:text-slate-400">حالة الحساب:</span>
+                        <span className="text-emerald-700 dark:text-emerald-400 font-bold">نشط ومؤهل للإعارة</span>
                       </div>
                     </div>
                   </div>
                 ) : (
-                  <p className="text-xs text-slate-400 py-4 text-center">
+                  <p className="text-xs text-slate-400 dark:text-slate-500 py-4 text-center">
                     ابحث عن المستعير المسجل واختاره لعرض بياناته وإعاراته الحالية هنا.
                   </p>
                 )
@@ -2015,22 +2015,22 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
                       <UserPlus className="w-5 h-5" />
                     </div>
                     <div className="min-w-0">
-                      <h5 className="font-bold text-slate-900 text-xs truncate">
+                      <h5 className="font-bold text-slate-900 dark:text-slate-100 text-xs truncate">
                         {newFullName.trim() || 'اسم المستعير الجديد...'}
                       </h5>
-                      <p className="text-[11px] text-slate-500">
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400">
                         {newRole === 'teacher' ? 'معلم / موظف' : 'طالب مدرسي'} • {newRole === 'student' ? `الصف ${newGrade} - شعبة ${newSection}` : newTeacherDept}
                       </p>
                       <div className="flex items-center gap-2 mt-1">
                         {newCivilId.trim() && (
-                          <span className="text-[10px] font-mono text-slate-600 block">
+                          <span className="text-[10px] font-mono text-slate-600 dark:text-slate-400 block">
                             السجل: {newCivilId.trim()}
                           </span>
                         )}
                         <span className={`text-[10px] px-1.5 py-0.2 rounded font-medium ${
                           newUsername.trim() && newPassword.trim()
-                            ? 'text-emerald-700 bg-emerald-50'
-                            : 'text-amber-800 bg-amber-50'
+                            ? 'text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60'
+                            : 'text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/60'
                         }`}>
                           {newUsername.trim() && newPassword.trim() ? '✓ دخول مفعّل' : '🔒 دخول معطّل'}
                         </span>
@@ -2038,19 +2038,19 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
                     </div>
                   </div>
 
-                  <div className="border-t border-slate-200 pt-2 text-[11px] text-amber-800 bg-amber-50/70 p-2.5 rounded-xl border border-amber-200">
+                  <div className="border-t border-slate-200 dark:border-slate-800 pt-2 text-[11px] text-amber-800 dark:text-amber-300 bg-amber-50/70 dark:bg-amber-950/40 p-2.5 rounded-xl border border-amber-200 dark:border-amber-800">
                     💡 سيتم حفظ الحساب في النظام وتخصيص الإعارة له فورياً. {!(newUsername.trim() && newPassword.trim()) && 'يمكنك تفعيل تسجيل دخوله لاحقاً من تنظيم حسابات الطلبة.'}
                   </div>
                 </div>
               )}
             </div>
 
-            <div className="bg-blue-50 rounded-2xl p-5 border border-blue-200 text-xs text-blue-900 space-y-2">
-              <h5 className="font-bold flex items-center gap-1.5 text-blue-800">
+            <div className="bg-blue-50 dark:bg-blue-950/40 rounded-2xl p-5 border border-blue-200 dark:border-blue-800/80 text-xs text-blue-900 dark:text-blue-200 space-y-2">
+              <h5 className="font-bold flex items-center gap-1.5 text-blue-800 dark:text-blue-300">
                 <ShieldCheck className="w-4 h-4" />
                 <span>قواعد الإعارة المدرسية (Koha Rules)</span>
               </h5>
-              <ul className="list-disc list-inside space-y-1 text-[11px] text-blue-800/80">
+              <ul className="list-disc list-inside space-y-1 text-[11px] text-blue-800/80 dark:text-blue-300/80">
                 <li>الحد الأقصى للطالب: 3 كتب في نفس الوقت.</li>
                 <li>فترة الإعارة القياسية: 14 يوماً مع إمكانية التمديد مرتين.</li>
                 <li>تتوقف إمكانية الإعارة آلياً إذا كان لدى الطالب كتب متأخرة.</li>
@@ -2063,20 +2063,20 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
 
       {/* 2. CHECK-IN TAB (Fast Return) */}
       {activeSubTab === 'checkin' && (
-        <div className="max-w-2xl mx-auto bg-white rounded-2xl p-8 border border-slate-200 shadow-sm space-y-6">
+        <div className="max-w-2xl mx-auto bg-white dark:bg-slate-900 rounded-2xl p-8 border border-slate-200 dark:border-slate-800 shadow-sm space-y-6">
           <div className="text-center max-w-md mx-auto">
-            <div className="w-12 h-12 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto mb-3">
+            <div className="w-12 h-12 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mx-auto mb-3">
               <ArrowLeftRight className="w-6 h-6" />
             </div>
-            <h3 className="text-lg font-bold text-slate-900">إرجاع سريع لكتاب مستعار</h3>
-            <p className="text-xs text-slate-500 mt-1">
+            <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100">إرجاع سريع لكتاب مستعار</h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
               اختر الكتاب أو أدخل رقم الإعارة / اسم الكتاب وسيتم فوراً تحديث حالة الإعارة وإتاحة النسخة مجدداً على الرف.
             </p>
           </div>
 
           <form onSubmit={handleReturnBook} className="space-y-4">
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1.5">
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
                 رقم الإعارة أو اسم الكتاب المستلم
               </label>
               <input
@@ -2085,7 +2085,7 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
                 value={returnBarcode}
                 onChange={(e) => setReturnBarcode(e.target.value)}
                 placeholder="اكتب رقم الإعارة (مثال: 1) أو اسم الكتاب المستلم..."
-                className="w-full bg-slate-50 border-2 border-dashed border-emerald-300 rounded-xl px-4 py-3 text-center text-sm text-slate-900 focus:bg-white focus:border-emerald-500 outline-none"
+                className="w-full bg-slate-50 dark:bg-slate-800 border-2 border-dashed border-emerald-300 dark:border-emerald-700 rounded-xl px-4 py-3 text-center text-sm text-slate-900 dark:text-slate-100 dark:placeholder:text-slate-500 focus:bg-white dark:focus:bg-slate-900 focus:border-emerald-500 outline-none"
                 required
                 autoFocus
               />
@@ -2103,17 +2103,17 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
           </form>
 
           {/* Quick Active Book suggestions for test return */}
-          <div className="border-t border-slate-100 pt-4">
-            <p className="text-xs text-slate-500 mb-2">إرجاع سريع للكتب المعارة حالياً:</p>
+          <div className="border-t border-slate-100 dark:border-slate-800 pt-4">
+            <p className="text-xs text-slate-500 dark:text-slate-400 mb-2">إرجاع سريع للكتب المعارة حالياً:</p>
             <div className="flex flex-wrap gap-2">
               {activeLoans.slice(0, 12).map((loan) => (
                 <button
                   key={loan.id}
                   onClick={() => setReturnBarcode(String(loan.id))}
-                  className="text-xs bg-slate-100 hover:bg-emerald-50 hover:text-emerald-800 p-2 rounded-lg border border-slate-200 transition text-right cursor-pointer"
+                  className="text-xs bg-slate-100 dark:bg-slate-800 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 hover:text-emerald-800 dark:hover:text-emerald-300 p-2 rounded-lg border border-slate-200 dark:border-slate-700 transition text-right cursor-pointer"
                 >
-                  <span className="font-bold block text-slate-800">{loan.book_title}</span>
-                  <span className="text-[11px] text-slate-500">المستعير: {loan.user_name} (إعارة #{loan.id})</span>
+                  <span className="font-bold block text-slate-800 dark:text-slate-200">{loan.book_title}</span>
+                  <span className="text-[11px] text-slate-500 dark:text-slate-400">المستعير: {loan.user_name} (إعارة #{loan.id})</span>
                 </button>
               ))}
             </div>
@@ -2123,32 +2123,32 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
 
       {/* 3. ACTIVE LOANS LIST & RENEWAL */}
       {activeSubTab === 'active_list' && (
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden space-y-4 p-6">
+        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden space-y-4 p-6">
           <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
             <div>
-              <h3 className="font-bold text-slate-900 text-base">سجل الإعارات النشطة</h3>
-              <p className="text-xs text-slate-500">
+              <h3 className="font-bold text-slate-900 dark:text-slate-100 text-base">سجل الإعارات النشطة</h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
                 متابعة دقيقة لتواريخ الإرجاع، التجديدات، والكتب المتأخرة.
               </p>
             </div>
 
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full md:w-auto">
               <div className="relative flex-1 sm:flex-initial">
-                <Search className="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <Search className="w-4 h-4 text-slate-400 dark:text-slate-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type="text"
                   value={loanSearch}
                   onChange={(e) => setLoanSearch(e.target.value)}
                   placeholder="بحث بالطالب، السجل المدني، أو الكتاب..."
-                  className="w-full bg-slate-50 border border-slate-300 rounded-lg pr-9 pl-3 py-2 sm:py-1.5 text-xs text-slate-800 outline-none focus:ring-1 focus:ring-blue-500"
+                  className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg pr-9 pl-3 py-2 sm:py-1.5 text-xs text-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500 outline-none focus:ring-1 focus:ring-blue-500"
                 />
               </div>
 
-              <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-lg text-xs overflow-x-auto scrollbar-none">
+              <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-lg text-xs overflow-x-auto scrollbar-none">
                 <button
                   onClick={() => setStatusFilter('all')}
                   className={`px-3 py-1.5 sm:py-1 rounded-md cursor-pointer whitespace-nowrap ${
-                    statusFilter === 'all' ? 'bg-white text-blue-700 font-bold shadow-xs' : 'text-slate-600'
+                    statusFilter === 'all' ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-400 font-bold shadow-xs' : 'text-slate-600 dark:text-slate-400'
                   }`}
                 >
                   الكل ({activeLoans.length})
@@ -2156,7 +2156,7 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
                 <button
                   onClick={() => setStatusFilter('active')}
                   className={`px-3 py-1.5 sm:py-1 rounded-md cursor-pointer whitespace-nowrap ${
-                    statusFilter === 'active' ? 'bg-white text-emerald-700 font-bold shadow-xs' : 'text-slate-600'
+                    statusFilter === 'active' ? 'bg-white dark:bg-slate-900 text-emerald-700 dark:text-emerald-400 font-bold shadow-xs' : 'text-slate-600 dark:text-slate-400'
                   }`}
                 >
                   النشطة
@@ -2164,7 +2164,7 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
                 <button
                   onClick={() => setStatusFilter('overdue')}
                   className={`px-3 py-1.5 sm:py-1 rounded-md cursor-pointer whitespace-nowrap ${
-                    statusFilter === 'overdue' ? 'bg-white text-rose-700 font-bold shadow-xs' : 'text-slate-600'
+                    statusFilter === 'overdue' ? 'bg-white dark:bg-slate-900 text-rose-700 dark:text-rose-400 font-bold shadow-xs' : 'text-slate-600 dark:text-slate-400'
                   }`}
                 >
                   المتأخرة
@@ -2172,11 +2172,11 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
               </div>
 
               {/* Loan Type Filter Pills */}
-              <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-lg text-xs overflow-x-auto scrollbar-none">
+              <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-lg text-xs overflow-x-auto scrollbar-none">
                 <button
                   onClick={() => setLoanTypeFilter('all')}
                   className={`px-2.5 py-1.5 sm:py-1 rounded-md cursor-pointer whitespace-nowrap ${
-                    loanTypeFilter === 'all' ? 'bg-white text-slate-800 font-bold shadow-xs' : 'text-slate-500 hover:text-slate-700'
+                    loanTypeFilter === 'all' ? 'bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 font-bold shadow-xs' : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'
                   }`}
                 >
                   كل الأنواع
@@ -2184,7 +2184,7 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
                 <button
                   onClick={() => setLoanTypeFilter('external')}
                   className={`px-2.5 py-1.5 sm:py-1 rounded-md cursor-pointer whitespace-nowrap flex items-center gap-1 ${
-                    loanTypeFilter === 'external' ? 'bg-blue-600 text-white font-bold shadow-xs' : 'text-slate-600 hover:text-slate-800'
+                    loanTypeFilter === 'external' ? 'bg-blue-600 text-white font-bold shadow-xs' : 'text-slate-600 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
                   }`}
                 >
                   <Home className="w-3 h-3" />
@@ -2193,7 +2193,7 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
                 <button
                   onClick={() => setLoanTypeFilter('internal')}
                   className={`px-2.5 py-1.5 sm:py-1 rounded-md cursor-pointer whitespace-nowrap flex items-center gap-1 ${
-                    loanTypeFilter === 'internal' ? 'bg-amber-600 text-white font-bold shadow-xs' : 'text-slate-600 hover:text-slate-800'
+                    loanTypeFilter === 'internal' ? 'bg-amber-600 text-white font-bold shadow-xs' : 'text-slate-600 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
                   }`}
                 >
                   <School className="w-3 h-3" />
@@ -2206,7 +2206,7 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
           {/* MOBILE CARDS VIEW (For small screens) */}
           <div className="block sm:hidden space-y-3">
             {filteredLoans.length === 0 ? (
-              <div className="text-center py-8 text-slate-400 text-xs bg-slate-50 rounded-xl border border-dashed border-slate-200">
+              <div className="text-center py-8 text-slate-400 dark:text-slate-500 text-xs bg-slate-50 dark:bg-slate-800/50 rounded-xl border border-dashed border-slate-200 dark:border-slate-700">
                 لا توجد إعارات تطابق الفلتر المحدد.
               </div>
             ) : (
@@ -2216,23 +2216,25 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
                   <div
                     key={`mob-loan-${loan.id}`}
                     className={`p-3.5 rounded-xl border space-y-2.5 transition ${
-                      isOverdue ? 'bg-rose-50/50 border-rose-200' : 'bg-white border-slate-200'
+                      isOverdue
+                        ? 'bg-rose-50/50 dark:bg-rose-950/30 border-rose-200 dark:border-rose-800/80'
+                        : 'bg-white dark:bg-slate-800/40 border-slate-200 dark:border-slate-700'
                     }`}
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <p className="font-bold text-slate-900 text-xs leading-snug line-clamp-2">{loan.book_title}</p>
+                        <p className="font-bold text-slate-900 dark:text-slate-100 text-xs leading-snug line-clamp-2">{loan.book_title}</p>
                         <div className="flex items-center gap-1.5 flex-wrap mt-1">
-                          <span className="text-[10px] text-blue-700 bg-blue-50 px-1.5 py-0.5 rounded font-mono">
+                          <span className="text-[10px] text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-950/60 px-1.5 py-0.5 rounded font-mono">
                             إعارة #{loan.id}
                           </span>
                           {loan.loan_type === 'internal' ? (
-                            <span className="inline-flex items-center gap-1 bg-amber-100 text-amber-900 border border-amber-300 text-[10px] font-bold px-1.5 py-0.5 rounded">
+                            <span className="inline-flex items-center gap-1 bg-amber-100 dark:bg-amber-950/60 text-amber-900 dark:text-amber-300 border border-amber-300 dark:border-amber-800 text-[10px] font-bold px-1.5 py-0.5 rounded">
                               <School className="w-3 h-3" />
                               <span>استعارة داخلية (قاعة)</span>
                             </span>
                           ) : (
-                            <span className="inline-flex items-center gap-1 bg-indigo-50 text-indigo-800 border border-indigo-200 text-[10px] font-bold px-1.5 py-0.5 rounded">
+                            <span className="inline-flex items-center gap-1 bg-indigo-50 dark:bg-indigo-950/60 text-indigo-800 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 text-[10px] font-bold px-1.5 py-0.5 rounded">
                               <Home className="w-3 h-3" />
                               <span>استعارة خارجية (منزل)</span>
                             </span>
@@ -2240,41 +2242,41 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
                         </div>
                       </div>
                       {isOverdue ? (
-                        <span className="inline-flex items-center gap-1 bg-rose-100 text-rose-800 text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0">
+                        <span className="inline-flex items-center gap-1 bg-rose-100 dark:bg-rose-950/70 text-rose-800 dark:text-rose-300 text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0">
                           <span className="w-1.5 h-1.5 rounded-full bg-rose-600 animate-ping"></span>
                           <span>متأخر</span>
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1 bg-emerald-100 text-emerald-800 text-[10px] font-semibold px-2 py-0.5 rounded-full shrink-0">
+                        <span className="inline-flex items-center gap-1 bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300 text-[10px] font-semibold px-2 py-0.5 rounded-full shrink-0">
                           <span>معار</span>
                         </span>
                       )}
                     </div>
 
-                    <div className="bg-slate-50 p-2.5 rounded-lg text-[11px] space-y-1">
+                    <div className="bg-slate-50 dark:bg-slate-800/80 p-2.5 rounded-lg text-[11px] space-y-1">
                       <div className="flex items-center justify-between">
-                        <span className="text-slate-500">المستعير:</span>
-                        <span className="font-bold text-slate-800">{loan.user_name}</span>
+                        <span className="text-slate-500 dark:text-slate-400">المستعير:</span>
+                        <span className="font-bold text-slate-800 dark:text-slate-200">{loan.user_name}</span>
                       </div>
                       {loan.user_student_id && (
                         <div className="flex items-center justify-between">
-                          <span className="text-slate-500">السجل المدني:</span>
-                          <span className="font-mono text-slate-700">{loan.user_student_id}</span>
+                          <span className="text-slate-500 dark:text-slate-400">السجل المدني:</span>
+                          <span className="font-mono text-slate-700 dark:text-slate-300">{loan.user_student_id}</span>
                         </div>
                       )}
                       {loan.user_phone && (
                         <div className="flex items-center justify-between">
-                          <span className="text-slate-500">رقم الجوال:</span>
-                          <span className="font-mono text-slate-700">{loan.user_phone}</span>
+                          <span className="text-slate-500 dark:text-slate-400">رقم الجوال:</span>
+                          <span className="font-mono text-slate-700 dark:text-slate-300">{loan.user_phone}</span>
                         </div>
                       )}
                       <div className="flex items-center justify-between">
-                        <span className="text-slate-500">تاريخ الإعارة:</span>
-                        <span className="font-mono text-slate-700">{loan.borrow_date}</span>
+                        <span className="text-slate-500 dark:text-slate-400">تاريخ الإعارة:</span>
+                        <span className="font-mono text-slate-700 dark:text-slate-300">{loan.borrow_date}</span>
                       </div>
                       <div className="flex items-center justify-between">
-                        <span className="text-slate-500">تاريخ الاستحقاق:</span>
-                        <span className={`font-mono font-bold ${isOverdue ? 'text-rose-600' : 'text-slate-900'}`}>
+                        <span className="text-slate-500 dark:text-slate-400">تاريخ الاستحقاق:</span>
+                        <span className={`font-mono font-bold ${isOverdue ? 'text-rose-600 dark:text-rose-400' : 'text-slate-900 dark:text-slate-100'}`}>
                           {loan.due_date}
                         </span>
                       </div>
@@ -2285,7 +2287,7 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
                         id={`mob-btn-renew-${loan.id}`}
                         onClick={() => handleQuickRenew(loan.id)}
                         disabled={isProcessing}
-                        className="w-full text-center text-xs bg-blue-50 hover:bg-blue-100 text-blue-700 font-medium py-2 rounded-lg transition cursor-pointer"
+                        className="w-full text-center text-xs bg-blue-50 dark:bg-blue-950/60 hover:bg-blue-100 dark:hover:bg-blue-900/60 text-blue-700 dark:text-blue-300 font-medium py-2 rounded-lg transition cursor-pointer"
                       >
                         تجديد +7 أيام
                       </button>
@@ -2307,7 +2309,7 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
           {/* DESKTOP Table */}
           <div className="hidden sm:block overflow-x-auto">
             <table className="w-full text-right text-xs">
-              <thead className="bg-slate-50 text-slate-500 border-y border-slate-200">
+              <thead className="bg-slate-50 dark:bg-slate-800/80 text-slate-500 dark:text-slate-400 border-y border-slate-200 dark:border-slate-700">
                 <tr>
                   <th className="py-3 px-3">الكتاب ورقم الإعارة</th>
                   <th className="py-3 px-3">نوع الاستعارة</th>
@@ -2318,10 +2320,10 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
                   <th className="py-3 px-3 text-center">إجراءات سريعة</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                 {filteredLoans.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className="text-center py-8 text-slate-400">
+                    <td colSpan={7} className="text-center py-8 text-slate-400 dark:text-slate-500">
                       لا توجد إعارات تطابق الفلتر المحدد.
                     </td>
                   </tr>
@@ -2329,48 +2331,48 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
                   filteredLoans.slice(0, visibleLoansCount).map((loan) => {
                     const isOverdue = loan.due_date < todayStr || loan.status === 'overdue';
                     return (
-                      <tr key={loan.id} className="hover:bg-slate-50/80 transition">
+                      <tr key={loan.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/50 transition">
                         <td className="py-3 px-3">
-                          <p className="font-bold text-slate-900">{loan.book_title}</p>
-                          <span className="text-[11px] text-blue-700 bg-blue-50 px-1.5 py-0.5 rounded font-mono">
+                          <p className="font-bold text-slate-900 dark:text-slate-100">{loan.book_title}</p>
+                          <span className="text-[11px] text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-950/60 px-1.5 py-0.5 rounded font-mono">
                             إعارة #{loan.id}
                           </span>
                         </td>
                         <td className="py-3 px-3">
                           {loan.loan_type === 'internal' ? (
-                            <span className="inline-flex items-center gap-1.5 bg-amber-50 text-amber-900 border border-amber-300 text-[11px] font-bold px-2.5 py-1 rounded-xl">
-                              <School className="w-3.5 h-3.5 text-amber-600" />
+                            <span className="inline-flex items-center gap-1.5 bg-amber-50 dark:bg-amber-950/60 text-amber-900 dark:text-amber-300 border border-amber-300 dark:border-amber-800 text-[11px] font-bold px-2.5 py-1 rounded-xl">
+                              <School className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
                               <span>استعارة داخلية (قاعة المكتبة)</span>
                             </span>
                           ) : (
-                            <span className="inline-flex items-center gap-1.5 bg-blue-50 text-blue-900 border border-blue-200 text-[11px] font-bold px-2.5 py-1 rounded-xl">
-                              <Home className="w-3.5 h-3.5 text-blue-600" />
+                            <span className="inline-flex items-center gap-1.5 bg-blue-50 dark:bg-blue-950/60 text-blue-900 dark:text-blue-300 border border-blue-200 dark:border-blue-800 text-[11px] font-bold px-2.5 py-1 rounded-xl">
+                              <Home className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
                               <span>استعارة خارجية (للمنزل)</span>
                             </span>
                           )}
                         </td>
                         <td className="py-3 px-3">
-                          <p className="font-medium text-slate-800">{loan.user_name}</p>
-                          <div className="flex items-center gap-1.5 text-[11px] text-slate-500 font-mono flex-wrap">
+                          <p className="font-medium text-slate-800 dark:text-slate-200">{loan.user_name}</p>
+                          <div className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400 font-mono flex-wrap">
                             {loan.user_student_id && <span>السجل: {loan.user_student_id}</span>}
-                            {loan.user_grade && <span className="text-slate-400">({loan.user_grade})</span>}
-                            {loan.user_phone && <span className="text-slate-500">📞 {loan.user_phone}</span>}
+                            {loan.user_grade && <span className="text-slate-400 dark:text-slate-500">({loan.user_grade})</span>}
+                            {loan.user_phone && <span className="text-slate-500 dark:text-slate-400">📞 {loan.user_phone}</span>}
                           </div>
                         </td>
-                        <td className="py-3 px-3 font-mono text-slate-600">{loan.borrow_date}</td>
+                        <td className="py-3 px-3 font-mono text-slate-600 dark:text-slate-400">{loan.borrow_date}</td>
                         <td className="py-3 px-3 font-mono font-bold">
-                          <span className={isOverdue ? 'text-rose-600 bg-rose-50 px-1.5 py-0.5 rounded' : 'text-slate-700'}>
+                          <span className={isOverdue ? 'text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/60 px-1.5 py-0.5 rounded' : 'text-slate-700 dark:text-slate-300'}>
                             {loan.due_date}
                           </span>
                         </td>
                         <td className="py-3 px-3">
                           {isOverdue ? (
-                            <span className="inline-flex items-center gap-1 bg-rose-100 text-rose-800 text-[10px] font-bold px-2 py-0.5 rounded-full">
+                            <span className="inline-flex items-center gap-1 bg-rose-100 dark:bg-rose-950/70 text-rose-800 dark:text-rose-300 text-[10px] font-bold px-2 py-0.5 rounded-full">
                               <span className="w-1.5 h-1.5 rounded-full bg-rose-600 animate-ping"></span>
                               <span>متأخر عن التسليم</span>
                             </span>
                           ) : (
-                            <span className="inline-flex items-center gap-1 bg-emerald-100 text-emerald-800 text-[10px] font-semibold px-2 py-0.5 rounded-full">
+                            <span className="inline-flex items-center gap-1 bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300 text-[10px] font-semibold px-2 py-0.5 rounded-full">
                               <span>قيد الإعارة</span>
                             </span>
                           )}
@@ -2381,7 +2383,7 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
                               id={`btn-renew-loan-${loan.id}`}
                               onClick={() => handleQuickRenew(loan.id)}
                               disabled={isProcessing}
-                              className="text-xs bg-blue-50 hover:bg-blue-100 text-blue-700 font-medium px-2.5 py-1 rounded-md transition cursor-pointer"
+                              className="text-xs bg-blue-50 dark:bg-blue-950/60 hover:bg-blue-100 dark:hover:bg-blue-900/60 text-blue-700 dark:text-blue-300 font-medium px-2.5 py-1 rounded-md transition cursor-pointer"
                               title="تجديد لمدة أسبوع إضافي"
                             >
                               تجديد +7 أيام
@@ -2390,7 +2392,7 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
                               id={`btn-return-loan-${loan.id}`}
                               onClick={() => handleQuickReturnFromTable(loan.id)}
                               disabled={isProcessing}
-                              className="text-xs bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-medium px-2.5 py-1 rounded-md transition cursor-pointer"
+                              className="text-xs bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 font-medium px-2.5 py-1 rounded-md transition cursor-pointer"
                               title="استرجاع الكتاب"
                             >
                               استرجاع
@@ -2406,10 +2408,10 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
           </div>
 
           {visibleLoansCount < filteredLoans.length && (
-            <div className="pt-2 flex flex-col items-center gap-2 border-t border-slate-100">
-              <p className="text-xs text-slate-500">
-                عرض <strong className="text-slate-800">{Math.min(visibleLoansCount, filteredLoans.length)}</strong> من أصل{' '}
-                <strong className="text-slate-800">{filteredLoans.length}</strong> إعارة
+            <div className="pt-2 flex flex-col items-center gap-2 border-t border-slate-100 dark:border-slate-800">
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                عرض <strong className="text-slate-800 dark:text-slate-200">{Math.min(visibleLoansCount, filteredLoans.length)}</strong> من أصل{' '}
+                <strong className="text-slate-800 dark:text-slate-200">{filteredLoans.length}</strong> إعارة
               </p>
               <button
                 type="button"

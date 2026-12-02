@@ -538,9 +538,9 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="bg-white rounded-2xl p-4 sm:p-6 border border-slate-200 shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+      <div className="bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-6 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2 text-emerald-600 mb-1">
+          <div className="flex items-center gap-2 text-emerald-600 dark:text-emerald-400 mb-1">
             <Users className="w-5 h-5" />
             <span className="text-xs font-bold uppercase tracking-wider">
               {isAdmin
@@ -550,14 +550,14 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
                 : 'إدارة ومتابعة حسابات المستعيرين'}
             </span>
           </div>
-          <h2 className="text-lg sm:text-xl font-bold text-slate-900">
+          <h2 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-slate-100">
             {isAdmin
               ? 'إدارة حسابات المستعيرين وأمناء المكتبة والمسؤولين والمشرفين'
               : isManager
               ? 'إدارة حسابات المستعيرين وأمناء المكتبة والمسؤولين'
               : 'إدارة ومتابعة حسابات المستعيرين'}
           </h2>
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-slate-500 dark:text-slate-400">
             {isAdmin
               ? 'بصفتك المشرف العام، يمكنك إدارة ومتابعة كافة الحسابات (مسؤولين، أمناء مكتبة، معلمين، وطلاب).'
               : isManager
@@ -583,23 +583,23 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
       </div>
 
       {/* Search Bar & Advanced Search */}
-      <div className="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+      <div className="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200 dark:border-slate-800 shadow-sm">
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
           <div className="relative flex-1">
-            <Search className="w-4 h-4 text-slate-400 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Search className="w-4 h-4 text-slate-400 dark:text-slate-500 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               id="input-patrons-search"
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="ابحث بالاسم، السجل المدني، اسم المستخدم، أو الصف..."
-              className="w-full bg-slate-50 border border-slate-300 rounded-xl pr-10 pl-9 py-2.5 text-base sm:text-xs text-slate-900 outline-none focus:bg-white focus:ring-2 focus:ring-emerald-500 transition shadow-2xs"
+              className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl pr-10 pl-9 py-2.5 text-base sm:text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 outline-none focus:bg-white dark:focus:bg-slate-800 focus:ring-2 focus:ring-emerald-500 transition shadow-2xs"
             />
             {search && (
               <button
                 type="button"
                 onClick={() => setSearch('')}
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-0.5 rounded-full hover:bg-slate-200 transition cursor-pointer"
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-0.5 rounded-full hover:bg-slate-200 dark:hover:bg-slate-700 transition cursor-pointer"
                 title="مسح البحث"
               >
                 <X className="w-3.5 h-3.5" />
@@ -615,7 +615,7 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
             className={`flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-xs font-bold transition cursor-pointer shrink-0 border shadow-xs ${
               showAdvancedSearch || activeAdvFilterCount > 0
                 ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm ring-2 ring-emerald-500/20'
-                : 'bg-slate-900 text-white border-slate-800 hover:bg-slate-800'
+                : 'bg-slate-900 dark:bg-slate-800 text-white border-slate-800 dark:border-slate-700 hover:bg-slate-800 dark:hover:bg-slate-700'
             }`}
             title="فتح/إغلاق خانة البحث المتقدم"
           >
@@ -630,15 +630,15 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
         </div>
 
         {/* Quick Filter Pills */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pt-3 border-t border-slate-100 scrollbar-none text-xs">
-          <span className="text-[11px] font-bold text-slate-500 pl-2 shrink-0">تصفية حسب:</span>
+        <div className="flex items-center gap-1.5 overflow-x-auto pt-3 border-t border-slate-100 dark:border-slate-800 scrollbar-none text-xs">
+          <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 pl-2 shrink-0">تصفية حسب:</span>
           <button
             type="button"
             onClick={() => setRoleFilter('all')}
             className={`px-3 py-1.5 rounded-xl font-bold transition whitespace-nowrap cursor-pointer shrink-0 ${
               roleFilter === 'all'
-                ? 'bg-slate-900 text-white shadow-xs'
-                : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
+                ? 'bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 shadow-xs'
+                : 'bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300'
             }`}
           >
             جميع الحسابات ({visiblePatrons.length})
@@ -649,7 +649,7 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
             className={`px-3 py-1.5 rounded-xl font-bold transition whitespace-nowrap cursor-pointer shrink-0 flex items-center gap-1.5 ${
               roleFilter === 'student'
                 ? 'bg-blue-600 text-white shadow-xs'
-                : 'bg-blue-50 hover:bg-blue-100 text-blue-700'
+                : 'bg-blue-50 dark:bg-blue-950/40 hover:bg-blue-100 dark:hover:bg-blue-950/70 text-blue-700 dark:text-blue-300'
             }`}
           >
             <GraduationCap className="w-3.5 h-3.5" />
@@ -661,7 +661,7 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
             className={`px-3 py-1.5 rounded-xl font-bold transition whitespace-nowrap cursor-pointer shrink-0 flex items-center gap-1.5 ${
               roleFilter === 'search_only'
                 ? 'bg-purple-600 text-white shadow-xs'
-                : 'bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200/70'
+                : 'bg-purple-50 dark:bg-purple-950/40 hover:bg-purple-100 dark:hover:bg-purple-950/70 text-purple-700 dark:text-purple-300 border border-purple-200/70 dark:border-purple-800/60'
             }`}
           >
             <Search className="w-3.5 h-3.5" />
@@ -673,7 +673,7 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
             className={`px-3 py-1.5 rounded-xl font-bold transition whitespace-nowrap cursor-pointer shrink-0 flex items-center gap-1.5 ${
               roleFilter === 'teacher'
                 ? 'bg-sky-600 text-white shadow-xs'
-                : 'bg-sky-50 hover:bg-sky-100 text-sky-700'
+                : 'bg-sky-50 dark:bg-sky-950/40 hover:bg-sky-100 dark:hover:bg-sky-950/70 text-sky-700 dark:text-sky-300'
             }`}
           >
             <Briefcase className="w-3.5 h-3.5" />
@@ -685,7 +685,7 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
             className={`px-3 py-1.5 rounded-xl font-bold transition whitespace-nowrap cursor-pointer shrink-0 flex items-center gap-1.5 ${
               roleFilter === 'staff'
                 ? 'bg-emerald-600 text-white shadow-xs'
-                : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700'
+                : 'bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 dark:hover:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300'
             }`}
           >
             <ShieldCheck className="w-3.5 h-3.5" />
@@ -698,21 +698,21 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
       {actionNotice && (
         <div className={`p-4 rounded-2xl border text-xs font-bold flex items-center justify-between gap-3 shadow-xs animate-in fade-in duration-200 ${
           actionNotice.type === 'success'
-            ? 'bg-purple-50 text-purple-900 border-purple-200'
-            : 'bg-rose-50 text-rose-900 border-rose-200'
+            ? 'bg-purple-50 dark:bg-purple-950/40 text-purple-900 dark:text-purple-200 border-purple-200 dark:border-purple-800'
+            : 'bg-rose-50 dark:bg-rose-950/40 text-rose-900 dark:text-rose-200 border-rose-200 dark:border-rose-800'
         }`}>
           <div className="flex items-center gap-2.5">
             {actionNotice.type === 'success' ? (
-              <CheckCircle2 className="w-5 h-5 text-purple-600 shrink-0" />
+              <CheckCircle2 className="w-5 h-5 text-purple-600 dark:text-purple-400 shrink-0" />
             ) : (
-              <AlertCircle className="w-5 h-5 text-rose-600 shrink-0" />
+              <AlertCircle className="w-5 h-5 text-rose-600 dark:text-rose-400 shrink-0" />
             )}
             <span>{actionNotice.text}</span>
           </div>
           <button
             type="button"
             onClick={() => setActionNotice(null)}
-            className="text-slate-400 hover:text-slate-600 p-1"
+            className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1"
           >
             <X className="w-4 h-4" />
           </button>
@@ -721,20 +721,20 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
 
       {/* Advanced Search Panel / خانة البحث المتقدم */}
       {showAdvancedSearch && (
-        <div id="advanced-search-panel" className="bg-white rounded-2xl p-5 border-2 border-emerald-500/30 shadow-md space-y-4 animate-in fade-in duration-200">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
+        <div id="advanced-search-panel" className="bg-white dark:bg-slate-900 rounded-2xl p-5 border-2 border-emerald-500/30 dark:border-emerald-500/40 shadow-md space-y-4 animate-in fade-in duration-200">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-3">
             <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold">
+              <div className="w-8 h-8 rounded-lg bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 flex items-center justify-center font-bold">
                 <SlidersHorizontal className="w-4 h-4" />
               </div>
               <div>
-                <h4 className="font-bold text-slate-900 text-sm flex items-center gap-2">
+                <h4 className="font-bold text-slate-900 dark:text-slate-100 text-sm flex items-center gap-2">
                   <span>خانة البحث المتقدم في السجلات</span>
-                  <span className="text-[10px] bg-purple-50 text-purple-700 border border-purple-200 px-2 py-0.5 rounded-full font-bold">
+                  <span className="text-[10px] bg-purple-50 dark:bg-purple-950/50 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800 px-2 py-0.5 rounded-full font-bold">
                     للإداريين والمستعيرين
                   </span>
                 </h4>
-                <p className="text-[11px] text-slate-500">
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">
                   تصفية الحسابات بدقة عبر معايير متعددة تشمل الرتبة، الاسم، المعرف، الجوال، والصف/القسم
                 </p>
               </div>
@@ -745,7 +745,7 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
                 <button
                   type="button"
                   onClick={handleResetAdvancedSearch}
-                  className="text-xs text-rose-600 hover:text-rose-700 font-bold flex items-center gap-1.5 px-3 py-1.5 rounded-lg hover:bg-rose-50 border border-rose-200/60 transition cursor-pointer"
+                  className="text-xs text-rose-600 dark:text-rose-400 hover:text-rose-700 dark:hover:text-rose-300 font-bold flex items-center gap-1.5 px-3 py-1.5 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 border border-rose-200/60 dark:border-rose-800/60 transition cursor-pointer"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
                   <span>إعادة تعيين ({activeAdvFilterCount})</span>
@@ -754,7 +754,7 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
               <button
                 type="button"
                 onClick={() => setShowAdvancedSearch(false)}
-                className="text-slate-400 hover:text-slate-700 p-1.5 rounded-lg hover:bg-slate-100 transition cursor-pointer"
+                className="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
                 title="إغلاق خانة البحث المتقدم"
               >
                 <X className="w-4 h-4" />
@@ -766,38 +766,38 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
             {/* 1. Name */}
             <div>
-              <label className="block font-bold text-slate-700 mb-1">الاسم الكامل</label>
+              <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">الاسم الكامل</label>
               <input
                 id="adv-search-fullname"
                 type="text"
                 value={advFullName}
                 onChange={(e) => setAdvFullName(e.target.value)}
                 placeholder="ابحث بجزء من الاسم..."
-                className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-slate-900 focus:bg-white focus:ring-2 focus:ring-emerald-500 outline-none"
+                className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:bg-white dark:focus:bg-slate-800 focus:ring-2 focus:ring-emerald-500 outline-none"
               />
             </div>
 
             {/* 2. Username */}
             <div>
-              <label className="block font-bold text-slate-700 mb-1">اسم المستخدم</label>
+              <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">اسم المستخدم</label>
               <input
                 id="adv-search-username"
                 type="text"
                 value={advUsername}
                 onChange={(e) => setAdvUsername(e.target.value)}
                 placeholder="مثال: admin, mohammed..."
-                className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-slate-900 focus:bg-white focus:ring-2 focus:ring-emerald-500 outline-none font-mono"
+                className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:bg-white dark:focus:bg-slate-800 focus:ring-2 focus:ring-emerald-500 outline-none font-mono"
               />
             </div>
 
             {/* 3. Role / الصلاحية */}
             <div>
-              <label className="block font-bold text-slate-700 mb-1">نوع الحساب / الرتبة</label>
+              <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">نوع الحساب / الرتبة</label>
               <select
                 id="adv-search-role"
                 value={advRole}
                 onChange={(e) => setAdvRole(e.target.value as any)}
-                className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-slate-900 focus:bg-white focus:ring-2 focus:ring-emerald-500 outline-none font-medium"
+                className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-900 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-800 focus:ring-2 focus:ring-emerald-500 outline-none font-medium"
               >
                 <option value="all">جميع الرتب والحسابات</option>
                 <option value="student">طالب مستعير عادي</option>
@@ -812,51 +812,51 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
 
             {/* 4. Civil ID / Barcode */}
             <div>
-              <label className="block font-bold text-slate-700 mb-1">السجل المدني / رقم الهوية</label>
+              <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">السجل المدني / رقم الهوية</label>
               <input
                 id="adv-search-civilid"
                 type="text"
                 value={advCivilId}
                 onChange={(e) => setAdvCivilId(e.target.value)}
                 placeholder="رقم الهوية أو الباركود..."
-                className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-slate-900 focus:bg-white focus:ring-2 focus:ring-emerald-500 outline-none font-mono"
+                className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:bg-white dark:focus:bg-slate-800 focus:ring-2 focus:ring-emerald-500 outline-none font-mono"
               />
             </div>
 
             {/* 5. Phone */}
             <div>
-              <label className="block font-bold text-slate-700 mb-1">رقم الجوال / الهاتف</label>
+              <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">رقم الجوال / الهاتف</label>
               <input
                 id="adv-search-phone"
                 type="text"
                 value={advPhone}
                 onChange={(e) => setAdvPhone(e.target.value)}
                 placeholder="05xxxxxxxx..."
-                className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-slate-900 focus:bg-white focus:ring-2 focus:ring-emerald-500 outline-none font-mono"
+                className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:bg-white dark:focus:bg-slate-800 focus:ring-2 focus:ring-emerald-500 outline-none font-mono"
               />
             </div>
 
             {/* 6. Grade Section or Department */}
             <div>
-              <label className="block font-bold text-slate-700 mb-1">الصف والشعبة أو القسم</label>
+              <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">الصف والشعبة أو القسم</label>
               <input
                 id="adv-search-section"
                 type="text"
                 value={advGradeSection}
                 onChange={(e) => setAdvGradeSection(e.target.value)}
                 placeholder="مثال: الصف 1 - شعبة 2، أو قسم اللغة..."
-                className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-slate-900 focus:bg-white focus:ring-2 focus:ring-emerald-500 outline-none"
+                className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:bg-white dark:focus:bg-slate-800 focus:ring-2 focus:ring-emerald-500 outline-none"
               />
             </div>
 
             {/* 7. Status */}
             <div>
-              <label className="block font-bold text-slate-700 mb-1">حالة الحساب</label>
+              <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">حالة الحساب</label>
               <select
                 id="adv-search-status"
                 value={advStatus}
                 onChange={(e) => setAdvStatus(e.target.value as any)}
-                className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-slate-900 focus:bg-white focus:ring-2 focus:ring-emerald-500 outline-none font-medium"
+                className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-900 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-800 focus:ring-2 focus:ring-emerald-500 outline-none font-medium"
               >
                 <option value="all">الكل (نشط وموقوف)</option>
                 <option value="active">مفعّل ونشط فقط</option>
@@ -866,12 +866,12 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
 
             {/* 8. Login permission */}
             <div>
-              <label className="block font-bold text-slate-700 mb-1">صلاحية تسجيل الدخول</label>
+              <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">صلاحية تسجيل الدخول</label>
               <select
                 id="adv-search-login"
                 value={advLoginEnabledOnly}
                 onChange={(e) => setAdvLoginEnabledOnly(e.target.value as any)}
-                className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-slate-900 focus:bg-white focus:ring-2 focus:ring-emerald-500 outline-none font-medium"
+                className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-900 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-800 focus:ring-2 focus:ring-emerald-500 outline-none font-medium"
               >
                 <option value="all">الكل</option>
                 <option value="enabled">مسموح له بالدخول</option>
@@ -881,20 +881,20 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
           </div>
 
           {/* Quick toggle check: Overdue loans */}
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100">
-            <label className="flex items-center gap-2 cursor-pointer select-none text-xs text-slate-700 font-semibold">
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
+            <label className="flex items-center gap-2 cursor-pointer select-none text-xs text-slate-700 dark:text-slate-300 font-semibold">
               <input
                 id="adv-search-overdue"
                 type="checkbox"
                 checked={advOverdueOnly}
                 onChange={(e) => setAdvOverdueOnly(e.target.checked)}
-                className="w-4 h-4 text-rose-600 rounded border-slate-300 focus:ring-rose-500"
+                className="w-4 h-4 text-rose-600 rounded border-slate-300 dark:border-slate-600 focus:ring-rose-500"
               />
-              <span className="text-rose-700 font-bold">عرض الحسابات التي عليها متأخرات كتب فقط</span>
+              <span className="text-rose-700 dark:text-rose-400 font-bold">عرض الحسابات التي عليها متأخرات كتب فقط</span>
             </label>
 
-            <div className="flex items-center gap-2 text-xs text-slate-500">
-              <span>النتائج المطابقة للبحث: <strong className="text-emerald-700 font-bold">{filteredPatrons.length}</strong> حساب</span>
+            <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+              <span>النتائج المطابقة للبحث: <strong className="text-emerald-700 dark:text-emerald-400 font-bold">{filteredPatrons.length}</strong> حساب</span>
             </div>
           </div>
         </div>
@@ -902,11 +902,11 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
 
       {/* Active Advanced Filter Summary Badge when panel is collapsed */}
       {activeAdvFilterCount > 0 && !showAdvancedSearch && (
-        <div className="flex flex-wrap items-center justify-between gap-2 bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs px-4 py-2 rounded-xl">
+        <div className="flex flex-wrap items-center justify-between gap-2 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200 text-xs px-4 py-2 rounded-xl">
           <div className="flex items-center gap-2">
-            <SlidersHorizontal className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
+            <SlidersHorizontal className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400 shrink-0" />
             <span className="font-bold">فلاتر البحث المتقدم نشطة ({activeAdvFilterCount}):</span>
-            <span className="text-slate-600">
+            <span className="text-slate-600 dark:text-slate-300">
               {advRole !== 'all' ? `[الرتبة: ${advRole === 'staff' ? 'الإداريون' : advRole}] ` : ''}
               {advFullName ? `[الاسم: ${advFullName}] ` : ''}
               {advUsername ? `[المستخدم: ${advUsername}] ` : ''}
@@ -921,14 +921,14 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
             <button
               type="button"
               onClick={() => setShowAdvancedSearch(true)}
-              className="text-emerald-700 underline hover:text-emerald-900 text-[11px] font-bold cursor-pointer"
+              className="text-emerald-700 dark:text-emerald-400 underline hover:text-emerald-900 dark:hover:text-emerald-300 text-[11px] font-bold cursor-pointer"
             >
               تعديل الفلاتر
             </button>
             <button
               type="button"
               onClick={handleResetAdvancedSearch}
-              className="text-rose-600 hover:text-rose-700 text-[11px] font-bold cursor-pointer flex items-center gap-0.5"
+              className="text-rose-600 dark:text-rose-400 hover:text-rose-700 dark:hover:text-rose-300 text-[11px] font-bold cursor-pointer flex items-center gap-0.5"
             >
               <X className="w-3 h-3" />
               <span>إلغاء الفلاتر</span>
@@ -940,7 +940,7 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
       {/* Patrons Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         {filteredPatrons.length === 0 ? (
-          <div className="col-span-full bg-white rounded-2xl p-10 text-center border border-slate-200 text-xs text-slate-500">
+          <div className="col-span-full bg-white dark:bg-slate-900 rounded-2xl p-10 text-center border border-slate-200 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400">
             لا توجد حسابات تطابق معايير البحث المحددة.
           </div>
         ) : (
@@ -951,8 +951,10 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
             return (
               <div
                 key={patron.id}
-                className={`bg-white rounded-2xl border p-5 shadow-sm space-y-4 transition ${
-                  hasOverdue ? 'border-rose-300 bg-rose-50/20' : 'border-slate-200'
+                className={`bg-white dark:bg-slate-900 rounded-2xl border p-5 shadow-sm space-y-4 transition ${
+                  hasOverdue
+                    ? 'border-rose-300 dark:border-rose-800/80 bg-rose-50/20 dark:bg-rose-950/20'
+                    : 'border-slate-200 dark:border-slate-800'
                 }`}
               >
                 <div className="flex items-start justify-between">
@@ -973,44 +975,44 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
                       {patron.full_name.charAt(0)}
                     </div>
                     <div>
-                      <div className="flex items-center gap-1.5">
-                        <h3 className="font-bold text-slate-900 text-sm">{patron.full_name}</h3>
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <h3 className="font-bold text-slate-900 dark:text-slate-100 text-sm">{patron.full_name}</h3>
                         {patron.role === 'admin' && (
-                          <span className="text-[10px] bg-indigo-100 text-indigo-800 font-bold px-1.5 py-0.2 rounded border border-indigo-200 flex items-center gap-1">
+                          <span className="text-[10px] bg-indigo-100 dark:bg-indigo-950/60 text-indigo-800 dark:text-indigo-300 font-bold px-1.5 py-0.2 rounded border border-indigo-200 dark:border-indigo-800 flex items-center gap-1">
                             <Shield className="w-2.5 h-2.5" />
                             <span>مشرف عام</span>
                           </span>
                         )}
                         {patron.role === 'manager' && (
-                          <span className="text-[10px] bg-amber-100 text-amber-800 font-bold px-1.5 py-0.2 rounded border border-amber-200 flex items-center gap-1">
+                          <span className="text-[10px] bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 font-bold px-1.5 py-0.2 rounded border border-amber-200 dark:border-amber-800 flex items-center gap-1">
                             <ShieldCheck className="w-2.5 h-2.5" />
                             <span>مسؤول مكتبة</span>
                           </span>
                         )}
                         {patron.role === 'librarian' && (
-                          <span className="text-[10px] bg-teal-100 text-teal-800 font-bold px-1.5 py-0.2 rounded border border-teal-200 flex items-center gap-1">
+                          <span className="text-[10px] bg-teal-100 dark:bg-teal-950/60 text-teal-800 dark:text-teal-300 font-bold px-1.5 py-0.2 rounded border border-teal-200 dark:border-teal-800 flex items-center gap-1">
                             <BookCheck className="w-2.5 h-2.5" />
                             <span>موظف إعارة</span>
                           </span>
                         )}
                         {patron.role === 'teacher' && (
-                          <span className="text-[10px] bg-sky-100 text-sky-800 font-bold px-1.5 py-0.2 rounded border border-sky-200">
+                          <span className="text-[10px] bg-sky-100 dark:bg-sky-950/60 text-sky-800 dark:text-sky-300 font-bold px-1.5 py-0.2 rounded border border-sky-200 dark:border-sky-800">
                             كادر تعليمي
                           </span>
                         )}
                         {patron.role === 'student' && (
-                          <span className="text-[10px] bg-blue-100 text-blue-800 font-bold px-1.5 py-0.2 rounded border border-blue-200">
+                          <span className="text-[10px] bg-blue-100 dark:bg-blue-950/60 text-blue-800 dark:text-blue-300 font-bold px-1.5 py-0.2 rounded border border-blue-200 dark:border-blue-800">
                             طالب
                           </span>
                         )}
                         {(patron.is_search_only || patron.role === 'search_only') && (
-                          <span className="text-[10px] bg-purple-100 text-purple-900 font-bold px-2 py-0.5 rounded-full border border-purple-300 flex items-center gap-1 shadow-2xs">
-                            <Search className="w-2.5 h-2.5 text-purple-600" />
+                          <span className="text-[10px] bg-purple-100 dark:bg-purple-950/60 text-purple-900 dark:text-purple-200 font-bold px-2 py-0.5 rounded-full border border-purple-300 dark:border-purple-700 flex items-center gap-1 shadow-2xs">
+                            <Search className="w-2.5 h-2.5 text-purple-600 dark:text-purple-400" />
                             <span>حساب بحث فقط</span>
                           </span>
                         )}
                       </div>
-                      <p className="text-[11px] text-slate-500 mt-0.5">
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
                         <span className="font-mono">{patron.username}</span>
                         {patron.grade_section ? ` • ${patron.grade_section}` : ''}
                       </p>
@@ -1020,51 +1022,53 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
                   <div className="flex flex-col items-end gap-1">
                     <span
                       className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                        isActive ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'
+                        isActive
+                          ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300'
+                          : 'bg-rose-100 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300'
                       }`}
                     >
                       {isActive ? 'حساب مفعّل' : 'موقوف'}
                     </span>
                     {patron.login_enabled === false ? (
-                      <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300 flex items-center gap-1">
-                        <Lock className="w-2.5 h-2.5 text-amber-700" />
+                      <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-900 dark:text-amber-300 border border-amber-300 dark:border-amber-800 flex items-center gap-1">
+                        <Lock className="w-2.5 h-2.5 text-amber-700 dark:text-amber-400" />
                         <span>دخول معطّل</span>
                       </span>
                     ) : (
-                      <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 flex items-center gap-1">
-                        <CheckCircle2 className="w-2.5 h-2.5 text-blue-600" />
+                      <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 flex items-center gap-1">
+                        <CheckCircle2 className="w-2.5 h-2.5 text-blue-600 dark:text-blue-400" />
                         <span>دخول مفعّل</span>
                       </span>
                     )}
                   </div>
                 </div>
 
-                <div className="bg-slate-50 rounded-xl p-3 text-xs space-y-1.5 border border-slate-100">
+                <div className="bg-slate-50 dark:bg-slate-800/70 rounded-xl p-3 text-xs space-y-1.5 border border-slate-100 dark:border-slate-800">
                   <div className="flex justify-between items-center">
-                    <span className="text-slate-500">اسم المستخدم:</span>
-                    <strong className="font-mono text-slate-800">{patron.username}</strong>
+                    <span className="text-slate-500 dark:text-slate-400">اسم المستخدم:</span>
+                    <strong className="font-mono text-slate-800 dark:text-slate-200">{patron.username}</strong>
                   </div>
                   <div className="flex justify-between items-center">
-                    <span className="text-slate-500">السجل المدني:</span>
-                    <span className="font-mono text-slate-700 text-[11px]">{patron.student_id || '—'}</span>
+                    <span className="text-slate-500 dark:text-slate-400">السجل المدني:</span>
+                    <span className="font-mono text-slate-700 dark:text-slate-300 text-[11px]">{patron.student_id || '—'}</span>
                   </div>
                   <div className="flex justify-between items-center">
-                    <span className="text-slate-500">رقم الجوال:</span>
-                    <span className="font-mono text-slate-700 text-[11px]">{patron.phone || <span className="text-slate-400 font-sans">غير مسجل</span>}</span>
+                    <span className="text-slate-500 dark:text-slate-400">رقم الجوال:</span>
+                    <span className="font-mono text-slate-700 dark:text-slate-300 text-[11px]">{patron.phone || <span className="text-slate-400 dark:text-slate-500 font-sans">غير مسجل</span>}</span>
                   </div>
                   {patron.email && (
                     <div className="flex justify-between items-center">
-                      <span className="text-slate-500">البريد:</span>
-                      <span className="font-mono text-slate-700 text-[11px]">{patron.email}</span>
+                      <span className="text-slate-500 dark:text-slate-400">البريد:</span>
+                      <span className="font-mono text-slate-700 dark:text-slate-300 text-[11px]">{patron.email}</span>
                     </div>
                   )}
-                  <div className="flex justify-between items-center pt-1 border-t border-slate-200/60">
-                    <span className="text-slate-500">الكتب المستعارة حالياً:</span>
+                  <div className="flex justify-between items-center pt-1 border-t border-slate-200/60 dark:border-slate-700/60">
+                    <span className="text-slate-500 dark:text-slate-400">الكتب المستعارة حالياً:</span>
                     <div className="flex items-center gap-1">
-                      <span className="font-bold text-slate-900">{patron.active_loans_count || 0}</span>
-                      <span className="text-slate-500">كتب</span>
+                      <span className="font-bold text-slate-900 dark:text-slate-100">{patron.active_loans_count || 0}</span>
+                      <span className="text-slate-500 dark:text-slate-400">كتب</span>
                       {hasOverdue && (
-                        <span className="text-[10px] text-rose-600 bg-rose-100 font-bold px-1.5 py-0.2 rounded">
+                        <span className="text-[10px] text-rose-600 dark:text-rose-300 bg-rose-100 dark:bg-rose-950/60 font-bold px-1.5 py-0.2 rounded">
                           متأخر!
                         </span>
                       )}
@@ -1076,16 +1080,12 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
                 <div className="flex items-center gap-2 pt-1">
                   <button
                     onClick={() => handleViewHistory(patron)}
-                    className="flex-1 text-xs bg-blue-50 hover:bg-blue-100 text-blue-700 py-2 rounded-lg font-medium transition flex items-center justify-center gap-1.5 cursor-pointer"
+                    className="flex-1 text-xs bg-blue-50 dark:bg-blue-950/40 hover:bg-blue-100 dark:hover:bg-blue-950/70 text-blue-700 dark:text-blue-300 py-2 rounded-lg font-medium transition flex items-center justify-center gap-1.5 cursor-pointer"
                   >
-                    <History className="w-3.5 h-3.5 text-blue-600" />
+                    <History className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
                     <span>سجل الإعارات</span>
                   </button>
 
-                  {/* Edit Student / Patron:
-                      Admin & Manager can edit all accounts.
-                      Librarian can edit patrons/students/teachers.
-                  */}
                   {currentUser && (
                     isAdmin ||
                     isManager ||
@@ -1094,26 +1094,24 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
                   ) && (
                     <button
                       onClick={() => handleOpenEditModal(patron)}
-                      className="flex-1 text-xs bg-emerald-50 hover:bg-emerald-100 text-emerald-800 py-2 rounded-lg font-medium transition flex items-center justify-center gap-1.5 cursor-pointer border border-emerald-200/60"
+                      className="flex-1 text-xs bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 dark:hover:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300 py-2 rounded-lg font-medium transition flex items-center justify-center gap-1.5 cursor-pointer border border-emerald-200/60 dark:border-emerald-800/60"
                       title="تعديل وتغيير بيانات الحساب"
                     >
-                      <Edit2 className="w-3.5 h-3.5 text-emerald-600" />
+                      <Edit2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                       <span>تعديل البيانات</span>
                     </button>
                   )}
 
-                  {/* Read-only notice for Librarian viewing Manager or Admin */}
                   {isLibrarian && (patron.role === 'manager' || patron.role === 'admin') && (
                     <span
-                      className="flex-1 text-[11px] text-amber-800 bg-amber-50 border border-amber-200/70 py-2 px-2.5 rounded-lg font-medium flex items-center justify-center gap-1.5 select-none"
+                      className="flex-1 text-[11px] text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 border border-amber-200/70 dark:border-amber-800/60 py-2 px-2.5 rounded-lg font-medium flex items-center justify-center gap-1.5 select-none"
                       title="حساب مسؤول محمي: لا يمكن تعديل بياناته بواسطة موظف الإعارة"
                     >
-                      <ShieldCheck className="w-3.5 h-3.5 text-amber-600" />
+                      <ShieldCheck className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
                       <span>{patron.role === 'admin' ? 'مشرف عام (للعرض فقط)' : 'مسؤول مكتبة (للعرض فقط)'}</span>
                     </span>
                   )}
 
-                  {/* Quick toggle search-only: Staff can toggle for regular patrons */}
                   {(isAdmin || isManager || isLibrarian) && patron.role !== 'admin' && patron.role !== 'manager' && (
                     <button
                       type="button"
@@ -1121,8 +1119,8 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
                       onClick={() => handleToggleSearchOnly(patron.id, !patron.is_search_only)}
                       className={`p-2 rounded-lg transition cursor-pointer border ${
                         patron.is_search_only
-                          ? 'bg-purple-100 hover:bg-purple-200 text-purple-900 border-purple-300'
-                          : 'text-slate-500 hover:text-purple-700 hover:bg-purple-50 border-slate-200 hover:border-purple-200'
+                          ? 'bg-purple-100 dark:bg-purple-950/60 hover:bg-purple-200 dark:hover:bg-purple-900/70 text-purple-900 dark:text-purple-200 border-purple-300 dark:border-purple-700'
+                          : 'text-slate-500 dark:text-slate-400 hover:text-purple-700 dark:hover:text-purple-300 hover:bg-purple-50 dark:hover:bg-purple-950/40 border-slate-200 dark:border-slate-700 hover:border-purple-200 dark:hover:border-purple-800'
                       }`}
                       title={
                         patron.is_search_only
@@ -1131,17 +1129,13 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
                       }
                     >
                       {searchOnlyLoadingId === patron.id ? (
-                        <RefreshCw className="w-4 h-4 animate-spin text-purple-600" />
+                        <RefreshCw className="w-4 h-4 animate-spin text-purple-600 dark:text-purple-400" />
                       ) : (
                         <Search className="w-4 h-4" />
                       )}
                     </button>
                   )}
 
-                  {/* Toggle status:
-                      Admin & Manager can toggle any account.
-                      Librarian can toggle teacher and student accounts.
-                  */}
                   {currentUser && (
                     isAdmin ||
                     isManager ||
@@ -1151,8 +1145,8 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
                       onClick={() => onToggleStatus(patron.id, isActive ? 'suspended' : 'active')}
                       className={`p-2 rounded-lg transition cursor-pointer ${
                         isActive
-                          ? 'text-rose-600 hover:bg-rose-50'
-                          : 'text-emerald-600 hover:bg-emerald-50'
+                          ? 'text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40'
+                          : 'text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40'
                       }`}
                       title={isActive ? 'إيقاف الحساب مؤقتاً' : 'تفعيل الحساب'}
                     >
@@ -1160,7 +1154,6 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
                     </button>
                   )}
 
-                  {/* Permanent Delete Account (Strictly Super Admin only, cannot delete own active account) */}
                   {isAdmin && currentUser && currentUser.id !== patron.id && onDeletePatron && (
                     <button
                       type="button"
@@ -1168,7 +1161,7 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
                         setDeleteError(null);
                         setDeleteConfirmPatron(patron);
                       }}
-                      className="p-2 rounded-lg transition cursor-pointer text-rose-600 hover:text-rose-700 hover:bg-rose-50 border border-rose-200/70"
+                      className="p-2 rounded-lg transition cursor-pointer text-rose-600 dark:text-rose-400 hover:text-rose-700 dark:hover:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40 border border-rose-200/70 dark:border-rose-800/60"
                       title="حذف الحساب نهائياً (صلاحية المشرف العام)"
                     >
                       <Trash2 className="w-4 h-4" />
@@ -1183,9 +1176,9 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
 
       {displayedPatrons.length < filteredPatrons.length && (
         <div className="pt-2 flex flex-col items-center gap-2">
-          <p className="text-xs text-slate-500">
-            عرض <strong className="text-slate-800">{displayedPatrons.length}</strong> من أصل{' '}
-            <strong className="text-slate-800">{filteredPatrons.length}</strong> حساب
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            عرض <strong className="text-slate-800 dark:text-slate-200">{displayedPatrons.length}</strong> من أصل{' '}
+            <strong className="text-slate-800 dark:text-slate-200">{filteredPatrons.length}</strong> حساب
           </p>
           <button
             type="button"
@@ -1199,10 +1192,10 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
 
       {/* Add User Modal with Role-Based Constraints */}
       {isAddModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
-          <div className="bg-white rounded-t-3xl sm:rounded-2xl max-w-lg w-full shadow-2xl overflow-hidden border border-slate-200 animate-in slide-in-from-bottom sm:slide-in-from-bottom-0 sm:zoom-in-95 duration-200 max-h-[92vh] flex flex-col">
+        <div className="fixed inset-0 z-50 bg-slate-900/60 dark:bg-slate-950/80 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <div className="bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-2xl max-w-lg w-full shadow-2xl overflow-hidden border border-slate-200 dark:border-slate-800 animate-in slide-in-from-bottom sm:slide-in-from-bottom-0 sm:zoom-in-95 duration-200 max-h-[92vh] flex flex-col">
             {/* Modal Header */}
-            <div className="bg-slate-900 text-white p-4 sm:p-5 flex items-center justify-between shrink-0">
+            <div className="bg-slate-900 dark:bg-slate-950 text-white p-4 sm:p-5 flex items-center justify-between shrink-0">
               <div className="flex items-center gap-2.5">
                 <div className="w-8 h-8 rounded-lg bg-emerald-600 flex items-center justify-center text-white">
                   <PlusCircle className="w-4 h-4" />
@@ -1227,28 +1220,28 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
             {/* Modal Form */}
             <form onSubmit={handleAddUserSubmit} className="p-4 sm:p-6 space-y-4 text-xs overflow-y-auto flex-1 overscroll-contain safe-bottom">
               {addUserError && (
-                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 flex items-center gap-2">
-                  <AlertCircle className="w-4 h-4 shrink-0 text-rose-600" />
+                <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-200 flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0 text-rose-600 dark:text-rose-400" />
                   <span>{addUserError}</span>
                 </div>
               )}
 
               {addUserSuccess && (
-                <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 flex items-center gap-2 font-bold">
-                  <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600" />
+                <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200 flex items-center gap-2 font-bold">
+                  <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
                   <span>{addUserSuccess}</span>
                 </div>
               )}
 
               {/* Role Selection */}
               <div>
-                <label className="block font-bold text-slate-700 mb-1.5">نوع الحساب والصلاحية الممنوحة:</label>
+                <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1.5">نوع الحساب والصلاحية الممنوحة:</label>
                 <div className="grid grid-cols-2 gap-2">
                   <label
                     className={`flex items-center gap-2 p-2.5 rounded-xl border cursor-pointer transition ${
                       newRole === 'student'
-                        ? 'border-blue-500 bg-blue-50/70 ring-1 ring-blue-500 text-blue-900 font-bold'
-                        : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                        ? 'border-blue-500 bg-blue-50/70 dark:bg-blue-950/40 ring-1 ring-blue-500 text-blue-900 dark:text-blue-200 font-bold'
+                        : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'
                     }`}
                   >
                     <input
@@ -1259,15 +1252,15 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
                       onChange={() => setNewRole('student')}
                       className="text-blue-600"
                     />
-                    <GraduationCap className="w-4 h-4 text-blue-600" />
+                    <GraduationCap className="w-4 h-4 text-blue-600 dark:text-blue-400" />
                     <span>طالب مدرسي</span>
                   </label>
 
                   <label
                     className={`flex items-center gap-2 p-2.5 rounded-xl border cursor-pointer transition ${
                       newRole === 'teacher'
-                        ? 'border-amber-500 bg-amber-50/70 ring-1 ring-amber-500 text-amber-900 font-bold'
-                        : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                        ? 'border-amber-500 bg-amber-50/70 dark:bg-amber-950/40 ring-1 ring-amber-500 text-amber-900 dark:text-amber-200 font-bold'
+                        : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'
                     }`}
                   >
                     <input
@@ -1278,7 +1271,7 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
                       onChange={() => setNewRole('teacher')}
                       className="text-amber-600"
                     />
-                    <Briefcase className="w-4 h-4 text-amber-600" />
+                    <Briefcase className="w-4 h-4 text-amber-600 dark:text-amber-400" />
                     <span>معلم / كادر</span>
                   </label>
 
@@ -1286,8 +1279,8 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
                   <label
                     className={`flex items-center gap-2 p-2.5 rounded-xl border cursor-pointer transition ${
                       newRole === 'librarian'
-                        ? 'border-teal-500 bg-teal-50/70 ring-1 ring-teal-500 text-teal-900 font-bold'
-                        : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                        ? 'border-teal-500 bg-teal-50/70 dark:bg-teal-950/40 ring-1 ring-teal-500 text-teal-900 dark:text-teal-200 font-bold'
+                        : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'
                     }`}
                   >
                     <input
@@ -1298,17 +1291,17 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
                       onChange={() => setNewRole('librarian')}
                       className="text-teal-600"
                     />
-                    <BookCheck className="w-4 h-4 text-teal-600" />
+                    <BookCheck className="w-4 h-4 text-teal-600 dark:text-teal-400" />
                     <span>موظف إعارة</span>
                   </label>
 
-                  {/* Manager Role: only Admin and Manager can add a Manager */}
+                  {/* Manager Role */}
                   {(isAdmin || isManager) && (
                     <label
                       className={`flex items-center gap-2 p-2.5 rounded-xl border cursor-pointer transition ${
                         newRole === 'manager'
-                          ? 'border-amber-500 bg-amber-50/70 ring-1 ring-amber-500 text-amber-900 font-bold'
-                          : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                          ? 'border-amber-500 bg-amber-50/70 dark:bg-amber-950/40 ring-1 ring-amber-500 text-amber-900 dark:text-amber-200 font-bold'
+                          : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'
                       }`}
                     >
                       <input
@@ -1319,20 +1312,20 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
                         onChange={() => setNewRole('manager')}
                         className="text-amber-600"
                       />
-                      <ShieldCheck className="w-4 h-4 text-amber-600" />
+                      <ShieldCheck className="w-4 h-4 text-amber-600 dark:text-amber-400" />
                       <span>مسؤول مكتبة (Manager)</span>
                     </label>
                   )}
                 </div>
 
                 {newRole === 'manager' && (
-                  <p className="text-[11px] text-amber-800 bg-amber-50 p-2 rounded-lg mt-2 border border-amber-200">
+                  <p className="text-[11px] text-amber-800 dark:text-amber-200 bg-amber-50 dark:bg-amber-950/40 p-2 rounded-lg mt-2 border border-amber-200 dark:border-amber-800">
                     رتبة مسؤول المكتبة: تملك صلاحيات إدارة ومتابعة العمليات والموظفين والمستعيرين.
                   </p>
                 )}
 
                 {newRole === 'librarian' && (
-                  <p className="text-[11px] text-teal-700 bg-teal-50 p-2 rounded-lg mt-2 border border-teal-200">
+                  <p className="text-[11px] text-teal-700 dark:text-teal-200 bg-teal-50 dark:bg-teal-950/40 p-2 rounded-lg mt-2 border border-teal-200 dark:border-teal-800">
                     حساب موظف الإعارة يملك صلاحيات الفهرسة، الإعارة، واعتماد الطلبات.
                   </p>
                 )}
@@ -1341,25 +1334,25 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
               {/* Name & Username */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">الاسم الكامل *</label>
+                  <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">الاسم الكامل *</label>
                   <input
                     type="text"
                     value={newFullName}
                     onChange={(e) => setNewFullName(e.target.value)}
                     placeholder="الاسم الكامل"
-                    className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-base sm:text-xs text-slate-900 outline-none focus:bg-white focus:ring-2 focus:ring-emerald-500"
+                    className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-base sm:text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 outline-none focus:bg-white dark:focus:bg-slate-800 focus:ring-2 focus:ring-emerald-500"
                     required
                   />
                 </div>
 
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">اسم المستخدم للدخول *</label>
+                  <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">اسم المستخدم للدخول *</label>
                   <input
                     type="text"
                     value={newUsername}
                     onChange={(e) => setNewUsername(e.target.value)}
                     placeholder="اسم المستخدم"
-                    className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-base sm:text-xs text-slate-900 font-mono outline-none focus:bg-white focus:ring-2 focus:ring-emerald-500"
+                    className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-base sm:text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 font-mono outline-none focus:bg-white dark:focus:bg-slate-800 focus:ring-2 focus:ring-emerald-500"
                     required
                   />
                 </div>
@@ -1368,19 +1361,19 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
               {/* Password & ID */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">كلمة المرور *</label>
+                  <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">كلمة المرور *</label>
                   <input
                     type="password"
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
                     placeholder="كلمة المرور"
-                    className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-base sm:text-xs text-slate-900 font-mono outline-none focus:bg-white focus:ring-2 focus:ring-emerald-500"
+                    className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-base sm:text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 font-mono outline-none focus:bg-white dark:focus:bg-slate-800 focus:ring-2 focus:ring-emerald-500"
                     required
                   />
                 </div>
 
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">
+                  <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
                     {newRole === 'student' ? 'السجل المدني / الرقم الأكاديمي *' : 'السجل المدني / الرقم الوظيفي *'}
                   </label>
                   <input
@@ -1388,7 +1381,7 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
                     value={newIdOrBarcode}
                     onChange={(e) => setNewIdOrBarcode(e.target.value)}
                     placeholder="مثال: 10xxxxxxxx"
-                    className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-base sm:text-xs text-slate-900 font-mono outline-none focus:bg-white focus:ring-2 focus:ring-emerald-500"
+                    className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-base sm:text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 font-mono outline-none focus:bg-white dark:focus:bg-slate-800 focus:ring-2 focus:ring-emerald-500"
                   />
                 </div>
               </div>
@@ -1397,11 +1390,11 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
               {newRole === 'student' ? (
                 <div className="grid grid-cols-2 gap-2.5">
                   <div>
-                    <label className="block font-bold text-slate-700 mb-1">الصف (من 1 إلى 3) *</label>
+                    <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">الصف (من 1 إلى 3) *</label>
                     <select
                       value={newGrade}
                       onChange={(e) => setNewGrade(e.target.value as any)}
-                      className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm text-slate-900 font-bold outline-none focus:bg-white focus:ring-2 focus:ring-emerald-500 cursor-pointer"
+                      className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-slate-100 font-bold outline-none focus:bg-white dark:focus:bg-slate-800 focus:ring-2 focus:ring-emerald-500 cursor-pointer"
                     >
                       <option value="1">الصف 1 (الأول الثانوي)</option>
                       <option value="2">الصف 2 (الثاني الثانوي)</option>
@@ -1409,11 +1402,11 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
                     </select>
                   </div>
                   <div>
-                    <label className="block font-bold text-slate-700 mb-1">الشعبة (من 1 إلى 6) *</label>
+                    <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">الشعبة (من 1 إلى 6) *</label>
                     <select
                       value={newSection}
                       onChange={(e) => setNewSection(e.target.value as any)}
-                      className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm text-slate-900 font-bold outline-none focus:bg-white focus:ring-2 focus:ring-emerald-500 cursor-pointer"
+                      className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-slate-100 font-bold outline-none focus:bg-white dark:focus:bg-slate-800 focus:ring-2 focus:ring-emerald-500 cursor-pointer"
                     >
                       <option value="1">شعبة 1</option>
                       <option value="2">شعبة 2</option>
@@ -1426,7 +1419,7 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
                 </div>
               ) : (
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">
+                  <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
                     القسم / جهة العمل
                   </label>
                   <input
@@ -1434,7 +1427,7 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
                     value={newGradeSection}
                     onChange={(e) => setNewGradeSection(e.target.value)}
                     placeholder="القسم أو جهة العمل"
-                    className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-base sm:text-xs text-slate-900 outline-none focus:bg-white focus:ring-2 focus:ring-emerald-500"
+                    className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-base sm:text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 outline-none focus:bg-white dark:focus:bg-slate-800 focus:ring-2 focus:ring-emerald-500"
                   />
                 </div>
               )}
@@ -1442,7 +1435,7 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
               {/* Phone & Email (Optional) */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">
+                  <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
                     رقم الجوال (05xxxxxxxx)
                   </label>
                   <input
@@ -1450,18 +1443,18 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
                     value={newPhone}
                     onChange={(e) => setNewPhone(e.target.value)}
                     placeholder="05xxxxxxxx"
-                    className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-base sm:text-xs text-slate-900 font-mono outline-none focus:bg-white focus:ring-2 focus:ring-emerald-500"
+                    className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-base sm:text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 font-mono outline-none focus:bg-white dark:focus:bg-slate-800 focus:ring-2 focus:ring-emerald-500"
                   />
                 </div>
 
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">البريد الإلكتروني (اختياري)</label>
+                  <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">البريد الإلكتروني (اختياري)</label>
                   <input
                     type="email"
                     value={newEmail}
                     onChange={(e) => setNewEmail(e.target.value)}
                     placeholder="البريد الإلكتروني"
-                    className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-base sm:text-xs text-slate-900 font-mono outline-none focus:bg-white focus:ring-2 focus:ring-emerald-500"
+                    className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-base sm:text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 font-mono outline-none focus:bg-white dark:focus:bg-slate-800 focus:ring-2 focus:ring-emerald-500"
                   />
                 </div>
               </div>
@@ -1469,7 +1462,9 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
               {/* Optional Search-Only toggle in Add Modal */}
               {(isAdmin || isManager) && (newRole === 'student') && (
                 <label className={`flex items-start gap-2.5 p-3 rounded-xl border cursor-pointer transition ${
-                  newIsSearchOnly ? 'bg-purple-50 border-purple-300 ring-1 ring-purple-300' : 'bg-slate-50 border-slate-200'
+                  newIsSearchOnly
+                    ? 'bg-purple-50 dark:bg-purple-950/40 border-purple-300 dark:border-purple-700 ring-1 ring-purple-300 dark:ring-purple-700'
+                    : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700'
                 }`}>
                   <input
                     type="checkbox"
@@ -1478,11 +1473,11 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
                     className="rounded text-purple-600 focus:ring-purple-500 w-4 h-4 cursor-pointer mt-0.5"
                   />
                   <div>
-                    <span className="font-bold text-xs text-slate-800 flex items-center gap-1.5">
-                      <Search className="w-3.5 h-3.5 text-purple-600" />
+                    <span className="font-bold text-xs text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+                      <Search className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
                       <span>تحديد كـ حساب خاص بالبحث فقط مباشرة</span>
                     </span>
-                    <span className="text-[10px] text-slate-500 block mt-0.5">
+                    <span className="text-[10px] text-slate-500 dark:text-slate-400 block mt-0.5">
                       يتيح للطالب الدخول والبحث في فهرس الكتب ومعرفة الرفوف دون صلاحية تقديم طلبات استعارة.
                     </span>
                   </div>
@@ -1490,11 +1485,11 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
               )}
 
               {/* Actions */}
-              <div className="pt-2 flex items-center justify-end gap-2 border-t border-slate-100">
+              <div className="pt-2 flex items-center justify-end gap-2 border-t border-slate-100 dark:border-slate-800">
                 <button
                   type="button"
                   onClick={() => setIsAddModalOpen(false)}
-                  className="px-4 py-2 rounded-xl text-slate-600 hover:bg-slate-100 transition cursor-pointer"
+                  className="px-4 py-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
                 >
                   إلغاء
                 </button>
@@ -1502,7 +1497,7 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
                 <button
                   type="submit"
                   disabled={isSubmittingNewUser}
-                  className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-5 py-2.5 rounded-xl shadow-xs transition flex items-center gap-1.5 disabled:bg-slate-400 cursor-pointer"
+                  className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-5 py-2.5 rounded-xl shadow-xs transition flex items-center gap-1.5 disabled:bg-slate-400 dark:disabled:bg-slate-700 cursor-pointer"
                 >
                   {isSubmittingNewUser ? (
                     <RefreshCw className="w-4 h-4 animate-spin" />
@@ -1519,9 +1514,9 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
 
       {/* Patron History Modal */}
       {patronHistoryModal && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
-          <div className="bg-white rounded-t-3xl sm:rounded-2xl max-w-2xl w-full shadow-2xl overflow-hidden border border-slate-200 animate-in slide-in-from-bottom sm:slide-in-from-bottom-0 sm:zoom-in-95 duration-200 max-h-[90vh] flex flex-col">
-            <div className="bg-slate-900 text-white p-4 flex items-center justify-between shrink-0">
+        <div className="fixed inset-0 z-50 bg-slate-900/60 dark:bg-slate-950/80 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <div className="bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-2xl max-w-2xl w-full shadow-2xl overflow-hidden border border-slate-200 dark:border-slate-800 animate-in slide-in-from-bottom sm:slide-in-from-bottom-0 sm:zoom-in-95 duration-200 max-h-[90vh] flex flex-col">
+            <div className="bg-slate-900 dark:bg-slate-950 text-white p-4 flex items-center justify-between shrink-0">
               <div>
                 <h4 className="text-sm font-bold flex items-center gap-2">
                   <History className="w-4 h-4 text-blue-400" />
@@ -1547,31 +1542,31 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
 
             <div className="p-4 sm:p-6 overflow-y-auto flex-1 overscroll-contain">
               {loadingHistory ? (
-                <p className="text-center py-8 text-xs text-slate-400">جاري تحميل سجل الإعارات...</p>
+                <p className="text-center py-8 text-xs text-slate-400 dark:text-slate-500">جاري تحميل سجل الإعارات...</p>
               ) : patronLoans.length === 0 ? (
-                <p className="text-center py-8 text-xs text-slate-400">لا توجد عمليات إعارة سابقة مسجلة لهذا المستعير.</p>
+                <p className="text-center py-8 text-xs text-slate-400 dark:text-slate-500">لا توجد عمليات إعارة سابقة مسجلة لهذا المستعير.</p>
               ) : (
                 <div className="space-y-3">
                   {patronLoans.map((loan) => (
                     <div
                       key={loan.id}
-                      className="bg-slate-50 p-3 rounded-xl border border-slate-200 flex items-center justify-between text-xs"
+                      className="bg-slate-50 dark:bg-slate-800/70 p-3 rounded-xl border border-slate-200 dark:border-slate-700 flex items-center justify-between text-xs"
                     >
                       <div>
-                        <strong className="text-slate-900 block">{loan.book_title}</strong>
+                        <strong className="text-slate-900 dark:text-slate-100 block">{loan.book_title}</strong>
                         <div className="flex items-center gap-1.5 flex-wrap mt-0.5">
-                          <span className="font-mono text-[11px] text-slate-500">رقم الإعارة: #{loan.id}</span>
+                          <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400">رقم الإعارة: #{loan.id}</span>
                           {loan.loan_type === 'internal' ? (
-                            <span className="text-[10px] font-bold text-amber-800 bg-amber-100 border border-amber-300 px-1.5 py-0.5 rounded-full">
+                            <span className="text-[10px] font-bold text-amber-800 dark:text-amber-300 bg-amber-100 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-800 px-1.5 py-0.5 rounded-full">
                               استعارة داخلية (قاعة المكتبة)
                             </span>
                           ) : (
-                            <span className="text-[10px] font-bold text-blue-800 bg-blue-100 border border-blue-200 px-1.5 py-0.5 rounded-full">
+                            <span className="text-[10px] font-bold text-blue-800 dark:text-blue-300 bg-blue-100 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-800 px-1.5 py-0.5 rounded-full">
                               استعارة خارجية (للمنزل)
                             </span>
                           )}
                         </div>
-                        <div className="text-[11px] text-slate-400 mt-0.5">
+                        <div className="text-[11px] text-slate-400 dark:text-slate-500 mt-0.5">
                           تاريخ الإعارة: {loan.borrow_date} • تاريخ الاستحقاق: {loan.due_date}
                         </div>
                       </div>
@@ -1579,10 +1574,10 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
                       <span
                         className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
                           loan.status === 'returned'
-                            ? 'bg-slate-200 text-slate-700'
+                            ? 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300'
                             : loan.status === 'overdue'
-                            ? 'bg-rose-100 text-rose-800'
-                            : 'bg-emerald-100 text-emerald-800'
+                            ? 'bg-rose-100 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300'
+                            : 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300'
                         }`}
                       >
                         {loan.status === 'returned'
@@ -1597,10 +1592,10 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
               )}
             </div>
 
-            <div className="bg-slate-50 px-4 sm:px-6 py-3 border-t border-slate-200 text-right shrink-0 safe-bottom">
+            <div className="bg-slate-50 dark:bg-slate-800/60 px-4 sm:px-6 py-3 border-t border-slate-200 dark:border-slate-800 text-right shrink-0 safe-bottom">
               <button
                 onClick={() => setPatronHistoryModal(null)}
-                className="text-xs bg-slate-800 hover:bg-slate-900 text-white font-semibold px-5 py-2.5 rounded-xl cursor-pointer"
+                className="text-xs bg-slate-800 hover:bg-slate-900 dark:bg-slate-700 dark:hover:bg-slate-600 text-white font-semibold px-5 py-2.5 rounded-xl cursor-pointer"
               >
                 إغلاق
               </button>
@@ -1611,10 +1606,10 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
 
       {/* Edit Student/Patron Modal (All Fields Editable by Librarian & Supervisor) */}
       {editingPatron && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
-          <div className="bg-white rounded-t-3xl sm:rounded-2xl max-w-lg w-full shadow-2xl overflow-hidden border border-slate-200 animate-in slide-in-from-bottom sm:slide-in-from-bottom-0 sm:zoom-in-95 duration-200 max-h-[92vh] flex flex-col">
+        <div className="fixed inset-0 z-50 bg-slate-900/60 dark:bg-slate-950/80 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <div className="bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-2xl max-w-lg w-full shadow-2xl overflow-hidden border border-slate-200 dark:border-slate-800 animate-in slide-in-from-bottom sm:slide-in-from-bottom-0 sm:zoom-in-95 duration-200 max-h-[92vh] flex flex-col">
             {/* Modal Header */}
-            <div className="bg-slate-900 text-white p-4 sm:p-5 flex items-center justify-between shrink-0">
+            <div className="bg-slate-900 dark:bg-slate-950 text-white p-4 sm:p-5 flex items-center justify-between shrink-0">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-xl bg-emerald-500/20 border border-emerald-400/30 flex items-center justify-center text-emerald-400">
                   <Edit2 className="w-5 h-5" />
@@ -1638,14 +1633,14 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
             {/* Modal Body */}
             <form onSubmit={handleEditUserSubmit} className="p-4 sm:p-6 space-y-4 overflow-y-auto flex-1 overscroll-contain text-xs safe-bottom">
               {editError && (
-                <div className="bg-rose-50 border border-rose-200 rounded-xl p-3 flex items-center gap-2 text-rose-700 text-xs">
+                <div className="bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 rounded-xl p-3 flex items-center gap-2 text-rose-700 dark:text-rose-300 text-xs">
                   <AlertCircle className="w-4 h-4 shrink-0" />
                   <span>{editError}</span>
                 </div>
               )}
 
               {editSuccess && (
-                <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-3 flex items-center gap-2 text-emerald-700 text-xs">
+                <div className="bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 rounded-xl p-3 flex items-center gap-2 text-emerald-700 dark:text-emerald-300 text-xs">
                   <CheckCircle2 className="w-4 h-4 shrink-0" />
                   <span>{editSuccess}</span>
                 </div>
@@ -1653,19 +1648,19 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
 
               {/* Login Disabled Notice Banner */}
               {editingPatron.login_enabled === false && (
-                <div className="bg-amber-50 border border-amber-300 rounded-xl p-3 text-xs text-amber-900 space-y-1">
+                <div className="bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800 rounded-xl p-3 text-xs text-amber-900 dark:text-amber-200 space-y-1">
                   <div className="flex items-center gap-1.5 font-bold">
-                    <Lock className="w-4 h-4 text-amber-700" />
+                    <Lock className="w-4 h-4 text-amber-700 dark:text-amber-400" />
                     <span>تسجيل الدخول معطّل لهذا الحساب حالياً</span>
                   </div>
-                  <p className="text-[11px] text-amber-800 leading-relaxed">
+                  <p className="text-[11px] text-amber-800 dark:text-amber-300 leading-relaxed">
                     تم إنشاء هذا الحساب مسبقاً من مكتب الإعارة دون تحديد كلمة مرور. يمكنك الآن تعيين اسم مستخدم وكلمة مرور جديدة وتفعيل تسجيل دخوله ليتمكن الطالب من الدخول إلى حسابه.
                   </p>
                 </div>
               )}
 
               {/* Login Enabled Toggle */}
-              <label className="flex items-center gap-2.5 p-3 bg-slate-50 border border-slate-200 rounded-xl cursor-pointer">
+              <label className="flex items-center gap-2.5 p-3 bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 rounded-xl cursor-pointer">
                 <input
                   type="checkbox"
                   checked={editLoginEnabled}
@@ -1673,10 +1668,10 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
                   className="rounded text-blue-600 focus:ring-blue-500 w-4 h-4 cursor-pointer"
                 />
                 <div>
-                  <span className="font-bold text-slate-800 text-xs block">
+                  <span className="font-bold text-slate-800 dark:text-slate-200 text-xs block">
                     {editLoginEnabled ? '✓ تسجيل الدخول مفعّل للحساب' : '🔒 تسجيل الدخول معطّل للحساب'}
                   </span>
-                  <span className="text-[10px] text-slate-500 block">
+                  <span className="text-[10px] text-slate-500 dark:text-slate-400 block">
                     {editLoginEnabled
                       ? 'يمكن للمستعير تسجيل الدخول للنظام بالاسم وكلمة المرور'
                       : 'الحساب مخصص للإعارة المباشرة فقط من مكتب الإعارة دون تسجيل دخول'}
@@ -1684,12 +1679,12 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
                 </div>
               </label>
 
-              {/* Search-Only Account Toggle (Authorized for Admin and Manager) */}
+              {/* Search-Only Account Toggle */}
               {(isAdmin || isManager) && (
                 <label className={`flex items-start gap-3 p-3.5 rounded-xl border cursor-pointer transition ${
                   editIsSearchOnly
-                    ? 'bg-purple-50/80 border-purple-300 ring-1 ring-purple-300 text-purple-950'
-                    : 'bg-slate-50 border-slate-200 text-slate-800 hover:bg-slate-100/70'
+                    ? 'bg-purple-50/80 dark:bg-purple-950/40 border-purple-300 dark:border-purple-700 ring-1 ring-purple-300 dark:ring-purple-700 text-purple-950 dark:text-purple-100'
+                    : 'bg-slate-50 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 hover:bg-slate-100/70 dark:hover:bg-slate-800'
                 }`}>
                   <input
                     type="checkbox"
@@ -1699,7 +1694,7 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
                   />
                   <div className="flex-1">
                     <div className="flex items-center gap-2">
-                      <Search className="w-3.5 h-3.5 text-purple-600" />
+                      <Search className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
                       <span className="font-bold text-xs block">
                         {editIsSearchOnly ? '✓ محدد كـ حساب خاص بالبحث فقط' : 'تحديد هذا الحساب كـ حساب بحث فقط'}
                       </span>
@@ -1709,7 +1704,7 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
                         </span>
                       )}
                     </div>
-                    <span className="text-[10px] text-slate-500 block mt-1 leading-relaxed">
+                    <span className="text-[10px] text-slate-500 dark:text-slate-400 block mt-1 leading-relaxed">
                       {editIsSearchOnly
                         ? 'تم تقييد الحساب: يتيح للمستخدم البحث وتصفح الفهرس الآلي ومعرفة أماكن الرفوف وتوفر النسخ، دون صلاحيات تقديم طلبات استعارة.'
                         : 'حساب مستعير طبيعي يملك إمكانية طلب استعارة الكتب.'}
@@ -1720,13 +1715,13 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
 
               {/* Role Selection */}
               <div>
-                <label className="block font-bold text-slate-700 mb-1.5">نوع الحساب / الرتبة</label>
+                <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1.5">نوع الحساب / الرتبة</label>
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                   <label
                     className={`flex items-center gap-2 p-2.5 rounded-xl border cursor-pointer transition ${
                       editRole === 'student'
-                        ? 'border-blue-500 bg-blue-50/70 ring-1 ring-blue-500 text-blue-900 font-bold'
-                        : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                        ? 'border-blue-500 bg-blue-50/70 dark:bg-blue-950/40 ring-1 ring-blue-500 text-blue-900 dark:text-blue-200 font-bold'
+                        : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'
                     }`}
                   >
                     <input
@@ -1737,15 +1732,15 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
                       onChange={() => setEditRole('student')}
                       className="text-blue-600"
                     />
-                    <GraduationCap className="w-4 h-4 text-blue-600" />
+                    <GraduationCap className="w-4 h-4 text-blue-600 dark:text-blue-400" />
                     <span>طالب مستعير</span>
                   </label>
 
                   <label
                     className={`flex items-center gap-2 p-2.5 rounded-xl border cursor-pointer transition ${
                       editRole === 'teacher'
-                        ? 'border-amber-500 bg-amber-50/70 ring-1 ring-amber-500 text-amber-900 font-bold'
-                        : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                        ? 'border-amber-500 bg-amber-50/70 dark:bg-amber-950/40 ring-1 ring-amber-500 text-amber-900 dark:text-amber-200 font-bold'
+                        : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'
                     }`}
                   >
                     <input
@@ -1756,15 +1751,15 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
                       onChange={() => setEditRole('teacher')}
                       className="text-amber-600"
                     />
-                    <Briefcase className="w-4 h-4 text-amber-600" />
+                    <Briefcase className="w-4 h-4 text-amber-600 dark:text-amber-400" />
                     <span>معلم / كادر</span>
                   </label>
 
                   <label
                     className={`flex items-center gap-2 p-2.5 rounded-xl border cursor-pointer transition ${
                       editRole === 'librarian'
-                        ? 'border-teal-500 bg-teal-50/70 ring-1 ring-teal-500 text-teal-900 font-bold'
-                        : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                        ? 'border-teal-500 bg-teal-50/70 dark:bg-teal-950/40 ring-1 ring-teal-500 text-teal-900 dark:text-teal-200 font-bold'
+                        : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'
                     }`}
                   >
                     <input
@@ -1775,17 +1770,16 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
                       onChange={() => setEditRole('librarian')}
                       className="text-teal-600"
                     />
-                    <BookCheck className="w-4 h-4 text-teal-600" />
+                    <BookCheck className="w-4 h-4 text-teal-600 dark:text-teal-400" />
                     <span>موظف إعارة</span>
                   </label>
 
-                  {/* Manager role: Admin or Manager can assign */}
                   {(isAdmin || isManager) && (
                     <label
                       className={`flex items-center gap-2 p-2.5 rounded-xl border cursor-pointer transition ${
                         editRole === 'manager'
-                          ? 'border-amber-500 bg-amber-50/70 ring-1 ring-amber-500 text-amber-900 font-bold'
-                          : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                          ? 'border-amber-500 bg-amber-50/70 dark:bg-amber-950/40 ring-1 ring-amber-500 text-amber-900 dark:text-amber-200 font-bold'
+                          : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'
                       }`}
                     >
                       <input
@@ -1796,15 +1790,14 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
                         onChange={() => setEditRole('manager')}
                         className="text-amber-600"
                       />
-                      <ShieldCheck className="w-4 h-4 text-amber-600" />
+                      <ShieldCheck className="w-4 h-4 text-amber-600 dark:text-amber-400" />
                       <span>مسؤول مكتبة</span>
                     </label>
                   )}
 
-                  {/* Admin role badge (Admin role cannot be granted via UI, only created via script) */}
                   {editingPatron.role === 'admin' && (
                     <label
-                      className={`flex items-center gap-2 p-2.5 rounded-xl border cursor-pointer transition border-indigo-500 bg-indigo-50/70 ring-1 ring-indigo-500 text-indigo-900 font-bold`}
+                      className={`flex items-center gap-2 p-2.5 rounded-xl border cursor-pointer transition border-indigo-500 bg-indigo-50/70 dark:bg-indigo-950/40 ring-1 ring-indigo-500 text-indigo-900 dark:text-indigo-200 font-bold`}
                     >
                       <input
                         type="radio"
@@ -1814,7 +1807,7 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
                         onChange={() => setEditRole('admin')}
                         className="text-indigo-600"
                       />
-                      <Shield className="w-4 h-4 text-indigo-600" />
+                      <Shield className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
                       <span>مشرف عام (خاص بالسكربت)</span>
                     </label>
                   )}
@@ -1822,13 +1815,13 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
               </div>
 
               {/* Status & Max Borrow Limit */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 bg-slate-50 rounded-xl border border-slate-200/70">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 bg-slate-50 dark:bg-slate-800/70 rounded-xl border border-slate-200/70 dark:border-slate-700">
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">حالة الحساب</label>
+                  <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">حالة الحساب</label>
                   <select
                     value={editStatus}
                     onChange={(e) => setEditStatus(e.target.value as 'active' | 'suspended')}
-                    className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-slate-900 font-bold outline-none focus:ring-2 focus:ring-emerald-500"
+                    className="w-full bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-slate-900 dark:text-slate-100 font-bold outline-none focus:ring-2 focus:ring-emerald-500"
                   >
                     <option value="active">مفعّل ونشط (يسمح بالاستعارة)</option>
                     <option value="suspended">موقوف مؤقتاً (حظر الاستعارة)</option>
@@ -1836,14 +1829,14 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
                 </div>
 
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">الحد الأقصى للإعارة (كتب)</label>
+                  <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">الحد الأقصى للإعارة (كتب)</label>
                   <input
                     type="number"
                     min="1"
                     max="100"
                     value={editMaxBorrowLimit}
                     onChange={(e) => setEditMaxBorrowLimit(Number(e.target.value))}
-                    className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-base sm:text-xs text-slate-900 font-mono outline-none focus:ring-2 focus:ring-emerald-500"
+                    className="w-full bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-base sm:text-xs text-slate-900 dark:text-slate-100 font-mono outline-none focus:ring-2 focus:ring-emerald-500"
                     required
                   />
                 </div>
@@ -1852,25 +1845,25 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
               {/* Name & Username */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">الاسم الكامل *</label>
+                  <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">الاسم الكامل *</label>
                   <input
                     type="text"
                     value={editFullName}
                     onChange={(e) => setEditFullName(e.target.value)}
                     placeholder="الاسم الكامل"
-                    className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-base sm:text-xs text-slate-900 outline-none focus:bg-white focus:ring-2 focus:ring-emerald-500"
+                    className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-base sm:text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 outline-none focus:bg-white dark:focus:bg-slate-800 focus:ring-2 focus:ring-emerald-500"
                     required
                   />
                 </div>
 
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">اسم المستخدم للدخول *</label>
+                  <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">اسم المستخدم للدخول *</label>
                   <input
                     type="text"
                     value={editUsername}
                     onChange={(e) => setEditUsername(e.target.value)}
                     placeholder="اسم المستخدم"
-                    className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-base sm:text-xs text-slate-900 font-mono outline-none focus:bg-white focus:ring-2 focus:ring-emerald-500"
+                    className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-base sm:text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 font-mono outline-none focus:bg-white dark:focus:bg-slate-800 focus:ring-2 focus:ring-emerald-500"
                     required
                   />
                 </div>
@@ -1879,21 +1872,21 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
               {/* Password & Academic ID */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">
+                  <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
                     كلمة المرور الجديدة
-                    <span className="text-slate-400 font-normal text-[11px] mr-1">(اتركها فارغة لعدم التغيير)</span>
+                    <span className="text-slate-400 dark:text-slate-500 font-normal text-[11px] mr-1">(اتركها فارغة لعدم التغيير)</span>
                   </label>
                   <input
                     type="password"
                     value={editPassword}
                     onChange={(e) => setEditPassword(e.target.value)}
                     placeholder="تغيير كلمة المرور..."
-                    className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-base sm:text-xs text-slate-900 font-mono outline-none focus:bg-white focus:ring-2 focus:ring-emerald-500"
+                    className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-base sm:text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 font-mono outline-none focus:bg-white dark:focus:bg-slate-800 focus:ring-2 focus:ring-emerald-500"
                   />
                 </div>
 
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">
+                  <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
                     {editRole === 'student' ? 'السجل المدني / الرقم الأكاديمي' : 'السجل المدني / الرقم الوظيفي'}
                   </label>
                   <input
@@ -1901,7 +1894,7 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
                     value={editStudentId}
                     onChange={(e) => setEditStudentId(e.target.value)}
                     placeholder="مثال: 10xxxxxxxx"
-                    className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-base sm:text-xs text-slate-900 font-mono outline-none focus:bg-white focus:ring-2 focus:ring-emerald-500"
+                    className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-base sm:text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 font-mono outline-none focus:bg-white dark:focus:bg-slate-800 focus:ring-2 focus:ring-emerald-500"
                   />
                 </div>
               </div>
@@ -1910,11 +1903,11 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
               {editRole === 'student' ? (
                 <div className="grid grid-cols-2 gap-2.5">
                   <div>
-                    <label className="block font-bold text-slate-700 mb-1">الصف (من 1 إلى 3) *</label>
+                    <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">الصف (من 1 إلى 3) *</label>
                     <select
                       value={editGrade}
                       onChange={(e) => setEditGrade(e.target.value as any)}
-                      className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm text-slate-900 font-bold outline-none focus:bg-white focus:ring-2 focus:ring-emerald-500 cursor-pointer"
+                      className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-slate-100 font-bold outline-none focus:bg-white dark:focus:bg-slate-800 focus:ring-2 focus:ring-emerald-500 cursor-pointer"
                     >
                       <option value="1">الصف 1 (الأول الثانوي)</option>
                       <option value="2">الصف 2 (الثاني الثانوي)</option>
@@ -1922,11 +1915,11 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
                     </select>
                   </div>
                   <div>
-                    <label className="block font-bold text-slate-700 mb-1">الشعبة (من 1 إلى 6) *</label>
+                    <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">الشعبة (من 1 إلى 6) *</label>
                     <select
                       value={editSection}
                       onChange={(e) => setEditSection(e.target.value as any)}
-                      className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm text-slate-900 font-bold outline-none focus:bg-white focus:ring-2 focus:ring-emerald-500 cursor-pointer"
+                      className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-slate-100 font-bold outline-none focus:bg-white dark:focus:bg-slate-800 focus:ring-2 focus:ring-emerald-500 cursor-pointer"
                     >
                       <option value="1">شعبة 1</option>
                       <option value="2">شعبة 2</option>
@@ -1939,7 +1932,7 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
                 </div>
               ) : (
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">
+                  <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
                     القسم / جهة العمل
                   </label>
                   <input
@@ -1947,7 +1940,7 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
                     value={editGradeSection}
                     onChange={(e) => setEditGradeSection(e.target.value)}
                     placeholder={editRole === 'student' ? 'الصف والشعبة' : 'القسم أو جهة العمل'}
-                    className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-base sm:text-xs text-slate-900 outline-none focus:bg-white focus:ring-2 focus:ring-emerald-500"
+                    className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-base sm:text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 outline-none focus:bg-white dark:focus:bg-slate-800 focus:ring-2 focus:ring-emerald-500"
                   />
                 </div>
               )}
@@ -1955,34 +1948,34 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
               {/* Phone & Email */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">رقم الجوال (05xxxxxxxx)</label>
+                  <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">رقم الجوال (05xxxxxxxx)</label>
                   <input
                     type="text"
                     value={editPhone}
                     onChange={(e) => setEditPhone(e.target.value)}
                     placeholder="05xxxxxxxx"
-                    className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-base sm:text-xs text-slate-900 font-mono outline-none focus:bg-white focus:ring-2 focus:ring-emerald-500"
+                    className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-base sm:text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 font-mono outline-none focus:bg-white dark:focus:bg-slate-800 focus:ring-2 focus:ring-emerald-500"
                   />
                 </div>
 
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">البريد الإلكتروني</label>
+                  <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">البريد الإلكتروني</label>
                   <input
                     type="email"
                     value={editEmail}
                     onChange={(e) => setEditEmail(e.target.value)}
                     placeholder="البريد الإلكتروني"
-                    className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-base sm:text-xs text-slate-900 font-mono outline-none focus:bg-white focus:ring-2 focus:ring-emerald-500"
+                    className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-base sm:text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 font-mono outline-none focus:bg-white dark:focus:bg-slate-800 focus:ring-2 focus:ring-emerald-500"
                   />
                 </div>
               </div>
 
               {/* Actions */}
-              <div className="pt-3 flex items-center justify-end gap-2 border-t border-slate-100 shrink-0">
+              <div className="pt-3 flex items-center justify-end gap-2 border-t border-slate-100 dark:border-slate-800 shrink-0">
                 <button
                   type="button"
                   onClick={() => setEditingPatron(null)}
-                  className="px-4 py-2 rounded-xl text-slate-600 hover:bg-slate-100 transition cursor-pointer"
+                  className="px-4 py-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
                 >
                   إلغاء
                 </button>
@@ -1990,7 +1983,7 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
                 <button
                   type="submit"
                   disabled={isSubmittingEdit}
-                  className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-6 py-2 rounded-xl shadow-xs transition flex items-center gap-1.5 disabled:bg-slate-400 cursor-pointer"
+                  className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-6 py-2 rounded-xl shadow-xs transition flex items-center gap-1.5 disabled:bg-slate-400 dark:disabled:bg-slate-700 cursor-pointer"
                 >
                   {isSubmittingEdit ? (
                     <RefreshCw className="w-4 h-4 animate-spin" />
@@ -2007,8 +2000,8 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
 
       {/* Permanent Delete Account Confirmation Modal (Super Admin Only) */}
       {isAdmin && deleteConfirmPatron && (
-        <div className="fixed inset-0 z-50 bg-slate-900/65 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
-          <div className="bg-white rounded-t-3xl sm:rounded-2xl max-w-md w-full shadow-2xl overflow-hidden border border-rose-200 animate-in slide-in-from-bottom sm:slide-in-from-bottom-0 sm:zoom-in-95 duration-200">
+        <div className="fixed inset-0 z-50 bg-slate-900/65 dark:bg-slate-950/80 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <div className="bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-2xl max-w-md w-full shadow-2xl overflow-hidden border border-rose-200 dark:border-rose-900/70 animate-in slide-in-from-bottom sm:slide-in-from-bottom-0 sm:zoom-in-95 duration-200">
             <div className="bg-rose-600 text-white p-4 sm:p-5 flex items-center justify-between">
               <div className="flex items-center gap-2.5">
                 <div className="w-8 h-8 rounded-lg bg-white/20 flex items-center justify-center">
@@ -2033,10 +2026,10 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
             </div>
 
             <div className="p-5 space-y-4 text-xs">
-              <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-1.5">
+              <div className="bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 rounded-xl p-3.5 space-y-1.5">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-bold text-slate-900 text-sm">{deleteConfirmPatron.full_name}</span>
-                  <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-200 text-slate-800">
+                  <span className="font-bold text-slate-900 dark:text-slate-100 text-sm">{deleteConfirmPatron.full_name}</span>
+                  <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-800 dark:text-slate-200">
                     {deleteConfirmPatron.role === 'admin'
                       ? 'مشرف عام'
                       : deleteConfirmPatron.role === 'manager'
@@ -2050,14 +2043,14 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
                       : 'طالب'}
                   </span>
                 </div>
-                <p className="text-slate-500 font-mono">اسم المستخدم: {deleteConfirmPatron.username}</p>
+                <p className="text-slate-500 dark:text-slate-400 font-mono">اسم المستخدم: {deleteConfirmPatron.username}</p>
                 {deleteConfirmPatron.student_id && (
-                  <p className="text-slate-500 font-mono">الرقم/السجل: {deleteConfirmPatron.student_id}</p>
+                  <p className="text-slate-500 dark:text-slate-400 font-mono">الرقم/السجل: {deleteConfirmPatron.student_id}</p>
                 )}
               </div>
 
-              <div className="bg-amber-50 border border-amber-200 text-amber-900 rounded-xl p-3 flex items-start gap-2.5 leading-relaxed">
-                <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+              <div className="bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-900 dark:text-amber-200 rounded-xl p-3 flex items-start gap-2.5 leading-relaxed">
+                <AlertCircle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
                 <span>
                   سيتم حذف هذا الحساب وطلبات الاستعارة المرتبطة به بشكل دائم ولا يمكن التراجع عن ذلك.
                   إذا كان لدى الحساب كتب مستعارة لم تُرجع بعد، فلن يسمح النظام بحذفه حتى يتم إرجاعها.
@@ -2065,13 +2058,13 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
               </div>
 
               {deleteError && (
-                <div className="bg-rose-50 border border-rose-200 text-rose-800 rounded-xl p-3 flex items-start gap-2 font-bold">
-                  <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                <div className="bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-200 rounded-xl p-3 flex items-start gap-2 font-bold">
+                  <AlertCircle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
                   <span>{deleteError}</span>
                 </div>
               )}
 
-              <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
                 <button
                   type="button"
                   disabled={isDeletingPatron}
@@ -2079,7 +2072,7 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
                     setDeleteConfirmPatron(null);
                     setDeleteError(null);
                   }}
-                  className="px-4 py-2 rounded-xl text-slate-600 hover:bg-slate-100 font-bold transition cursor-pointer disabled:opacity-50"
+                  className="px-4 py-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 font-bold transition cursor-pointer disabled:opacity-50"
                 >
                   إلغاء
                 </button>
@@ -2087,7 +2080,7 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
                   type="button"
                   disabled={isDeletingPatron}
                   onClick={handleConfirmDeletePatron}
-                  className="bg-rose-600 hover:bg-rose-700 text-white font-bold px-5 py-2 rounded-xl shadow-xs transition flex items-center gap-1.5 disabled:bg-slate-400 cursor-pointer"
+                  className="bg-rose-600 hover:bg-rose-700 text-white font-bold px-5 py-2 rounded-xl shadow-xs transition flex items-center gap-1.5 disabled:bg-slate-400 dark:disabled:bg-slate-700 cursor-pointer"
                 >
                   {isDeletingPatron ? (
                     <RefreshCw className="w-4 h-4 animate-spin" />

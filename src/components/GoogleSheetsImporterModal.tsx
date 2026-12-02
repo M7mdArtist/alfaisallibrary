@@ -713,8 +713,8 @@ export const GoogleSheetsImporterModal: React.FC<GoogleSheetsImporterModalProps>
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
-      <div className="bg-white rounded-3xl max-w-4xl w-full shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[92vh]">
+    <div className="fixed inset-0 z-50 bg-slate-900/70 dark:bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
+      <div className="bg-white dark:bg-slate-900 rounded-3xl max-w-4xl w-full shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col max-h-[92vh]">
         {/* Modal Header */}
         <div className="bg-gradient-to-r from-emerald-800 via-teal-900 to-slate-900 text-white p-5 flex items-center justify-between shrink-0">
           <div className="flex items-center gap-3">
@@ -743,9 +743,9 @@ export const GoogleSheetsImporterModal: React.FC<GoogleSheetsImporterModalProps>
         </div>
 
         {/* Feature Notice Banner */}
-        <div className="bg-emerald-50 border-b border-emerald-200/60 px-5 py-3 flex flex-wrap items-center justify-between gap-2 text-xs text-emerald-800 shrink-0">
+        <div className="bg-emerald-50 dark:bg-emerald-950/50 border-b border-emerald-200/60 dark:border-emerald-800/60 px-5 py-3 flex flex-wrap items-center justify-between gap-2 text-xs text-emerald-800 dark:text-emerald-200 shrink-0">
           <div className="flex items-center gap-2">
-            <Sparkles className="w-4 h-4 text-emerald-600 shrink-0" />
+            <Sparkles className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
             <span>
               <strong>الدمج الذكي مفعل:</strong> إذا كان هناك تكرار لنفس البيانات بالضبط في الشيت، يُحسب التكرار تلقائياً كعدد نسخ للكتاب. وإذا اختلف العامود أو الرف أو الرقم تظل كتباً منفصلة. والصنف يُعتمد كقسم ويتخطى الموجود لتفادي التكرار.
             </span>
@@ -753,7 +753,7 @@ export const GoogleSheetsImporterModal: React.FC<GoogleSheetsImporterModalProps>
 
           <button
             onClick={handleLoadDemo}
-            className="text-[11px] font-bold text-emerald-700 bg-emerald-100 hover:bg-emerald-200 px-2.5 py-1 rounded-lg transition cursor-pointer shrink-0"
+            className="text-[11px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-100 dark:bg-emerald-900/60 hover:bg-emerald-200 dark:hover:bg-emerald-800/70 px-2.5 py-1 rounded-lg transition cursor-pointer shrink-0"
           >
             تجربة نموذج من أعمدتك
           </button>
@@ -764,19 +764,19 @@ export const GoogleSheetsImporterModal: React.FC<GoogleSheetsImporterModalProps>
           {/* SUCCESS MESSAGE AFTER IMPORT */}
           {importResult && importResult.success ? (
             <div className="py-8 text-center space-y-4">
-              <div className="w-16 h-16 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto shadow-inner">
+              <div className="w-16 h-16 bg-emerald-100 dark:bg-emerald-900/50 text-emerald-600 dark:text-emerald-400 rounded-full flex items-center justify-center mx-auto shadow-inner">
                 <CheckCircle2 className="w-10 h-10" />
               </div>
               <div className="space-y-1">
-                <h4 className="text-lg font-bold text-slate-900">تم استيراد وحفظ الكتب بنجاح!</h4>
-                <p className="text-sm text-slate-600">
-                  تم إضافة <strong className="text-emerald-600 font-black">{importResult.count}</strong> كتاب إلى قاعدة بيانات المكتبة وتحديث الأقسام تلقائياً.
+                <h4 className="text-lg font-bold text-slate-900 dark:text-white">تم استيراد وحفظ الكتب بنجاح!</h4>
+                <p className="text-sm text-slate-600 dark:text-slate-300">
+                  تم إضافة <strong className="text-emerald-600 dark:text-emerald-400 font-black">{importResult.count}</strong> كتاب إلى قاعدة بيانات المكتبة وتحديث الأقسام تلقائياً.
                 </p>
               </div>
 
               {newCategoriesCount > 0 && (
-                <div className="max-w-md mx-auto bg-blue-50 border border-blue-200 p-3 rounded-xl text-xs text-blue-800 flex items-center justify-center gap-2">
-                  <PlusCircle className="w-4 h-4 text-blue-600 shrink-0" />
+                <div className="max-w-md mx-auto bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-800/60 p-3 rounded-xl text-xs text-blue-800 dark:text-blue-200 flex items-center justify-center gap-2">
+                  <PlusCircle className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
                   <span>تم إنشاء <strong>{newCategoriesCount}</strong> قسم جديد في تصنيفات المكتبة تلقائياً.</span>
                 </div>
               )}
@@ -793,13 +793,13 @@ export const GoogleSheetsImporterModal: React.FC<GoogleSheetsImporterModalProps>
           ) : (
             <>
               {/* Tabs */}
-              <div className="flex border-b border-slate-200">
+              <div className="flex border-b border-slate-200 dark:border-slate-800">
                 <button
                   onClick={() => setActiveTab('paste')}
                   className={`flex items-center gap-2 py-2.5 px-4 text-xs font-bold border-b-2 transition cursor-pointer ${
                     activeTab === 'paste'
-                      ? 'border-emerald-600 text-emerald-700 bg-emerald-50/50 rounded-t-xl'
-                      : 'border-transparent text-slate-500 hover:text-slate-800'
+                      ? 'border-emerald-600 text-emerald-700 dark:text-emerald-400 bg-emerald-50/50 dark:bg-emerald-950/40 rounded-t-xl'
+                      : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
                   }`}
                 >
                   <Clipboard className="w-4 h-4" />
@@ -810,8 +810,8 @@ export const GoogleSheetsImporterModal: React.FC<GoogleSheetsImporterModalProps>
                   onClick={() => setActiveTab('file')}
                   className={`flex items-center gap-2 py-2.5 px-4 text-xs font-bold border-b-2 transition cursor-pointer ${
                     activeTab === 'file'
-                      ? 'border-emerald-600 text-emerald-700 bg-emerald-50/50 rounded-t-xl'
-                      : 'border-transparent text-slate-500 hover:text-slate-800'
+                      ? 'border-emerald-600 text-emerald-700 dark:text-emerald-400 bg-emerald-50/50 dark:bg-emerald-950/40 rounded-t-xl'
+                      : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
                   }`}
                 >
                   <Upload className="w-4 h-4" />
@@ -823,7 +823,7 @@ export const GoogleSheetsImporterModal: React.FC<GoogleSheetsImporterModalProps>
               {activeTab === 'paste' && (
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
-                    <label className="text-xs font-bold text-slate-700">
+                    <label className="text-xs font-bold text-slate-700 dark:text-slate-200">
                       حدد الصفوف في قوقل شيت (Ctrl + C) ثم الصقها هنا مباشرة (Ctrl + V):
                     </label>
                     <span className="text-[11px] text-slate-400">
@@ -836,7 +836,7 @@ export const GoogleSheetsImporterModal: React.FC<GoogleSheetsImporterModalProps>
                     value={pasteText}
                     onChange={handlePasteChange}
                     placeholder={`الصق الخلايا مباشرة من قوقل شيت أو إكسل، الترتيب المعتمد:\nم\tاسم الكتاب\tالعامود\tالرف\tحرف\tحرف\tحرف\tرقم\tعدد النسخ\tالصنف\n1\tالجواب الصحيح 1/3\t1\tب\tش\tأ\tي\t123\t1\tالعلوم الدينية\n2\tتلبيس ابليس\t1\tب\tأ\tب\tج\t263\t1\tالعلوم الدينية\n3\tعلي ابن الجهم\t18\tج\tج\tه\tح\t974\t1\tالتاريخ`}
-                    className="w-full text-xs font-mono p-3 rounded-2xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 bg-slate-50/50 leading-relaxed text-right"
+                    className="w-full text-xs font-mono p-3 rounded-2xl border border-slate-300 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 bg-slate-50/50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 leading-relaxed text-right"
                     dir="auto"
                   />
                 </div>
@@ -847,10 +847,10 @@ export const GoogleSheetsImporterModal: React.FC<GoogleSheetsImporterModalProps>
                 <div className="space-y-3">
                   <div
                     onClick={() => fileInputRef.current?.click()}
-                    className="border-2 border-dashed border-slate-300 hover:border-emerald-500 rounded-2xl p-8 text-center cursor-pointer transition bg-slate-50/50 hover:bg-emerald-50/30 space-y-2"
+                    className="border-2 border-dashed border-slate-300 dark:border-slate-700 hover:border-emerald-500 dark:hover:border-emerald-500 rounded-2xl p-8 text-center cursor-pointer transition bg-slate-50/50 dark:bg-slate-800/50 hover:bg-emerald-50/30 dark:hover:bg-emerald-950/30 space-y-2"
                   >
                     <Upload className="w-8 h-8 text-slate-400 mx-auto" />
-                    <p className="text-xs font-bold text-slate-700">
+                    <p className="text-xs font-bold text-slate-700 dark:text-slate-200">
                       {fileName ? `الملف المحدد: ${fileName}` : 'اضغط هنا لاختيار ملف CSV أو TSV تم تنزيله من قوقل شيت'}
                     </p>
                     <p className="text-[11px] text-slate-400">
@@ -869,28 +869,28 @@ export const GoogleSheetsImporterModal: React.FC<GoogleSheetsImporterModalProps>
 
               {/* Parse Error & Diagnostics */}
               {parseError && (
-                <div className="bg-rose-50 border border-rose-200 rounded-2xl p-4 text-xs space-y-2.5 animate-in fade-in">
+                <div className="bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 rounded-2xl p-4 text-xs space-y-2.5 animate-in fade-in">
                   <div className="flex items-start justify-between gap-3">
-                    <div className="flex items-start gap-2.5 text-rose-800">
-                      <AlertTriangle className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
+                    <div className="flex items-start gap-2.5 text-rose-800 dark:text-rose-200">
+                      <AlertTriangle className="w-5 h-5 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
                       <div>
-                        <p className="font-bold text-rose-900 text-xs">تعذر استيراد الكتب أو قراءة البيانات:</p>
-                        <p className="text-rose-700 mt-0.5 leading-relaxed">{parseError}</p>
+                        <p className="font-bold text-rose-900 dark:text-rose-200 text-xs">تعذر استيراد الكتب أو قراءة البيانات:</p>
+                        <p className="text-rose-700 dark:text-rose-300 mt-0.5 leading-relaxed">{parseError}</p>
                       </div>
                     </div>
                     <button
                       type="button"
                       onClick={() => setParseError(null)}
-                      className="text-rose-400 hover:text-rose-700 p-1 rounded-lg transition cursor-pointer"
+                      className="text-rose-400 hover:text-rose-700 dark:hover:text-rose-200 p-1 rounded-lg transition cursor-pointer"
                       title="إغلاق التنبيه"
                     >
                       <X className="w-4 h-4" />
                     </button>
                   </div>
 
-                  <div className="pt-2 border-t border-rose-200/60 flex flex-wrap items-center justify-between gap-2 text-[11px]">
-                    <div className="flex items-center gap-1.5 text-rose-700">
-                      <Info className="w-3.5 h-3.5 text-rose-500 shrink-0" />
+                  <div className="pt-2 border-t border-rose-200/60 dark:border-rose-800/60 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                    <div className="flex items-center gap-1.5 text-rose-700 dark:text-rose-300">
+                      <Info className="w-3.5 h-3.5 text-rose-500 dark:text-rose-400 shrink-0" />
                       <span>لحل المشكلة: تأكد من نسخ الأعمدة من قوقل شيت أو جرب النموذج النموذجي الجاهز</span>
                     </div>
 
@@ -898,16 +898,16 @@ export const GoogleSheetsImporterModal: React.FC<GoogleSheetsImporterModalProps>
                       <button
                         type="button"
                         onClick={handleLoadDemo}
-                        className="bg-rose-100 hover:bg-rose-200 text-rose-800 font-bold px-3 py-1.5 rounded-lg transition cursor-pointer flex items-center gap-1 shadow-2xs"
+                        className="bg-rose-100 dark:bg-rose-900/50 hover:bg-rose-200 dark:hover:bg-rose-800/60 text-rose-800 dark:text-rose-200 font-bold px-3 py-1.5 rounded-lg transition cursor-pointer flex items-center gap-1 shadow-2xs"
                       >
-                        <Sparkles className="w-3.5 h-3.5 text-amber-600" />
+                        <Sparkles className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
                         <span>تجربة النموذج النموذجي للجدول</span>
                       </button>
 
                       <button
                         type="button"
                         onClick={() => setShowFormatGuide(!showFormatGuide)}
-                        className="bg-white hover:bg-rose-50 text-rose-700 border border-rose-300 font-bold px-2.5 py-1.5 rounded-lg transition cursor-pointer flex items-center gap-1"
+                        className="bg-white dark:bg-slate-800 hover:bg-rose-50 dark:hover:bg-slate-700 text-rose-700 dark:text-rose-300 border border-rose-300 dark:border-rose-700 font-bold px-2.5 py-1.5 rounded-lg transition cursor-pointer flex items-center gap-1"
                       >
                         <HelpCircle className="w-3.5 h-3.5" />
                         <span>{showFormatGuide ? 'إخفاء الدليل' : 'دليل ترتيب الأعمدة'}</span>
@@ -916,19 +916,19 @@ export const GoogleSheetsImporterModal: React.FC<GoogleSheetsImporterModalProps>
                   </div>
 
                   {showFormatGuide && (
-                    <div className="bg-white/90 p-3 rounded-xl border border-rose-200 text-[11px] text-slate-700 space-y-1.5 mt-2 shadow-2xs">
-                      <p className="font-bold text-slate-900">ترتيب الأعمدة المدعوم من قوقل شيت وإكسل (حدد الخلايا ثم Ctrl+C والصقها مباشرة):</p>
+                    <div className="bg-white/90 dark:bg-slate-900/90 p-3 rounded-xl border border-rose-200 dark:border-rose-800/60 text-[11px] text-slate-700 dark:text-slate-300 space-y-1.5 mt-2 shadow-2xs">
+                      <p className="font-bold text-slate-900 dark:text-white">ترتيب الأعمدة المدعوم من قوقل شيت وإكسل (حدد الخلايا ثم Ctrl+C والصقها مباشرة):</p>
                       <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5 text-[10px] text-center font-mono">
-                        <div className="bg-slate-100 p-1.5 rounded border border-slate-200">1. م (التسلسل)</div>
-                        <div className="bg-slate-100 p-1.5 rounded border border-slate-200 font-bold text-slate-900">2. اسم الكتاب *</div>
-                        <div className="bg-slate-100 p-1.5 rounded border border-slate-200">3. العامود (رقم)</div>
-                        <div className="bg-slate-100 p-1.5 rounded border border-slate-200">4. الرف (حرف)</div>
-                        <div className="bg-amber-50 text-amber-900 p-1.5 rounded border border-amber-300 font-bold">5. حرف (الحرف 1)</div>
-                        <div className="bg-amber-50 text-amber-900 p-1.5 rounded border border-amber-300 font-bold">6. حرف (الحرف 2)</div>
-                        <div className="bg-amber-50 text-amber-900 p-1.5 rounded border border-amber-300 font-bold">7. حرف (الحرف 3)</div>
-                        <div className="bg-amber-50 text-amber-900 p-1.5 rounded border border-amber-300 font-bold">8. رقم (رقم الكعب)</div>
-                        <div className="bg-slate-100 p-1.5 rounded border border-slate-200">9. عدد النسخ (اختياري)</div>
-                        <div className="bg-emerald-50 text-emerald-800 p-1.5 rounded border border-emerald-200 font-bold">10. الصنف / القسم</div>
+                        <div className="bg-slate-100 dark:bg-slate-800 p-1.5 rounded border border-slate-200 dark:border-slate-700">1. م (التسلسل)</div>
+                        <div className="bg-slate-100 dark:bg-slate-800 p-1.5 rounded border border-slate-200 dark:border-slate-700 font-bold text-slate-900 dark:text-white">2. اسم الكتاب *</div>
+                        <div className="bg-slate-100 dark:bg-slate-800 p-1.5 rounded border border-slate-200 dark:border-slate-700">3. العامود (رقم)</div>
+                        <div className="bg-slate-100 dark:bg-slate-800 p-1.5 rounded border border-slate-200 dark:border-slate-700">4. الرف (حرف)</div>
+                        <div className="bg-amber-50 dark:bg-amber-900/40 text-amber-900 dark:text-amber-200 p-1.5 rounded border border-amber-300 dark:border-amber-700 font-bold">5. حرف (الحرف 1)</div>
+                        <div className="bg-amber-50 dark:bg-amber-900/40 text-amber-900 dark:text-amber-200 p-1.5 rounded border border-amber-300 dark:border-amber-700 font-bold">6. حرف (الحرف 2)</div>
+                        <div className="bg-amber-50 dark:bg-amber-900/40 text-amber-900 dark:text-amber-200 p-1.5 rounded border border-amber-300 dark:border-amber-700 font-bold">7. حرف (الحرف 3)</div>
+                        <div className="bg-amber-50 dark:bg-amber-900/40 text-amber-900 dark:text-amber-200 p-1.5 rounded border border-amber-300 dark:border-amber-700 font-bold">8. رقم (رقم الكعب)</div>
+                        <div className="bg-slate-100 dark:bg-slate-800 p-1.5 rounded border border-slate-200 dark:border-slate-700">9. عدد النسخ (اختياري)</div>
+                        <div className="bg-emerald-50 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-300 p-1.5 rounded border border-emerald-200 dark:border-emerald-700 font-bold">10. الصنف / القسم</div>
                       </div>
                     </div>
                   )}
@@ -937,17 +937,17 @@ export const GoogleSheetsImporterModal: React.FC<GoogleSheetsImporterModalProps>
 
               {/* Category Breakdown & Action Card */}
               {parsedRows.length > 0 && uniqueBatchCategories.length > 0 && (
-                <div className="bg-gradient-to-r from-blue-50/80 via-indigo-50/70 to-slate-50 border border-blue-200/80 rounded-2xl p-3.5 space-y-2.5">
+                <div className="bg-gradient-to-r from-blue-50/80 via-indigo-50/70 to-slate-50 dark:from-blue-950/40 dark:via-indigo-950/30 dark:to-slate-900 border border-blue-200/80 dark:border-blue-800/60 rounded-2xl p-3.5 space-y-2.5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2.5">
                       <div className="w-8 h-8 rounded-xl bg-blue-600 text-white flex items-center justify-center text-sm font-bold shadow-xs">
                         <Layers className="w-4 h-4" />
                       </div>
                       <div>
-                        <h4 className="text-xs font-bold text-slate-900">
+                        <h4 className="text-xs font-bold text-slate-900 dark:text-white">
                           حالة الأقسام المرصودة من عمود (الصنف):
                         </h4>
-                        <p className="text-[11px] text-slate-600">
+                        <p className="text-[11px] text-slate-600 dark:text-slate-300">
                           حسب توجيهك: الصنف يُعتمد كقسم، وإذا كان موجوداً يتم تخطي إنشائه، وإذا لم يكن موجوداً يُنشأ كقسم جديد.
                         </p>
                       </div>
@@ -961,8 +961,8 @@ export const GoogleSheetsImporterModal: React.FC<GoogleSheetsImporterModalProps>
                         </span>
                       )}
                       {existingCategoriesCount > 0 && (
-                        <span className="bg-emerald-100 text-emerald-800 border border-emerald-300 font-bold px-2.5 py-1 rounded-lg text-[11px] flex items-center gap-1">
-                          <Check className="w-3.5 h-3.5 text-emerald-600" />
+                        <span className="bg-emerald-100 dark:bg-emerald-900/50 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700 font-bold px-2.5 py-1 rounded-lg text-[11px] flex items-center gap-1">
+                          <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                           <span>{existingCategoriesCount} قسم موجود (تخطي)</span>
                         </span>
                       )}
@@ -976,12 +976,12 @@ export const GoogleSheetsImporterModal: React.FC<GoogleSheetsImporterModalProps>
                         key={i}
                         className={`text-xs px-2.5 py-1 rounded-lg font-bold flex items-center gap-1.5 transition ${
                           cat.isExisting
-                            ? 'bg-white text-slate-700 border border-slate-200 shadow-2xs'
+                            ? 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 shadow-2xs'
                             : 'bg-blue-600 text-white shadow-2xs'
                         }`}
                       >
                         {cat.isExisting ? (
-                          <Check className="w-3 h-3 text-emerald-600" />
+                          <Check className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
                         ) : (
                           <span className="text-[10px] bg-blue-700 text-white px-1 rounded font-black">+ جديد</span>
                         )}
@@ -994,15 +994,15 @@ export const GoogleSheetsImporterModal: React.FC<GoogleSheetsImporterModalProps>
                   </div>
 
                   {/* Override Dropdown Option */}
-                  <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-blue-200/50">
+                  <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-blue-200/50 dark:border-blue-800/50">
                     <div className="flex items-center gap-2">
-                      <label className="text-xs font-bold text-slate-700 whitespace-nowrap">
+                      <label className="text-xs font-bold text-slate-700 dark:text-slate-200 whitespace-nowrap">
                         تحديد الصنف لهذه الدفعة:
                       </label>
                       <select
                         value={selectedCategoryOverride}
                         onChange={(e) => setSelectedCategoryOverride(e.target.value)}
-                        className="text-xs bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 shadow-2xs cursor-pointer"
+                        className="text-xs bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg px-2.5 py-1.5 font-bold text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500 shadow-2xs cursor-pointer"
                       >
                         <option value="auto">كشف تلقائي ذكي حسب تقسيم الملف ({uniqueBatchCategories.length} أصناف)</option>
                         {categories.map((c) => (
@@ -1013,7 +1013,7 @@ export const GoogleSheetsImporterModal: React.FC<GoogleSheetsImporterModalProps>
                       </select>
                     </div>
 
-                    <span className="text-[11px] text-slate-500">
+                    <span className="text-[11px] text-slate-500 dark:text-slate-400">
                       يدعم الخلايا المدمجة وفواصل الأقسام تلقائياً دون تكرار
                     </span>
                   </div>
@@ -1022,38 +1022,38 @@ export const GoogleSheetsImporterModal: React.FC<GoogleSheetsImporterModalProps>
 
               {/* LIVE PREVIEW TABLE */}
               {parsedRows.length > 0 && (
-                <div className="space-y-3 pt-2 border-t border-slate-200">
+                <div className="space-y-3 pt-2 border-t border-slate-200 dark:border-slate-800">
                   {/* Summary Bar */}
-                  <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-100 p-3 rounded-xl text-xs font-medium">
+                  <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-100 dark:bg-slate-800/80 p-3 rounded-xl text-xs font-medium">
                     <div className="flex flex-wrap items-center gap-2.5">
-                      <span className="bg-white border border-slate-200 px-2.5 py-1 rounded-lg text-slate-800 font-bold">
-                        إجمالي العناوين: <strong className="text-emerald-600 text-sm font-black">{parsedRows.length}</strong> كتاب
+                      <span className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-2.5 py-1 rounded-lg text-slate-800 dark:text-slate-100 font-bold">
+                        إجمالي العناوين: <strong className="text-emerald-600 dark:text-emerald-400 text-sm font-black">{parsedRows.length}</strong> كتاب
                       </span>
-                      <span className="bg-white border border-slate-200 px-2.5 py-1 rounded-lg text-slate-800 font-bold">
-                        إجمالي النسخ: <strong className="text-blue-600 text-sm font-black">{parsedRows.reduce((sum, r) => sum + r.copies, 0)}</strong> نسخة
+                      <span className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-2.5 py-1 rounded-lg text-slate-800 dark:text-slate-100 font-bold">
+                        إجمالي النسخ: <strong className="text-blue-600 dark:text-blue-400 text-sm font-black">{parsedRows.reduce((sum, r) => sum + r.copies, 0)}</strong> نسخة
                       </span>
                       {totalMergedDuplicates > 0 && (
-                        <span className="bg-amber-100 text-amber-900 border border-amber-300 px-2.5 py-1 rounded-lg text-[11px] font-bold flex items-center gap-1 shadow-2xs">
-                          <Layers className="w-3.5 h-3.5 text-amber-700" />
+                        <span className="bg-amber-100 dark:bg-amber-900/50 text-amber-900 dark:text-amber-200 border border-amber-300 dark:border-amber-700 px-2.5 py-1 rounded-lg text-[11px] font-bold flex items-center gap-1 shadow-2xs">
+                          <Layers className="w-3.5 h-3.5 text-amber-700 dark:text-amber-400" />
                           <span>تم دمج {totalMergedDuplicates} صف مكرر متطابق وزيادة عدد النسخ</span>
                         </span>
                       )}
                       {defaultedCopiesCount > 0 && (
-                        <span className="bg-emerald-100 text-emerald-800 border border-emerald-300/60 px-2.5 py-1 rounded-lg text-[11px] font-bold">
+                        <span className="bg-emerald-100 dark:bg-emerald-900/50 text-emerald-800 dark:text-emerald-300 border border-emerald-300/60 dark:border-emerald-700/60 px-2.5 py-1 rounded-lg text-[11px] font-bold">
                           ✓ تم ضبط {defaultedCopiesCount} كتاب بـ (1 نسخة)
                         </span>
                       )}
                     </div>
 
-                    <span className="text-slate-500 text-[11px]">
+                    <span className="text-slate-500 dark:text-slate-400 text-[11px]">
                       معاينة قبل الحفظ النهائي
                     </span>
                   </div>
 
                   {/* Table */}
-                  <div className="overflow-x-auto border border-slate-200 rounded-2xl max-h-72">
+                  <div className="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-2xl max-h-72">
                     <table className="w-full text-right text-xs">
-                      <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 sticky top-0">
+                      <thead className="bg-slate-50 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 sticky top-0">
                         <tr>
                           <th className="py-2.5 px-3">م</th>
                           <th className="py-2.5 px-3">اسم الكتاب</th>
@@ -1064,35 +1064,35 @@ export const GoogleSheetsImporterModal: React.FC<GoogleSheetsImporterModalProps>
                           <th className="py-2.5 px-3">الصنف / القسم</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-slate-100">
+                      <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                         {parsedRows.slice(0, 15).map((row, idx) => (
-                          <tr key={idx} className="hover:bg-slate-50/80 transition">
+                          <tr key={idx} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/50 transition">
                             <td className="py-2.5 px-3 text-slate-400 font-mono">{row.serial || (idx + 1)}</td>
-                            <td className="py-2.5 px-3 font-bold text-slate-900">{row.title}</td>
-                            <td className="py-2.5 px-3 text-center text-slate-700">
-                              <span className="bg-blue-50 text-blue-700 border border-blue-200 px-2 py-0.5 rounded text-[11px] font-mono font-bold">
+                            <td className="py-2.5 px-3 font-bold text-slate-900 dark:text-white">{row.title}</td>
+                            <td className="py-2.5 px-3 text-center text-slate-700 dark:text-slate-200">
+                              <span className="bg-blue-50 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-700 px-2 py-0.5 rounded text-[11px] font-mono font-bold">
                                 {row.columnNum || '-'}
                               </span>
                             </td>
-                            <td className="py-2.5 px-3 text-center text-slate-700">
-                              <span className="bg-indigo-50 text-indigo-700 border border-indigo-200 px-2 py-0.5 rounded text-[11px] font-bold">
+                            <td className="py-2.5 px-3 text-center text-slate-700 dark:text-slate-200">
+                              <span className="bg-indigo-50 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-700 px-2 py-0.5 rounded text-[11px] font-bold">
                                 {row.shelfLetter || '-'}
                               </span>
                             </td>
                             <td className="py-2.5 px-3">
                               <div className="flex items-center gap-1.5 font-mono">
-                                <span className="bg-amber-100 text-amber-900 border border-amber-300 px-2 py-0.5 rounded font-bold text-xs" title="رقم ديوي / الكعب">
+                                <span className="bg-amber-100 dark:bg-amber-900/50 text-amber-900 dark:text-amber-200 border border-amber-300 dark:border-amber-700 px-2 py-0.5 rounded font-bold text-xs" title="رقم ديوي / الكعب">
                                   {row.numberCode || '000'}
                                 </span>
-                                <span className="text-slate-300">/</span>
+                                <span className="text-slate-300 dark:text-slate-600">/</span>
                                 <div className="flex items-center gap-0.5" title="حروف الكعب الثلاثة">
-                                  <span className="w-5 h-5 bg-white text-slate-800 border border-slate-300 rounded flex items-center justify-center font-bold text-[11px]" title="الحرف الأول">
+                                  <span className="w-5 h-5 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 border border-slate-300 dark:border-slate-600 rounded flex items-center justify-center font-bold text-[11px]" title="الحرف الأول">
                                     {row.letter1 || '-'}
                                   </span>
-                                  <span className="w-5 h-5 bg-white text-slate-800 border border-slate-300 rounded flex items-center justify-center font-bold text-[11px]" title="الحرف الثاني">
+                                  <span className="w-5 h-5 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 border border-slate-300 dark:border-slate-600 rounded flex items-center justify-center font-bold text-[11px]" title="الحرف الثاني">
                                     {row.letter2 || '-'}
                                   </span>
-                                  <span className="w-5 h-5 bg-white text-slate-800 border border-slate-300 rounded flex items-center justify-center font-bold text-[11px]" title="الحرف الثالث">
+                                  <span className="w-5 h-5 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 border border-slate-300 dark:border-slate-600 rounded flex items-center justify-center font-bold text-[11px]" title="الحرف الثالث">
                                     {row.letter3 || '-'}
                                   </span>
                                 </div>
@@ -1102,21 +1102,21 @@ export const GoogleSheetsImporterModal: React.FC<GoogleSheetsImporterModalProps>
                               <div className="flex flex-col items-center gap-0.5">
                                 <span className={`px-2 py-0.5 rounded font-bold text-[11px] ${
                                   row.duplicateMergedCount && row.duplicateMergedCount > 1
-                                    ? 'bg-amber-100 text-amber-900 border border-amber-300 font-black'
+                                    ? 'bg-amber-100 dark:bg-amber-900/50 text-amber-900 dark:text-amber-200 border border-amber-300 dark:border-amber-700 font-black'
                                     : row.isCopiesDefaulted
-                                    ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                                    : 'bg-slate-100 text-slate-800'
+                                    ? 'bg-emerald-50 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-700'
+                                    : 'bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200'
                                 }`}>
                                   {row.copies} {row.copies > 1 ? 'نسخ' : 'نسخة'}
                                 </span>
                                 {row.duplicateMergedCount && row.duplicateMergedCount > 1 && (
-                                  <span className="text-[9px] text-amber-800 font-bold bg-amber-50 px-1 rounded border border-amber-200" title={`تم دمج ${row.duplicateMergedCount} صفوف متطابقة من الجدول`}>
+                                  <span className="text-[9px] text-amber-800 dark:text-amber-300 font-bold bg-amber-50 dark:bg-amber-900/40 px-1 rounded border border-amber-200 dark:border-amber-700" title={`تم دمج ${row.duplicateMergedCount} صفوف متطابقة من الجدول`}>
                                     تكرار ({row.duplicateMergedCount} صفوف)
                                   </span>
                                 )}
                               </div>
                             </td>
-                            <td className="py-2.5 px-3 text-slate-700">
+                            <td className="py-2.5 px-3 text-slate-700 dark:text-slate-300">
                               <div className="flex items-center gap-1.5">
                                 {(() => {
                                   const effectiveCat = selectedCategoryOverride !== 'auto'
@@ -1125,15 +1125,15 @@ export const GoogleSheetsImporterModal: React.FC<GoogleSheetsImporterModalProps>
                                   const isExisting = categories.some(c => c.name.toLowerCase() === effectiveCat.toLowerCase());
                                   return (
                                     <>
-                                      <span className="font-bold text-slate-800 text-xs">
+                                      <span className="font-bold text-slate-800 dark:text-slate-100 text-xs">
                                         {effectiveCat}
                                       </span>
                                       {!isExisting ? (
-                                        <span className="text-[10px] bg-blue-100 text-blue-800 border border-blue-300 px-1.5 py-0.5 rounded font-bold whitespace-nowrap">
+                                        <span className="text-[10px] bg-blue-100 dark:bg-blue-900/50 text-blue-800 dark:text-blue-300 border border-blue-300 dark:border-blue-700 px-1.5 py-0.5 rounded font-bold whitespace-nowrap">
                                           + قسم جديد
                                         </span>
                                       ) : (
-                                        <span className="text-[10px] bg-emerald-50 text-emerald-700 border border-emerald-200 px-1.5 py-0.5 rounded font-medium whitespace-nowrap">
+                                        <span className="text-[10px] bg-emerald-50 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-700 px-1.5 py-0.5 rounded font-medium whitespace-nowrap">
                                           موجود (تخطي)
                                         </span>
                                       )}
@@ -1149,7 +1149,7 @@ export const GoogleSheetsImporterModal: React.FC<GoogleSheetsImporterModalProps>
                   </div>
 
                   {parsedRows.length > 15 && (
-                    <p className="text-center text-[11px] text-slate-500">
+                    <p className="text-center text-[11px] text-slate-500 dark:text-slate-400">
                       ... ويوجد {parsedRows.length - 15} كتاب إضافي جاهز للاستيراد
                     </p>
                   )}
@@ -1161,19 +1161,19 @@ export const GoogleSheetsImporterModal: React.FC<GoogleSheetsImporterModalProps>
 
         {/* Modal Footer */}
         {(!importResult || !importResult.success) && (
-          <div className="bg-slate-50 border-t border-slate-200 p-4 space-y-3 shrink-0">
+          <div className="bg-slate-50 dark:bg-slate-800/70 border-t border-slate-200 dark:border-slate-800 p-4 space-y-3 shrink-0">
             {isImporting && importProgress && importProgress.total > 0 && (
-              <div className="bg-emerald-50 border border-emerald-200 p-3 rounded-xl space-y-1.5 animate-in fade-in">
-                <div className="flex items-center justify-between text-xs font-bold text-emerald-900">
+              <div className="bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 p-3 rounded-xl space-y-1.5 animate-in fade-in">
+                <div className="flex items-center justify-between text-xs font-bold text-emerald-900 dark:text-emerald-200">
                   <span className="flex items-center gap-1.5">
-                    <div className="w-3.5 h-3.5 border-2 border-emerald-600 border-t-transparent rounded-full animate-spin" />
+                    <div className="w-3.5 h-3.5 border-2 border-emerald-600 dark:border-emerald-400 border-t-transparent rounded-full animate-spin" />
                     <span>جاري حفظ وفهرسة الكتب في قاعدة البيانات...</span>
                   </span>
-                  <span className="font-mono text-emerald-700">
+                  <span className="font-mono text-emerald-700 dark:text-emerald-300">
                     {importProgress.current} / {importProgress.total} كتاب ({Math.round((importProgress.current / importProgress.total) * 100)}%)
                   </span>
                 </div>
-                <div className="w-full bg-emerald-200/60 rounded-full h-2 overflow-hidden">
+                <div className="w-full bg-emerald-200/60 dark:bg-emerald-900/50 rounded-full h-2 overflow-hidden">
                   <div 
                     className="bg-emerald-600 h-2 rounded-full transition-all duration-300"
                     style={{ width: `${Math.min(100, Math.round((importProgress.current / importProgress.total) * 100))}%` }}
@@ -1186,7 +1186,7 @@ export const GoogleSheetsImporterModal: React.FC<GoogleSheetsImporterModalProps>
               <button
                 onClick={onClose}
                 disabled={isImporting}
-                className="px-4 py-2 text-xs font-bold text-slate-600 hover:text-slate-900 transition cursor-pointer"
+                className="px-4 py-2 text-xs font-bold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition cursor-pointer"
               >
                 إلغاء
               </button>
@@ -1197,7 +1197,7 @@ export const GoogleSheetsImporterModal: React.FC<GoogleSheetsImporterModalProps>
                 className={`px-6 py-2.5 rounded-xl text-xs font-bold text-white transition flex items-center gap-2 shadow-sm cursor-pointer ${
                   parsedRows.length > 0 && !isImporting
                     ? 'bg-emerald-600 hover:bg-emerald-700 shadow-emerald-600/20'
-                    : 'bg-slate-300 cursor-not-allowed text-slate-500'
+                    : 'bg-slate-300 dark:bg-slate-700 cursor-not-allowed text-slate-500 dark:text-slate-400'
                 }`}
               >
                 {isImporting ? (

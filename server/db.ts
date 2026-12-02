@@ -171,6 +171,14 @@ export interface DBLog {
   };
 }
 
+export interface DBSavedBook {
+  id: number;
+  user_id: number;
+  book_id: number;
+  list_type: 'favorite' | 'read_later';
+  created_at: string;
+}
+
 class DatabaseManager {
   private pool: Pool | null = null;
   private dbType: 'mysql' | 'local_fallback' = 'local_fallback';
@@ -185,6 +193,7 @@ class DatabaseManager {
   private localRequests: DBBorrowRequest[] = [];
   private localLogs: DBLog[] = [];
   private localKioskDevices: DBKioskDevice[] = [];
+  private localSavedBooks: DBSavedBook[] = [];
   private localSettings: Record<string, string> = {
     school_name: 'ثانوية الفيصل',
     library_name: 'مكتبة ثانوية الفيصل',
@@ -310,6 +319,7 @@ class DatabaseManager {
         this.localRequests = data.requests || [];
         this.localLogs = data.logs || [];
         this.localKioskDevices = data.kioskDevices || [];
+        this.localSavedBooks = data.savedBooks || [];
         this.localSettings = { ...this.localSettings, ...data.settings };
         this.lastLoadedTime = stats.mtimeMs;
       }
@@ -343,6 +353,7 @@ class DatabaseManager {
           this.localRequests = data.requests || [];
           this.localLogs = data.logs || [];
           this.localKioskDevices = data.kioskDevices || [];
+          this.localSavedBooks = data.savedBooks || [];
           this.localSettings = { ...this.localSettings, ...data.settings };
           this.lastLoadedTime = fs.statSync(this.storageFile).mtimeMs;
           return;
@@ -363,6 +374,7 @@ class DatabaseManager {
     this.localLoans = INITIAL_BORROW_RECORDS.map((l) => ({ ...l }));
     this.localRequests = INITIAL_BORROW_REQUESTS.map((r) => ({ ...r }));
     this.localLogs = [];
+    this.localSavedBooks = [];
     this.saveLocalStore();
   }
 
@@ -510,6 +522,7 @@ class DatabaseManager {
           requests: this.localRequests,
           logs: this.localLogs,
           kioskDevices: this.localKioskDevices,
+          savedBooks: this.localSavedBooks,
           settings: this.localSettings
         }),
         'utf-8'
@@ -555,6 +568,20 @@ class DatabaseManager {
           await this.pool.query("ALTER TABLE users ADD COLUMN login_enabled TINYINT(1) NOT NULL DEFAULT 1");
         } catch (_) {}
       }
+
+      // Ensure user_saved_books table exists for favorites & read_later lists
+      try {
+        await this.pool.query(`
+          CREATE TABLE IF NOT EXISTS user_saved_books (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            user_id INT NOT NULL,
+            book_id INT NOT NULL,
+            list_type ENUM('favorite', 'read_later') NOT NULL,
+            created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE KEY uq_user_book_list (user_id, book_id, list_type)
+          ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+        `);
+      } catch (_) {}
     } catch (e) {
       console.error('[DB] Error verifying MySQL tables:', e);
     }
@@ -994,6 +1021,9 @@ class DatabaseManager {
       await this.pool.query('DELETE FROM borrow_requests WHERE user_id = ?', [id]);
       await this.pool.query('DELETE FROM reservations WHERE user_id = ?', [id]);
       await this.pool.query('DELETE FROM borrow_records WHERE user_id = ?', [id]);
+      try {
+        await this.pool.query('DELETE FROM user_saved_books WHERE user_id = ?', [id]);
+      } catch (_) {}
       await this.pool.query('DELETE FROM users WHERE id = ?', [id]);
     } else {
       const hasActiveLoan = this.localLoans.some(
@@ -1010,6 +1040,7 @@ class DatabaseManager {
       this.localRequests = this.localRequests.filter((r) => r.user_id !== id);
       this.localLoans = this.localLoans.filter((l) => l.user_id !== id);
       this.localKioskDevices = this.localKioskDevices.filter((d) => d.user_id !== id);
+      this.localSavedBooks = this.localSavedBooks.filter((s) => s.user_id !== id);
       this.saveLocalStore();
     }
 
@@ -1782,11 +1813,15 @@ class DatabaseManager {
     let ok = false;
     if (this.dbType === 'mysql' && this.pool) {
       await this.pool.query('DELETE FROM books WHERE id = ?', [id]);
+      try {
+        await this.pool.query('DELETE FROM user_saved_books WHERE book_id = ?', [id]);
+      } catch (_) {}
       ok = true;
     } else {
       const idx = this.localBooks.findIndex((b) => b.id === id);
       if (idx !== -1) {
         this.localBooks.splice(idx, 1);
+        this.localSavedBooks = this.localSavedBooks.filter((s) => s.book_id !== id);
         this.saveLocalStore();
         ok = true;
       }
@@ -2944,6 +2979,73 @@ class DatabaseManager {
     await this.init();
     this.reloadLocalStore();
     return this.localKioskDevices.filter((d) => d.active);
+  }
+
+  // --- User Saved Books (Favorites & Read Later) ---
+  async getUserSavedBooks(userId: number): Promise<DBSavedBook[]> {
+    await this.init();
+    if (!Number.isInteger(userId) || userId <= 0) return [];
+    if (this.dbType === 'mysql' && this.pool) {
+      const [rows] = await this.pool.query<any[]>(
+        'SELECT id, user_id, book_id, list_type, created_at FROM user_saved_books WHERE user_id = ? ORDER BY created_at DESC',
+        [userId]
+      );
+      return rows || [];
+    }
+    this.reloadLocalStore();
+    return this.localSavedBooks
+      .filter((s) => s.user_id === userId)
+      .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+  }
+
+  async toggleUserSavedBook(
+    userId: number,
+    bookId: number,
+    listType: 'favorite' | 'read_later'
+  ): Promise<{ saved: boolean; items: DBSavedBook[] }> {
+    await this.init();
+    if (this.dbType === 'mysql' && this.pool) {
+      const [existingRows] = await this.pool.query<any[]>(
+        'SELECT id FROM user_saved_books WHERE user_id = ? AND book_id = ? AND list_type = ? LIMIT 1',
+        [userId, bookId, listType]
+      );
+      let saved = false;
+      if (existingRows.length > 0) {
+        await this.pool.query('DELETE FROM user_saved_books WHERE id = ?', [existingRows[0].id]);
+        saved = false;
+      } else {
+        await this.pool.query(
+          'INSERT INTO user_saved_books (user_id, book_id, list_type, created_at) VALUES (?, ?, ?, NOW())',
+          [userId, bookId, listType]
+        );
+        saved = true;
+      }
+      const items = await this.getUserSavedBooks(userId);
+      return { saved, items };
+    }
+
+    this.reloadLocalStore();
+    const idx = this.localSavedBooks.findIndex(
+      (s) => s.user_id === userId && s.book_id === bookId && s.list_type === listType
+    );
+    let saved = false;
+    if (idx !== -1) {
+      this.localSavedBooks.splice(idx, 1);
+      saved = false;
+    } else {
+      const nextId = this.localSavedBooks.reduce((max, s) => Math.max(max, s.id || 0), 0) + 1;
+      this.localSavedBooks.unshift({
+        id: nextId,
+        user_id: userId,
+        book_id: bookId,
+        list_type: listType,
+        created_at: new Date().toISOString()
+      });
+      saved = true;
+    }
+    this.saveLocalStore();
+    const items = await this.getUserSavedBooks(userId);
+    return { saved, items };
   }
 }
 

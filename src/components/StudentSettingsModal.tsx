@@ -45,6 +45,7 @@ import {
   Square
 } from 'lucide-react';
 import { User as UserType, Book, BorrowRecord, BorrowRequest } from '../types';
+import { applyThemeMode, useDarkMode } from '../hooks/useDarkMode';
 
 export interface StudentPreferences {
   defaultLoanType: 'external' | 'internal';
@@ -137,6 +138,8 @@ export const StudentSettingsModal: React.FC<StudentSettingsModalProps> = ({
   const [isSavingProfile, setIsSavingProfile] = useState(false);
   const [profileMessage, setProfileMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
+  const { isDark } = useDarkMode();
+
   // Student Preferences State (persisted in localStorage)
   const [prefs, setPrefs] = useState<StudentPreferences>(() => {
     const saved = localStorage.getItem(`faisal_student_prefs_${currentUser?.id || 0}`);
@@ -148,7 +151,7 @@ export const StudentSettingsModal: React.FC<StudentSettingsModalProps> = ({
           reminderDays: parsed.reminderDays || '3',
           fontSize: parsed.fontSize || 'normal',
           fontFamily: parsed.fontFamily || 'sans',
-          colorTheme: parsed.colorTheme || 'light',
+          colorTheme: parsed.colorTheme || (localStorage.getItem('faisal_theme_mode') === 'dark' ? 'dark' : 'light'),
           accentColor: parsed.accentColor || 'blue',
           defaultSort: parsed.defaultSort || 'shelf',
           cardDensity: parsed.cardDensity || 'grid',
@@ -171,7 +174,7 @@ export const StudentSettingsModal: React.FC<StudentSettingsModalProps> = ({
       reminderDays: (localStorage.getItem('koha_pref_reminder_days') as any) || '3',
       fontSize: (localStorage.getItem('koha_pref_font_size') as any) || 'normal',
       fontFamily: 'sans',
-      colorTheme: 'light',
+      colorTheme: localStorage.getItem('faisal_theme_mode') === 'dark' ? 'dark' : 'light',
       accentColor: 'blue',
       defaultSort: 'shelf',
       cardDensity: 'grid',
@@ -186,6 +189,19 @@ export const StudentSettingsModal: React.FC<StudentSettingsModalProps> = ({
       showDeweyOnCards: true,
     };
   });
+
+  // Keep modal's colorTheme in sync with global header Sun/Moon toggle
+  useEffect(() => {
+    setPrefs((prev) => {
+      if (isDark && prev.colorTheme !== 'dark') {
+        return { ...prev, colorTheme: 'dark' };
+      }
+      if (!isDark && prev.colorTheme === 'dark') {
+        return { ...prev, colorTheme: 'light' };
+      }
+      return prev;
+    });
+  }, [isDark]);
 
   const [prefsSaveNotice, setPrefsSaveNotice] = useState(false);
 
@@ -250,6 +266,10 @@ export const StudentSettingsModal: React.FC<StudentSettingsModalProps> = ({
     localStorage.setItem('koha_pref_loan_type', updated.defaultLoanType);
     localStorage.setItem('koha_pref_reminder_days', updated.reminderDays);
     localStorage.setItem('koha_pref_font_size', updated.fontSize);
+
+    if (key === 'colorTheme') {
+      applyThemeMode(value === 'dark' ? 'dark' : 'light');
+    }
 
     if (onPreferencesChange) {
       onPreferencesChange(updated);
@@ -316,13 +336,13 @@ export const StudentSettingsModal: React.FC<StudentSettingsModalProps> = ({
   const targetProgress = Math.min(100, Math.round((totalBorrowedCount / (prefs.readingTarget || 5)) * 100));
 
   // Determine reader badge tier
-  let readerTier = { label: 'قارئ مبادر', color: 'text-amber-700 bg-amber-50 border-amber-200', count: 1 };
+  let readerTier = { label: 'قارئ مبادر', color: 'text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/50 border-amber-200 dark:border-amber-800/60', count: 1 };
   if (totalBorrowedCount >= 10) {
-    readerTier = { label: 'قارئ ماسي متميز', color: 'text-purple-700 bg-purple-50 border-purple-200', count: 4 };
+    readerTier = { label: 'قارئ ماسي متميز', color: 'text-purple-700 dark:text-purple-300 bg-purple-50 dark:bg-purple-950/50 border-purple-200 dark:border-purple-800/60', count: 4 };
   } else if (totalBorrowedCount >= 5) {
-    readerTier = { label: 'قارئ ذهبي مواظب', color: 'text-yellow-700 bg-yellow-50 border-yellow-200', count: 3 };
+    readerTier = { label: 'قارئ ذهبي مواظب', color: 'text-yellow-700 dark:text-yellow-300 bg-yellow-50 dark:bg-yellow-950/50 border-yellow-200 dark:border-yellow-800/60', count: 3 };
   } else if (totalBorrowedCount >= 2) {
-    readerTier = { label: 'قارئ فضي نشط', color: 'text-blue-700 bg-blue-50 border-blue-200', count: 2 };
+    readerTier = { label: 'قارئ فضي نشط', color: 'text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-950/50 border-blue-200 dark:border-blue-800/60', count: 2 };
   }
 
   // Print Digital Library Card directly via CSS printable section
@@ -345,10 +365,10 @@ export const StudentSettingsModal: React.FC<StudentSettingsModalProps> = ({
   }
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4">
-      <div className="bg-white rounded-3xl max-w-2xl w-full overflow-hidden shadow-2xl border border-slate-200 animate-in zoom-in-95 duration-200 max-h-[94vh] flex flex-col">
+    <div className="fixed inset-0 z-50 bg-slate-900/60 dark:bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4">
+      <div className="bg-white dark:bg-slate-900 rounded-3xl max-w-2xl w-full overflow-hidden shadow-2xl border border-slate-200 dark:border-slate-800 animate-in zoom-in-95 duration-200 max-h-[94vh] flex flex-col">
         {/* Top Header */}
-        <div className="bg-slate-900 text-white p-5 flex items-center justify-between shrink-0">
+        <div className="bg-slate-900 dark:bg-slate-950 text-white p-5 flex items-center justify-between shrink-0 border-b border-slate-800">
           <div className="flex items-center gap-3">
             <div className="w-11 h-11 rounded-2xl bg-blue-600 text-white flex items-center justify-center font-bold text-lg shadow-sm">
               <Settings className="w-6 h-6" />
@@ -376,7 +396,7 @@ export const StudentSettingsModal: React.FC<StudentSettingsModalProps> = ({
 
         {/* Sub-tabs Navigation (Controlled by Library Admins) */}
         {availableTabs.length > 0 ? (
-          <div className="border-b border-slate-200 bg-slate-50 px-3 flex items-center gap-1 shrink-0 overflow-x-auto">
+          <div className="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 px-3 flex items-center gap-1 shrink-0 overflow-x-auto">
             {availableTabs.map((tab) => {
               const Icon = tab.icon;
               const isActive = activeTab === tab.id;
@@ -386,8 +406,8 @@ export const StudentSettingsModal: React.FC<StudentSettingsModalProps> = ({
                   onClick={() => setActiveTab(tab.id as any)}
                   className={`py-3 px-3 text-xs sm:text-sm font-bold border-b-2 transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 ${
                     isActive
-                      ? 'border-blue-600 text-blue-700 bg-white'
-                      : 'border-transparent text-slate-600 hover:text-slate-900'
+                      ? 'border-blue-600 text-blue-700 dark:text-blue-400 bg-white dark:bg-slate-900'
+                      : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
                   }`}
                 >
                   <Icon className="w-4 h-4" />
@@ -397,8 +417,8 @@ export const StudentSettingsModal: React.FC<StudentSettingsModalProps> = ({
             })}
           </div>
         ) : (
-          <div className="p-3 bg-amber-50 text-amber-900 text-xs font-bold border-b border-amber-200 flex items-center gap-2">
-            <Lock className="w-4 h-4 text-amber-600 shrink-0" />
+          <div className="p-3 bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-200 text-xs font-bold border-b border-amber-200 dark:border-amber-800/60 flex items-center gap-2">
+            <Lock className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
             <span>تم إخفاء أقسام وتبويبات الإعدادات من قِبل إدارة المكتبة المدرسية.</span>
           </div>
         )}
@@ -409,53 +429,53 @@ export const StudentSettingsModal: React.FC<StudentSettingsModalProps> = ({
           {activeTab === 'profile' && (
             <form onSubmit={handleSaveProfile} className="space-y-4 max-w-xl mx-auto py-1">
               {/* Verified School Identity Card */}
-              <div className="bg-slate-50 border border-slate-200/80 rounded-2xl p-4 space-y-3">
+              <div className="bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-700 rounded-2xl p-4 space-y-3">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
-                    <ShieldCheck className="w-4 h-4 text-emerald-600" />
+                  <span className="text-xs font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
+                    <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
                     <span>الهوية المدرسية الموثقة</span>
                   </span>
-                  <span className="text-[11px] bg-emerald-100 text-emerald-800 font-bold px-2 py-0.5 rounded-full flex items-center gap-1">
-                    <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+                  <span className="text-[11px] bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 font-bold px-2 py-0.5 rounded-full flex items-center gap-1">
+                    <CheckCircle2 className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
                     <span>سجل نظام نور موثق</span>
                   </span>
                 </div>
 
-                <div className="grid grid-cols-2 gap-3 text-xs bg-white p-3 rounded-xl border border-slate-200/60">
+                <div className="grid grid-cols-2 gap-3 text-xs bg-white dark:bg-slate-900 p-3 rounded-xl border border-slate-200/60 dark:border-slate-700/70">
                   <div>
-                    <span className="text-slate-400 block text-[10px]">الاسم الكامل</span>
-                    <strong className="text-slate-900 text-xs">{currentUser.full_name}</strong>
+                    <span className="text-slate-400 dark:text-slate-400 block text-[10px]">الاسم الكامل</span>
+                    <strong className="text-slate-900 dark:text-slate-100 text-xs">{currentUser.full_name}</strong>
                   </div>
                   <div>
-                    <span className="text-slate-400 block text-[10px]">نوع الحساب</span>
+                    <span className="text-slate-400 dark:text-slate-400 block text-[10px]">نوع الحساب</span>
                     {(currentUser.is_search_only || currentUser.role === 'search_only') ? (
-                      <span className="inline-flex items-center gap-1 text-[11px] font-bold text-purple-700 bg-purple-50 border border-purple-200 px-2 py-0.5 rounded-md mt-0.5">
-                        <Search className="w-3 h-3 text-purple-600" />
+                      <span className="inline-flex items-center gap-1 text-[11px] font-bold text-purple-700 dark:text-purple-300 bg-purple-50 dark:bg-purple-950/50 border border-purple-200 dark:border-purple-800/60 px-2 py-0.5 rounded-md mt-0.5">
+                        <Search className="w-3 h-3 text-purple-600 dark:text-purple-400" />
                         <span>حساب بحث واستعلام فقط</span>
                       </span>
                     ) : (
-                      <strong className="text-slate-900 text-xs">حساب طالب مستعير</strong>
+                      <strong className="text-slate-900 dark:text-slate-100 text-xs">حساب طالب مستعير</strong>
                     )}
                   </div>
                   <div>
-                    <span className="text-slate-400 block text-[10px]">الصف والشعبة</span>
-                    <strong className="text-slate-900 text-xs">{currentUser.grade_section || 'طالب بالمرحلة الثانوية'}</strong>
+                    <span className="text-slate-400 dark:text-slate-400 block text-[10px]">الصف والشعبة</span>
+                    <strong className="text-slate-900 dark:text-slate-100 text-xs">{currentUser.grade_section || 'طالب بالمرحلة الثانوية'}</strong>
                   </div>
                   <div>
-                    <span className="text-slate-400 block text-[10px]">السجل المدني (الهوية)</span>
-                    <strong className="font-mono text-slate-900 text-xs">{currentUser.student_id || '-'}</strong>
+                    <span className="text-slate-400 dark:text-slate-400 block text-[10px]">السجل المدني (الهوية)</span>
+                    <strong className="font-mono text-slate-900 dark:text-slate-100 text-xs">{currentUser.student_id || '-'}</strong>
                   </div>
                   <div>
-                    <span className="text-slate-400 block text-[10px]">اسم المستخدم</span>
-                    <strong className="font-mono text-slate-900 text-xs">{currentUser.username}</strong>
+                    <span className="text-slate-400 dark:text-slate-400 block text-[10px]">اسم المستخدم</span>
+                    <strong className="font-mono text-slate-900 dark:text-slate-100 text-xs">{currentUser.username}</strong>
                   </div>
                 </div>
               </div>
 
               {/* Editable Contact Info */}
-              <div className="bg-slate-50 border border-slate-200/80 rounded-2xl p-4 space-y-3">
-                <h4 className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
-                  <Smartphone className="w-4 h-4 text-blue-600" />
+              <div className="bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-700 rounded-2xl p-4 space-y-3">
+                <h4 className="text-xs font-bold text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
+                  <Smartphone className="w-4 h-4 text-blue-600 dark:text-blue-400" />
                   <span>بيانات التواصل وإشعارات الاستعارة</span>
                 </h4>
 
@@ -463,29 +483,29 @@ export const StudentSettingsModal: React.FC<StudentSettingsModalProps> = ({
                   <div
                     className={`p-3 rounded-xl border text-xs font-bold flex items-center gap-2 ${
                       profileMessage.type === 'success'
-                        ? 'bg-emerald-50 text-emerald-800 border-emerald-300'
-                        : 'bg-rose-50 text-rose-800 border-rose-300'
+                        ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-200 border-emerald-300 dark:border-emerald-800/60'
+                        : 'bg-rose-50 dark:bg-rose-950/50 text-rose-800 dark:text-rose-200 border-rose-300 dark:border-rose-800/60'
                     }`}
                   >
                     {profileMessage.type === 'success' ? (
-                      <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                      <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
                     ) : (
-                      <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                      <AlertCircle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
                     )}
                     <span>{profileMessage.text}</span>
                   </div>
                 )}
 
                 {!allowProfileEdit && (
-                  <div className="bg-amber-50 border border-amber-200 text-amber-900 p-2.5 rounded-xl text-xs flex items-center gap-2">
-                    <Lock className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                  <div className="bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 text-amber-900 dark:text-amber-200 p-2.5 rounded-xl text-xs flex items-center gap-2">
+                    <Lock className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
                     <span>تعديل رقم الجوال والبريد مقفل من قِبل إدارة المدرسة، يرجى مراجعة مشرف المكتبة للتحديث.</span>
                   </div>
                 )}
 
                 <div className="space-y-3">
                   <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
                       رقم الجوال لتلقي إشعارات الإرجاع والواتساب
                     </label>
                     <div className="relative">
@@ -495,7 +515,7 @@ export const StudentSettingsModal: React.FC<StudentSettingsModalProps> = ({
                         disabled={!allowProfileEdit}
                         onChange={(e) => setPhone(e.target.value)}
                         placeholder="05xxxxxxxx"
-                        className="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-800 outline-none focus:ring-2 focus:ring-blue-500 font-mono disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed"
+                        className="w-full bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-800 dark:text-slate-100 placeholder:text-slate-400 outline-none focus:ring-2 focus:ring-blue-500 font-mono disabled:bg-slate-100 dark:disabled:bg-slate-800/60 disabled:text-slate-500 dark:disabled:text-slate-400 disabled:cursor-not-allowed"
                         dir="ltr"
                       />
                       <span className="absolute left-3 top-2.5 text-[10px] text-slate-400 font-bold">KSA (+966)</span>
@@ -506,7 +526,7 @@ export const StudentSettingsModal: React.FC<StudentSettingsModalProps> = ({
                   </div>
 
                   <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
                       البريد الإلكتروني المعتمد (منصة مدرستي / شخصي)
                     </label>
                     <input
@@ -515,7 +535,7 @@ export const StudentSettingsModal: React.FC<StudentSettingsModalProps> = ({
                       disabled={!allowProfileEdit}
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="student@faisal.edu.sa"
-                      className="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-800 outline-none focus:ring-2 focus:ring-blue-500 font-mono disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed"
+                      className="w-full bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-800 dark:text-slate-100 placeholder:text-slate-400 outline-none focus:ring-2 focus:ring-blue-500 font-mono disabled:bg-slate-100 dark:disabled:bg-slate-800/60 disabled:text-slate-500 dark:disabled:text-slate-400 disabled:cursor-not-allowed"
                       dir="ltr"
                     />
                   </div>
@@ -528,7 +548,7 @@ export const StudentSettingsModal: React.FC<StudentSettingsModalProps> = ({
                     className={`w-full font-bold py-2.5 px-4 rounded-xl text-xs transition flex items-center justify-center gap-2 shadow-xs ${
                       allowProfileEdit
                         ? 'bg-blue-600 hover:bg-blue-700 text-white cursor-pointer disabled:opacity-50'
-                        : 'bg-slate-200 text-slate-500 cursor-not-allowed'
+                        : 'bg-slate-200 dark:bg-slate-800 text-slate-500 dark:text-slate-400 cursor-not-allowed'
                     }`}
                   >
                     {allowProfileEdit ? <Check className="w-4 h-4" /> : <Lock className="w-4 h-4" />}
@@ -576,15 +596,15 @@ export const StudentSettingsModal: React.FC<StudentSettingsModalProps> = ({
               </div>
 
               {/* Goal Selector Buttons */}
-              <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-3">
+              <div className="bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-2xl p-4 space-y-3">
                 <div className="flex items-center justify-between">
-                  <h4 className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                  <h4 className="text-xs font-bold text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
                     <Sparkles className="w-4 h-4 text-amber-500" />
                     <span>اختر أو عدّل هدفك القرائي:</span>
                   </h4>
                   {!allowGoalsEdit && (
-                    <span className="text-[10px] bg-amber-100 text-amber-800 font-bold px-2 py-0.5 rounded-full flex items-center gap-1">
-                      <Lock className="w-3 h-3 text-amber-600" />
+                    <span className="text-[10px] bg-amber-100 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 font-bold px-2 py-0.5 rounded-full flex items-center gap-1">
+                      <Lock className="w-3 h-3 text-amber-600 dark:text-amber-400" />
                       <span>محدد من المشرف</span>
                     </span>
                   )}
@@ -602,7 +622,7 @@ export const StudentSettingsModal: React.FC<StudentSettingsModalProps> = ({
                       } ${
                         prefs.readingTarget === t
                           ? 'border-blue-600 bg-blue-600 text-white font-bold shadow-xs'
-                          : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
+                          : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
                       }`}
                     >
                       <span className="text-sm font-black block">{t}</span>
@@ -618,15 +638,15 @@ export const StudentSettingsModal: React.FC<StudentSettingsModalProps> = ({
           {activeTab === 'theme' && (
             <div className="space-y-4 max-w-xl mx-auto py-1">
               {/* 1. Interface Theme */}
-              <div className="bg-slate-50 border border-slate-200/80 rounded-2xl p-4 space-y-3">
+              <div className="bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-700 rounded-2xl p-4 space-y-3">
                 <div className="flex items-center justify-between">
-                  <h4 className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
-                    <Palette className="w-4 h-4 text-blue-600" />
+                  <h4 className="text-xs font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
+                    <Palette className="w-4 h-4 text-blue-600 dark:text-blue-400" />
                     <span>نمط مظهر الواجهة (Theme)</span>
                   </h4>
                   {!allowThemeChange && (
-                    <span className="text-[10px] bg-amber-100 text-amber-800 font-bold px-2 py-0.5 rounded-full flex items-center gap-1">
-                      <Lock className="w-3 h-3 text-amber-600" />
+                    <span className="text-[10px] bg-amber-100 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 font-bold px-2 py-0.5 rounded-full flex items-center gap-1">
+                      <Lock className="w-3 h-3 text-amber-600 dark:text-amber-400" />
                       <span>السمة معتمدة من الإدارة</span>
                     </span>
                   )}
@@ -641,8 +661,8 @@ export const StudentSettingsModal: React.FC<StudentSettingsModalProps> = ({
                       !allowThemeChange ? 'cursor-default opacity-80' : 'cursor-pointer'
                     } ${
                       prefs.colorTheme === 'light'
-                        ? 'border-blue-600 bg-white text-blue-900 font-bold shadow-xs'
-                        : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-100'
+                        ? 'border-blue-600 bg-white dark:bg-slate-800 text-blue-900 dark:text-blue-300 font-bold shadow-xs'
+                        : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
                     }`}
                   >
                     <Sun className="w-5 h-5 text-amber-500" />
@@ -657,11 +677,11 @@ export const StudentSettingsModal: React.FC<StudentSettingsModalProps> = ({
                       !allowThemeChange ? 'cursor-default opacity-80' : 'cursor-pointer'
                     } ${
                       prefs.colorTheme === 'dark'
-                        ? 'border-blue-600 bg-slate-900 text-white font-bold shadow-xs'
-                        : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-100'
+                        ? 'border-blue-600 bg-slate-900 dark:bg-blue-600 text-white font-bold shadow-xs'
+                        : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
                     }`}
                   >
-                    <Moon className="w-5 h-5 text-indigo-400" />
+                    <Moon className="w-5 h-5 text-indigo-400 dark:text-indigo-200" />
                     <span className="text-xs">الوضع الليلي</span>
                   </button>
 
@@ -673,20 +693,20 @@ export const StudentSettingsModal: React.FC<StudentSettingsModalProps> = ({
                       !allowThemeChange ? 'cursor-default opacity-80' : 'cursor-pointer'
                     } ${
                       prefs.colorTheme === 'warm'
-                        ? 'border-amber-600 bg-amber-50 text-amber-900 font-bold shadow-xs'
-                        : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-100'
+                        ? 'border-amber-600 bg-amber-50 dark:bg-amber-950/60 text-amber-900 dark:text-amber-200 font-bold shadow-xs'
+                        : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
                     }`}
                   >
-                    <Coffee className="w-5 h-5 text-amber-700" />
+                    <Coffee className="w-5 h-5 text-amber-700 dark:text-amber-400" />
                     <span className="text-xs">وضع القراءة الدافئ</span>
                   </button>
                 </div>
               </div>
 
               {/* 2. Accent Color Freedom */}
-              <div className="bg-slate-50 border border-slate-200/80 rounded-2xl p-4 space-y-3">
-                <h4 className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
-                  <Sparkles className="w-4 h-4 text-blue-600" />
+              <div className="bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-700 rounded-2xl p-4 space-y-3">
+                <h4 className="text-xs font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
+                  <Sparkles className="w-4 h-4 text-blue-600 dark:text-blue-400" />
                   <span>لون التمييز والأزرار المفضل (Accent Color)</span>
                 </h4>
 
@@ -707,8 +727,8 @@ export const StudentSettingsModal: React.FC<StudentSettingsModalProps> = ({
                         !allowThemeChange ? 'cursor-default opacity-80' : 'cursor-pointer'
                       } ${
                         prefs.accentColor === c.id
-                          ? 'border-slate-900 bg-white shadow-xs font-bold ring-2 ring-blue-500'
-                          : 'border-slate-200 bg-white text-slate-600'
+                          ? 'border-slate-900 dark:border-blue-500 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 shadow-xs font-bold ring-2 ring-blue-500'
+                          : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300'
                       }`}
                     >
                       <span className={`w-4 h-4 rounded-full ${c.bg}`}></span>
@@ -719,9 +739,9 @@ export const StudentSettingsModal: React.FC<StudentSettingsModalProps> = ({
               </div>
 
               {/* 3. Arabic Font Family */}
-              <div className="bg-slate-50 border border-slate-200/80 rounded-2xl p-4 space-y-3">
-                <h4 className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
-                  <Type className="w-4 h-4 text-blue-600" />
+              <div className="bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-700 rounded-2xl p-4 space-y-3">
+                <h4 className="text-xs font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
+                  <Type className="w-4 h-4 text-blue-600 dark:text-blue-400" />
                   <span>الخط العربي المفضل للقراءة</span>
                 </h4>
 
@@ -731,8 +751,8 @@ export const StudentSettingsModal: React.FC<StudentSettingsModalProps> = ({
                     onClick={() => updatePreference('fontFamily', 'sans')}
                     className={`p-2.5 rounded-xl border text-center transition cursor-pointer ${
                       prefs.fontFamily === 'sans'
-                        ? 'border-blue-600 bg-blue-50 text-blue-900 font-bold shadow-xs'
-                        : 'border-slate-200 bg-white text-slate-600'
+                        ? 'border-blue-600 bg-blue-50 dark:bg-blue-950/50 text-blue-900 dark:text-blue-200 font-bold shadow-xs'
+                        : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300'
                     }`}
                   >
                     <span className="text-xs block">خط حديث (Sans)</span>
@@ -744,8 +764,8 @@ export const StudentSettingsModal: React.FC<StudentSettingsModalProps> = ({
                     onClick={() => updatePreference('fontFamily', 'naskh')}
                     className={`p-2.5 rounded-xl border text-center transition cursor-pointer font-serif ${
                       prefs.fontFamily === 'naskh'
-                        ? 'border-blue-600 bg-blue-50 text-blue-900 font-bold shadow-xs'
-                        : 'border-slate-200 bg-white text-slate-600'
+                        ? 'border-blue-600 bg-blue-50 dark:bg-blue-950/50 text-blue-900 dark:text-blue-200 font-bold shadow-xs'
+                        : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300'
                     }`}
                   >
                     <span className="text-xs block font-bold">خط النسخ التعليمي</span>
@@ -757,8 +777,8 @@ export const StudentSettingsModal: React.FC<StudentSettingsModalProps> = ({
                     onClick={() => updatePreference('fontFamily', 'amiri')}
                     className={`p-2.5 rounded-xl border text-center transition cursor-pointer ${
                       prefs.fontFamily === 'amiri'
-                        ? 'border-blue-600 bg-blue-50 text-blue-900 font-bold shadow-xs'
-                        : 'border-slate-200 bg-white text-slate-600'
+                        ? 'border-blue-600 bg-blue-50 dark:bg-blue-950/50 text-blue-900 dark:text-blue-200 font-bold shadow-xs'
+                        : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300'
                     }`}
                   >
                     <span className="text-xs block font-bold">الخط الأميري الكلاسيكي</span>
@@ -768,9 +788,9 @@ export const StudentSettingsModal: React.FC<StudentSettingsModalProps> = ({
               </div>
 
               {/* 4. Font Size (4 levels) */}
-              <div className="bg-slate-50 border border-slate-200/80 rounded-2xl p-4 space-y-3">
-                <h4 className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
-                  <Type className="w-4 h-4 text-blue-600" />
+              <div className="bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-700 rounded-2xl p-4 space-y-3">
+                <h4 className="text-xs font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
+                  <Type className="w-4 h-4 text-blue-600 dark:text-blue-400" />
                   <span>حجم خط نصوص الكتب وتفاصيل الفهرس</span>
                 </h4>
 
@@ -788,7 +808,7 @@ export const StudentSettingsModal: React.FC<StudentSettingsModalProps> = ({
                       className={`p-2 rounded-xl border text-center transition cursor-pointer ${
                         prefs.fontSize === s.id
                           ? 'border-blue-600 bg-blue-600 text-white font-bold shadow-xs'
-                          : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
+                          : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
                       }`}
                     >
                       <span className="text-xs block font-bold">{s.label}</span>
@@ -801,15 +821,15 @@ export const StudentSettingsModal: React.FC<StudentSettingsModalProps> = ({
               </div>
 
               {/* 5. Catalog Card Layout Density */}
-              <div className="bg-slate-50 border border-slate-200/80 rounded-2xl p-4 space-y-3">
+              <div className="bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-700 rounded-2xl p-4 space-y-3">
                 <div className="flex items-center justify-between">
-                  <h4 className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
-                    <LayoutGrid className="w-4 h-4 text-blue-600" />
+                  <h4 className="text-xs font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
+                    <LayoutGrid className="w-4 h-4 text-blue-600 dark:text-blue-400" />
                     <span>طريقة عرض بطاقات الكتب في الفهرس</span>
                   </h4>
                   {!allowDensityChange && (
-                    <span className="text-[10px] bg-amber-100 text-amber-800 font-bold px-2 py-0.5 rounded-full flex items-center gap-1">
-                      <Lock className="w-3 h-3 text-amber-600" />
+                    <span className="text-[10px] bg-amber-100 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 font-bold px-2 py-0.5 rounded-full flex items-center gap-1">
+                      <Lock className="w-3 h-3 text-amber-600 dark:text-amber-400" />
                       <span>مقفل</span>
                     </span>
                   )}
@@ -824,11 +844,11 @@ export const StudentSettingsModal: React.FC<StudentSettingsModalProps> = ({
                       !allowDensityChange ? 'cursor-default opacity-80' : 'cursor-pointer'
                     } ${
                       prefs.cardDensity === 'grid'
-                        ? 'border-blue-600 bg-blue-50 text-blue-900 font-bold shadow-xs'
-                        : 'border-slate-200 bg-white text-slate-600'
+                        ? 'border-blue-600 bg-blue-50 dark:bg-blue-950/50 text-blue-900 dark:text-blue-200 font-bold shadow-xs'
+                        : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300'
                     }`}
                   >
-                    <LayoutGrid className="w-4 h-4 text-blue-600" />
+                    <LayoutGrid className="w-4 h-4 text-blue-600 dark:text-blue-400" />
                     <span className="text-xs font-bold">شبكة بطاقات مفصلة</span>
                     <span className="text-[10px] text-slate-400">مع صور الأغلفة</span>
                   </button>
@@ -841,11 +861,11 @@ export const StudentSettingsModal: React.FC<StudentSettingsModalProps> = ({
                       !allowDensityChange ? 'cursor-default opacity-80' : 'cursor-pointer'
                     } ${
                       prefs.cardDensity === 'compact'
-                        ? 'border-blue-600 bg-blue-50 text-blue-900 font-bold shadow-xs'
-                        : 'border-slate-200 bg-white text-slate-600'
+                        ? 'border-blue-600 bg-blue-50 dark:bg-blue-950/50 text-blue-900 dark:text-blue-200 font-bold shadow-xs'
+                        : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300'
                     }`}
                   >
-                    <List className="w-4 h-4 text-blue-600" />
+                    <List className="w-4 h-4 text-blue-600 dark:text-blue-400" />
                     <span className="text-xs font-bold">قائمة مدمجة</span>
                     <span className="text-[10px] text-slate-400">تصفح سريع جداً</span>
                   </button>
@@ -858,11 +878,11 @@ export const StudentSettingsModal: React.FC<StudentSettingsModalProps> = ({
                       !allowDensityChange ? 'cursor-default opacity-80' : 'cursor-pointer'
                     } ${
                       prefs.cardDensity === 'minimal'
-                        ? 'border-blue-600 bg-blue-50 text-blue-900 font-bold shadow-xs'
-                        : 'border-slate-200 bg-white text-slate-600'
+                        ? 'border-blue-600 bg-blue-50 dark:bg-blue-950/50 text-blue-900 dark:text-blue-200 font-bold shadow-xs'
+                        : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300'
                     }`}
                   >
-                    <Rows className="w-4 h-4 text-blue-600" />
+                    <Rows className="w-4 h-4 text-blue-600 dark:text-blue-400" />
                     <span className="text-xs font-bold">جدول نصوص مبسط</span>
                     <span className="text-[10px] text-slate-400">موجز للمطالعة</span>
                   </button>
@@ -870,16 +890,16 @@ export const StudentSettingsModal: React.FC<StudentSettingsModalProps> = ({
               </div>
 
               {/* 6. Sound Effects & Dewey Sticker Visibility */}
-              <div className="bg-slate-50 border border-slate-200/80 rounded-2xl p-4 space-y-3">
-                <h4 className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
-                  <Volume2 className="w-4 h-4 text-blue-600" />
+              <div className="bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-700 rounded-2xl p-4 space-y-3">
+                <h4 className="text-xs font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
+                  <Volume2 className="w-4 h-4 text-blue-600 dark:text-blue-400" />
                   <span>تأثيرات الصوت وتفاصيل التصنيف</span>
                 </h4>
 
                 <div className="space-y-2">
-                  <div className="bg-white p-3 rounded-xl border border-slate-200 flex items-center justify-between">
+                  <div className="bg-white dark:bg-slate-900 p-3 rounded-xl border border-slate-200 dark:border-slate-700 flex items-center justify-between">
                     <div>
-                      <span className="text-xs font-bold text-slate-800 block">التأثيرات الصوتية التفاعلية</span>
+                      <span className="text-xs font-bold text-slate-800 dark:text-slate-100 block">التأثيرات الصوتية التفاعلية</span>
                       <span className="text-[10px] text-slate-400">أصوات هادئة لطيفة عند طلب الاستعارة والتفاعل</span>
                     </div>
                     <input
@@ -891,9 +911,9 @@ export const StudentSettingsModal: React.FC<StudentSettingsModalProps> = ({
                     />
                   </div>
 
-                  <div className="bg-white p-3 rounded-xl border border-slate-200 flex items-center justify-between">
+                  <div className="bg-white dark:bg-slate-900 p-3 rounded-xl border border-slate-200 dark:border-slate-700 flex items-center justify-between">
                     <div>
-                      <span className="text-xs font-bold text-slate-800 block">إظهار كود كعب الكتاب العشري (Dewey) في بطاقات الفهرس</span>
+                      <span className="text-xs font-bold text-slate-800 dark:text-slate-100 block">إظهار كود كعب الكتاب العشري (Dewey) في بطاقات الفهرس</span>
                       <span className="text-[10px] text-slate-400">يساعد في سرعة الوصول لموقع الكتاب بالرف</span>
                     </div>
                     <input
@@ -913,15 +933,15 @@ export const StudentSettingsModal: React.FC<StudentSettingsModalProps> = ({
           {activeTab === 'preferences' && (
             <div className="space-y-4 max-w-xl mx-auto py-1">
               {/* Default Loan Type */}
-              <div className="bg-slate-50 border border-slate-200/80 rounded-2xl p-4 space-y-3">
+              <div className="bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-700 rounded-2xl p-4 space-y-3">
                 <div className="flex items-center justify-between">
-                  <h4 className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
-                    <Sliders className="w-4 h-4 text-blue-600" />
+                  <h4 className="text-xs font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
+                    <Sliders className="w-4 h-4 text-blue-600 dark:text-blue-400" />
                     <span>نوع الاستعارة الافتراضي المفضل</span>
                   </h4>
                   {!allowLoanType && (
-                    <span className="text-[10px] bg-amber-100 text-amber-800 font-bold px-2 py-0.5 rounded-full flex items-center gap-1">
-                      <Lock className="w-3 h-3 text-amber-600" />
+                    <span className="text-[10px] bg-amber-100 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 font-bold px-2 py-0.5 rounded-full flex items-center gap-1">
+                      <Lock className="w-3 h-3 text-amber-600 dark:text-amber-400" />
                       <span>محدد من إدارة المكتبة</span>
                     </span>
                   )}
@@ -936,16 +956,16 @@ export const StudentSettingsModal: React.FC<StudentSettingsModalProps> = ({
                       !allowLoanType ? 'cursor-default opacity-80' : 'cursor-pointer'
                     } ${
                       prefs.defaultLoanType === 'external'
-                        ? 'border-blue-600 bg-blue-50 text-blue-900 font-bold shadow-xs'
-                        : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                        ? 'border-blue-600 bg-blue-50 dark:bg-blue-950/50 text-blue-900 dark:text-blue-200 font-bold shadow-xs'
+                        : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800'
                     }`}
                   >
                     <div className="flex items-center justify-between mb-1">
-                      <Home className="w-4 h-4 text-blue-600" />
-                      {prefs.defaultLoanType === 'external' && <Check className="w-3.5 h-3.5 text-blue-600" />}
+                      <Home className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                      {prefs.defaultLoanType === 'external' && <Check className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />}
                     </div>
                     <span className="text-xs font-bold block">استعارة خارجية (للمنزل)</span>
-                    <span className="text-[10px] text-slate-500 mt-1 block">للقراءة والمطالعة في المنزل لمدة أسبوعين</span>
+                    <span className="text-[10px] text-slate-500 dark:text-slate-400 mt-1 block">للقراءة والمطالعة في المنزل لمدة أسبوعين</span>
                   </button>
 
                   <button
@@ -956,30 +976,30 @@ export const StudentSettingsModal: React.FC<StudentSettingsModalProps> = ({
                       !allowLoanType ? 'cursor-default opacity-80' : 'cursor-pointer'
                     } ${
                       prefs.defaultLoanType === 'internal'
-                        ? 'border-amber-600 bg-amber-50 text-amber-900 font-bold shadow-xs'
-                        : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                        ? 'border-amber-600 bg-amber-50 dark:bg-amber-950/50 text-amber-900 dark:text-amber-200 font-bold shadow-xs'
+                        : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800'
                     }`}
                   >
                     <div className="flex items-center justify-between mb-1">
-                      <School className="w-4 h-4 text-amber-600" />
-                      {prefs.defaultLoanType === 'internal' && <Check className="w-3.5 h-3.5 text-amber-600" />}
+                      <School className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+                      {prefs.defaultLoanType === 'internal' && <Check className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />}
                     </div>
                     <span className="text-xs font-bold block">استعارة داخلية (قاعة المكتبة)</span>
-                    <span className="text-[10px] text-slate-500 mt-1 block">للمطالعة داخل المدرسة أثناء اليوم الدراسي</span>
+                    <span className="text-[10px] text-slate-500 dark:text-slate-400 mt-1 block">للمطالعة داخل المدرسة أثناء اليوم الدراسي</span>
                   </button>
                 </div>
               </div>
 
               {/* Reminder Days Timing */}
-              <div className="bg-slate-50 border border-slate-200/80 rounded-2xl p-4 space-y-3">
+              <div className="bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-700 rounded-2xl p-4 space-y-3">
                 <div className="flex items-center justify-between">
-                  <h4 className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
-                    <Calendar className="w-4 h-4 text-blue-600" />
+                  <h4 className="text-xs font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
+                    <Calendar className="w-4 h-4 text-blue-600 dark:text-blue-400" />
                     <span>توقيت التنبيه بموعد تسليم الكتاب</span>
                   </h4>
                   {!allowReminderDays && (
-                    <span className="text-[10px] bg-amber-100 text-amber-800 font-bold px-2 py-0.5 rounded-full flex items-center gap-1">
-                      <Lock className="w-3 h-3 text-amber-600" />
+                    <span className="text-[10px] bg-amber-100 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 font-bold px-2 py-0.5 rounded-full flex items-center gap-1">
+                      <Lock className="w-3 h-3 text-amber-600 dark:text-amber-400" />
                       <span>مقفل</span>
                     </span>
                   )}
@@ -1003,7 +1023,7 @@ export const StudentSettingsModal: React.FC<StudentSettingsModalProps> = ({
                       } ${
                         prefs.reminderDays === item.val
                           ? 'border-blue-600 bg-blue-600 text-white font-bold shadow-xs'
-                          : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
+                          : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
                       }`}
                     >
                       {item.label}
@@ -1013,9 +1033,9 @@ export const StudentSettingsModal: React.FC<StudentSettingsModalProps> = ({
               </div>
 
               {/* Default Borrow Request Note */}
-              <div className="bg-slate-50 border border-slate-200/80 rounded-2xl p-4 space-y-2">
-                <label className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
-                  <FileText className="w-4 h-4 text-blue-600" />
+              <div className="bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-700 rounded-2xl p-4 space-y-2">
+                <label className="text-xs font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
+                  <FileText className="w-4 h-4 text-blue-600 dark:text-blue-400" />
                   <span>ملاحظة مسبقة لطلبات الاستعارة (تعبئة تلقائية)</span>
                 </label>
                 <input
@@ -1023,19 +1043,19 @@ export const StudentSettingsModal: React.FC<StudentSettingsModalProps> = ({
                   value={prefs.defaultRequestNote}
                   onChange={(e) => updatePreference('defaultRequestNote', e.target.value)}
                   placeholder="مثال: لأغراض البحث الصفي / قراءة إثرائية نهاية الأسبوع"
-                  className="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-800 outline-none focus:ring-2 focus:ring-blue-500"
+                  className="w-full bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-800 dark:text-slate-100 placeholder:text-slate-400 outline-none focus:ring-2 focus:ring-blue-500"
                 />
               </div>
 
               {/* Catalog Default Sorting */}
-              <div className="bg-slate-50 border border-slate-200/80 rounded-2xl p-4 space-y-2">
-                <label className="text-xs font-bold text-slate-900 block">
+              <div className="bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-700 rounded-2xl p-4 space-y-2">
+                <label className="text-xs font-bold text-slate-900 dark:text-slate-100 block">
                   الترتيب التلقائي المفضل للكتب بالفهرس
                 </label>
                 <select
                   value={prefs.defaultSort}
                   onChange={(e) => updatePreference('defaultSort', e.target.value as any)}
-                  className="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-800 outline-none focus:ring-2 focus:ring-blue-500"
+                  className="w-full bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-800 dark:text-slate-100 outline-none focus:ring-2 focus:ring-blue-500"
                 >
                   <option value="shelf">حسب ترتيب الرفوف الواقعية بالمكتبة (الموصى به)</option>
                   <option value="newest">أحدث الكتب المضافة أولاً</option>
@@ -1050,8 +1070,8 @@ export const StudentSettingsModal: React.FC<StudentSettingsModalProps> = ({
           {activeTab === 'card' && (
             <div className="space-y-4 max-w-lg mx-auto py-1">
               <div className="text-center space-y-1">
-                <h4 className="text-sm font-bold text-slate-900">تخصيص بطاقة الاستعارة الرقمية</h4>
-                <p className="text-xs text-slate-500">
+                <h4 className="text-sm font-bold text-slate-900 dark:text-slate-100">تخصيص بطاقة الاستعارة الرقمية</h4>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
                   اختر نمط ولون بطاقتك واللقب الشرفي المفضل لديك واطبعها بدقة عالية.
                 </p>
               </div>
@@ -1072,8 +1092,8 @@ export const StudentSettingsModal: React.FC<StudentSettingsModalProps> = ({
                     onClick={() => updatePreference('cardColorStyle', st.id as any)}
                     className={`px-2.5 py-1.5 rounded-xl border text-xs font-bold transition cursor-pointer flex items-center gap-1.5 ${
                       prefs.cardColorStyle === st.id
-                        ? 'border-blue-600 bg-blue-50 text-blue-900 shadow-xs'
-                        : 'border-slate-200 bg-white text-slate-600'
+                        ? 'border-blue-600 bg-blue-50 dark:bg-blue-950/50 text-blue-900 dark:text-blue-200 shadow-xs'
+                        : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300'
                     }`}
                   >
                     <span className={`w-3 h-3 rounded-full ${st.bg}`}></span>
@@ -1083,8 +1103,8 @@ export const StudentSettingsModal: React.FC<StudentSettingsModalProps> = ({
               </div>
 
               {/* Honor Title Selector */}
-              <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-2">
-                <label className="text-xs font-bold text-slate-700 block">
+              <div className="bg-slate-50 dark:bg-slate-800/50 p-3 rounded-xl border border-slate-200 dark:border-slate-700 space-y-2">
+                <label className="text-xs font-bold text-slate-700 dark:text-slate-200 block">
                   اللقب القرائي التقديري على البطاقة:
                 </label>
                 <div className="grid grid-cols-2 gap-2">
@@ -1100,8 +1120,8 @@ export const StudentSettingsModal: React.FC<StudentSettingsModalProps> = ({
                       onClick={() => updatePreference('cardHonorTitle', title)}
                       className={`p-2 rounded-lg text-xs font-bold text-right border transition cursor-pointer ${
                         prefs.cardHonorTitle === title
-                          ? 'border-blue-600 bg-blue-50 text-blue-900'
-                          : 'border-slate-200 bg-white text-slate-600'
+                          ? 'border-blue-600 bg-blue-50 dark:bg-blue-950/50 text-blue-900 dark:text-blue-200'
+                          : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300'
                       }`}
                     >
                       {title}
@@ -1112,8 +1132,8 @@ export const StudentSettingsModal: React.FC<StudentSettingsModalProps> = ({
 
               {/* Barcode & QR Preferences */}
               <div className="grid grid-cols-2 gap-2 text-xs">
-                <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 flex items-center justify-between">
-                  <span className="font-bold text-slate-700">إظهار رقم الجوال</span>
+                <div className="bg-slate-50 dark:bg-slate-800/50 p-3 rounded-xl border border-slate-200 dark:border-slate-700 flex items-center justify-between">
+                  <span className="font-bold text-slate-700 dark:text-slate-200">إظهار رقم الجوال</span>
                   <input
                     type="checkbox"
                     checked={prefs.showPhoneOnCard}
@@ -1122,12 +1142,12 @@ export const StudentSettingsModal: React.FC<StudentSettingsModalProps> = ({
                   />
                 </div>
 
-                <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 flex items-center justify-between">
-                  <span className="font-bold text-slate-700">نوع الشفرة:</span>
+                <div className="bg-slate-50 dark:bg-slate-800/50 p-3 rounded-xl border border-slate-200 dark:border-slate-700 flex items-center justify-between">
+                  <span className="font-bold text-slate-700 dark:text-slate-200">نوع الشفرة:</span>
                   <select
                     value={prefs.cardBarcodeType}
                     onChange={(e) => updatePreference('cardBarcodeType', e.target.value as any)}
-                    className="text-xs bg-white border border-slate-300 rounded-lg px-2 py-1"
+                    className="text-xs bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 border border-slate-300 dark:border-slate-700 rounded-lg px-2 py-1"
                   >
                     <option value="both">باركود + QR</option>
                     <option value="barcode">باركود فقط</option>
@@ -1208,15 +1228,15 @@ export const StudentSettingsModal: React.FC<StudentSettingsModalProps> = ({
           {/* TAB 6: Reading Achievement Passport & Certificate */}
           {activeTab === 'passport' && (
             <div className="space-y-4 max-w-xl mx-auto py-1">
-              <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 flex items-center justify-between">
+              <div className="bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-2xl p-4 flex items-center justify-between">
                 <div className="flex items-center gap-3">
-                  <div className="w-12 h-12 rounded-2xl bg-amber-500/10 text-amber-600 flex items-center justify-center border border-amber-200 shrink-0">
+                  <div className="w-12 h-12 rounded-2xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center border border-amber-200 dark:border-amber-800/60 shrink-0">
                     <Award className="w-6 h-6" />
                   </div>
                   <div>
-                    <span className="text-[10px] text-slate-500 block">المستوى والوسام الحالي</span>
-                    <h4 className="text-sm font-bold text-slate-900">{readerTier.label}</h4>
-                    <p className="text-[11px] text-slate-500">استعر كتباً وأعدها في موعدها لترقية وسامك</p>
+                    <span className="text-[10px] text-slate-500 dark:text-slate-400 block">المستوى والوسام الحالي</span>
+                    <h4 className="text-sm font-bold text-slate-900 dark:text-slate-100">{readerTier.label}</h4>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400">استعر كتباً وأعدها في موعدها لترقية وسامك</p>
                   </div>
                 </div>
 
@@ -1228,37 +1248,37 @@ export const StudentSettingsModal: React.FC<StudentSettingsModalProps> = ({
               </div>
 
               <div className="grid grid-cols-3 gap-3 text-center">
-                <div className="bg-white border border-slate-200 p-3.5 rounded-2xl shadow-2xs">
-                  <span className="text-[10px] text-slate-500 block">إجمالي الكتب المستعارة</span>
-                  <strong className="text-lg font-black text-blue-900 block mt-1">{totalBorrowedCount}</strong>
+                <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 p-3.5 rounded-2xl shadow-2xs">
+                  <span className="text-[10px] text-slate-500 dark:text-slate-400 block">إجمالي الكتب المستعارة</span>
+                  <strong className="text-lg font-black text-blue-900 dark:text-blue-400 block mt-1">{totalBorrowedCount}</strong>
                   <span className="text-[9px] text-slate-400">كتاباً</span>
                 </div>
 
-                <div className="bg-white border border-slate-200 p-3.5 rounded-2xl shadow-2xs">
-                  <span className="text-[10px] text-slate-500 block">الكتب المعادة بانتظام</span>
-                  <strong className="text-lg font-black text-emerald-700 block mt-1">{returnedLoans.length}</strong>
+                <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 p-3.5 rounded-2xl shadow-2xs">
+                  <span className="text-[10px] text-slate-500 dark:text-slate-400 block">الكتب المعادة بانتظام</span>
+                  <strong className="text-lg font-black text-emerald-700 dark:text-emerald-400 block mt-1">{returnedLoans.length}</strong>
                   <span className="text-[9px] text-slate-400">مكتملة</span>
                 </div>
 
-                <div className="bg-white border border-slate-200 p-3.5 rounded-2xl shadow-2xs">
-                  <span className="text-[10px] text-slate-500 block">نسبة الالتزام بالموعد</span>
-                  <strong className="text-lg font-black text-indigo-700 block mt-1">{returnCommitmentRate}%</strong>
+                <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 p-3.5 rounded-2xl shadow-2xs">
+                  <span className="text-[10px] text-slate-500 dark:text-slate-400 block">نسبة الالتزام بالموعد</span>
+                  <strong className="text-lg font-black text-indigo-700 dark:text-indigo-400 block mt-1">{returnCommitmentRate}%</strong>
                   <span className="text-[9px] text-slate-400">انضباط</span>
                 </div>
               </div>
 
               {/* Printable Certificate Button */}
-              <div className="bg-amber-50/70 border border-amber-200 rounded-2xl p-4 flex items-center justify-between">
+              <div className="bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 rounded-2xl p-4 flex items-center justify-between gap-3">
                 <div>
-                  <h4 className="text-xs font-bold text-amber-900">شهادة إنجاز القراءة المدرسية</h4>
-                  <p className="text-[11px] text-amber-700 mt-0.5">
+                  <h4 className="text-xs font-bold text-amber-900 dark:text-amber-200">شهادة إنجاز القراءة المدرسية</h4>
+                  <p className="text-[11px] text-amber-700 dark:text-amber-300/90 mt-0.5">
                     وثيقة شكر وتقدير رسمية باسمك تثبت عدد الكتب المقروءة ومعدل الانضباط
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => setShowCertificateView(true)}
-                  className="bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs px-3.5 py-2 rounded-xl transition flex items-center gap-1.5 shadow-2xs cursor-pointer"
+                  className="bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs px-3.5 py-2 rounded-xl transition flex items-center gap-1.5 shadow-2xs cursor-pointer shrink-0"
                 >
                   <Award className="w-4 h-4" />
                   <span>معاينة وطباعة الشهادة</span>
@@ -1266,13 +1286,13 @@ export const StudentSettingsModal: React.FC<StudentSettingsModalProps> = ({
               </div>
 
               <div className="space-y-2">
-                <h4 className="text-xs font-bold text-slate-800 flex items-center justify-between">
+                <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center justify-between">
                   <span>سجل الكتب الأخيرة:</span>
                   <span className="text-[10px] text-slate-400 font-normal">آخر {studentLoans.slice(0, 5).length} عمليات</span>
                 </h4>
 
                 {studentLoans.length === 0 ? (
-                  <div className="text-center py-8 bg-slate-50 rounded-2xl border border-slate-200/60 text-slate-400 text-xs">
+                  <div className="text-center py-8 bg-slate-50 dark:bg-slate-800/50 rounded-2xl border border-slate-200/60 dark:border-slate-700 text-slate-400 text-xs">
                     لم تستعر أي كتاب بعد. تصفح الفهرس وابدأ رحلتك القرائية!
                   </div>
                 ) : (
@@ -1280,20 +1300,20 @@ export const StudentSettingsModal: React.FC<StudentSettingsModalProps> = ({
                     {studentLoans.slice(0, 5).map((l) => (
                       <div
                         key={l.id}
-                        className="bg-white border border-slate-200 p-3 rounded-xl flex items-center justify-between text-xs"
+                        className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 p-3 rounded-xl flex items-center justify-between text-xs"
                       >
                         <div className="flex items-center gap-2">
-                          <BookOpen className="w-4 h-4 text-blue-600 shrink-0" />
+                          <BookOpen className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
                           <div>
-                            <strong className="text-slate-900 block">{l.book_title}</strong>
+                            <strong className="text-slate-900 dark:text-slate-100 block">{l.book_title}</strong>
                             <span className="text-[10px] text-slate-400">تاريخ الاستعارة: {l.borrow_date}</span>
                           </div>
                         </div>
                         <span
                           className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
                             l.status === 'returned'
-                              ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                              : 'bg-blue-50 text-blue-700 border border-blue-200'
+                              ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60'
+                              : 'bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800/60'
                           }`}
                         >
                           {l.status === 'returned' ? 'تم الإرجاع' : 'قيد الاستعارة'}
@@ -1309,11 +1329,11 @@ export const StudentSettingsModal: React.FC<StudentSettingsModalProps> = ({
           {/* TAB 7: Password Security */}
           {activeTab === 'password' && (
             <form onSubmit={handleChangePassword} className="space-y-4 max-w-lg mx-auto py-1">
-              <div className="bg-blue-50/80 border border-blue-200 rounded-2xl p-4 flex items-start gap-3">
-                <KeyRound className="w-5 h-5 text-blue-600 shrink-0 mt-0.5" />
-                <div className="text-xs text-blue-900 leading-relaxed">
+              <div className="bg-blue-50/80 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800/60 rounded-2xl p-4 flex items-start gap-3">
+                <KeyRound className="w-5 h-5 text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" />
+                <div className="text-xs text-blue-900 dark:text-blue-200 leading-relaxed">
                   <p className="font-bold mb-1">أمان حسابك المكتبي</p>
-                  <p className="text-blue-800/90">
+                  <p className="text-blue-800/90 dark:text-blue-300/90">
                     يمكنك تعيين كلمة مرور خاصة لتسجيل الدخول والاطلاع على كتبك وطلباتك دون الحاجة لمراجعة المشرف.
                   </p>
                 </div>
@@ -1323,22 +1343,22 @@ export const StudentSettingsModal: React.FC<StudentSettingsModalProps> = ({
                 <div
                   className={`p-3.5 rounded-2xl border text-xs font-bold flex items-center gap-2.5 ${
                     passwordMessage.type === 'success'
-                      ? 'bg-emerald-50 text-emerald-800 border-emerald-300'
-                      : 'bg-rose-50 text-rose-800 border-rose-300'
+                      ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-200 border-emerald-300 dark:border-emerald-800/60'
+                      : 'bg-rose-50 dark:bg-rose-950/50 text-rose-800 dark:text-rose-200 border-rose-300 dark:border-rose-800/60'
                   }`}
                 >
                   {passwordMessage.type === 'success' ? (
-                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
                   ) : (
-                    <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                    <AlertCircle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
                   )}
                   <span>{passwordMessage.text}</span>
                 </div>
               )}
 
-              <div className="space-y-3 bg-slate-50 p-4 rounded-2xl border border-slate-200">
+              <div className="space-y-3 bg-slate-50 dark:bg-slate-800/50 p-4 rounded-2xl border border-slate-200 dark:border-slate-700">
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
                     كلمة المرور الحالية (إن وُجدت)
                   </label>
                   <input
@@ -1346,12 +1366,12 @@ export const StudentSettingsModal: React.FC<StudentSettingsModalProps> = ({
                     value={currentPassword}
                     onChange={(e) => setCurrentPassword(e.target.value)}
                     placeholder="أدخل كلمة المرور الحالية"
-                    className="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs text-slate-900 focus:ring-2 focus:ring-blue-500 outline-none font-mono"
+                    className="w-full bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:ring-2 focus:ring-blue-500 outline-none font-mono"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
                     كلمة المرور الجديدة *
                   </label>
                   <input
@@ -1361,12 +1381,12 @@ export const StudentSettingsModal: React.FC<StudentSettingsModalProps> = ({
                     placeholder="كلمة مرور جديدة (4 خانات على الأقل)"
                     required
                     minLength={4}
-                    className="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs text-slate-900 focus:ring-2 focus:ring-blue-500 outline-none font-mono"
+                    className="w-full bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:ring-2 focus:ring-blue-500 outline-none font-mono"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
                     تأكيد كلمة المرور الجديدة *
                   </label>
                   <input
@@ -1376,7 +1396,7 @@ export const StudentSettingsModal: React.FC<StudentSettingsModalProps> = ({
                     placeholder="أعد كتابة كلمة المرور الجديدة للتأكيد"
                     required
                     minLength={4}
-                    className="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs text-slate-900 focus:ring-2 focus:ring-blue-500 outline-none font-mono"
+                    className="w-full bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:ring-2 focus:ring-blue-500 outline-none font-mono"
                   />
                 </div>
               </div>
@@ -1394,21 +1414,21 @@ export const StudentSettingsModal: React.FC<StudentSettingsModalProps> = ({
         </div>
 
         {/* Modal Footer */}
-        <div className="bg-slate-50 p-4 border-t border-slate-200 flex items-center justify-between shrink-0">
+        <div className="bg-slate-50 dark:bg-slate-950 p-4 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2">
-            <span className="text-[11px] text-slate-500">
+            <span className="text-[11px] text-slate-500 dark:text-slate-400">
               مكتبة ثانوية الفيصل الرقمية · مركز مصادر التعلم
             </span>
             {prefsSaveNotice && (
-              <span className="text-[10px] bg-emerald-100 text-emerald-800 font-bold px-2 py-0.5 rounded-full flex items-center gap-1 animate-in fade-in">
-                <Check className="w-3 h-3 text-emerald-600" />
+              <span className="text-[10px] bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 font-bold px-2 py-0.5 rounded-full flex items-center gap-1 animate-in fade-in">
+                <Check className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
                 <span>حُفظ التفضيل فورياً</span>
               </span>
             )}
           </div>
           <button
             onClick={onClose}
-            className="bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold px-4 py-2 rounded-xl transition cursor-pointer"
+            className="bg-slate-900 dark:bg-slate-800 hover:bg-slate-800 dark:hover:bg-slate-700 text-white text-xs font-bold px-4 py-2 rounded-xl transition cursor-pointer"
           >
             إغلاق
           </button>
@@ -1418,67 +1438,67 @@ export const StudentSettingsModal: React.FC<StudentSettingsModalProps> = ({
       {/* Reading Certificate Modal View */}
       {showCertificateView && (
         <div className="fixed inset-0 z-60 bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-3">
-          <div className="bg-white rounded-3xl max-w-2xl w-full p-6 space-y-4 shadow-2xl border border-slate-200 animate-in zoom-in-95 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+          <div className="bg-white dark:bg-slate-900 rounded-3xl max-w-2xl w-full p-6 space-y-4 shadow-2xl border border-slate-200 dark:border-slate-800 animate-in zoom-in-95 max-h-[90vh] overflow-y-auto print:bg-white print:border-0 print:shadow-none">
+            <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3 print:hidden">
               <div className="flex items-center gap-2">
-                <Award className="w-6 h-6 text-amber-600" />
-                <h3 className="font-bold text-slate-900 text-sm">معاينة وطباعة شهادة إنجاز القراءة المدرسية</h3>
+                <Award className="w-6 h-6 text-amber-600 dark:text-amber-400" />
+                <h3 className="font-bold text-slate-900 dark:text-slate-100 text-sm">معاينة وطباعة شهادة إنجاز القراءة المدرسية</h3>
               </div>
               <button
                 onClick={() => setShowCertificateView(false)}
-                className="text-slate-400 hover:text-slate-700 cursor-pointer"
+                className="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
             {/* The Certificate Paper */}
-            <div className="border-8 border-amber-600/30 p-8 rounded-2xl bg-amber-50/20 text-center space-y-4 shadow-inner">
+            <div className="border-8 border-amber-600/30 p-8 rounded-2xl bg-amber-50/20 dark:bg-slate-950/60 print:bg-amber-50/20 text-center space-y-4 shadow-inner">
               <div className="space-y-1">
-                <p className="text-xs text-slate-500 font-bold">المملكة العربية السعودية · وزارة التعليم</p>
-                <h2 className="text-xl font-black text-slate-900">ثانوية الفيصل بالرياض</h2>
-                <span className="text-xs text-amber-700 font-bold bg-amber-100 px-3 py-1 rounded-full inline-block">
+                <p className="text-xs text-slate-500 dark:text-slate-400 print:text-slate-500 font-bold">المملكة العربية السعودية · وزارة التعليم</p>
+                <h2 className="text-xl font-black text-slate-900 dark:text-slate-100 print:text-slate-900">ثانوية الفيصل بالرياض</h2>
+                <span className="text-xs text-amber-700 dark:text-amber-300 print:text-amber-700 font-bold bg-amber-100 dark:bg-amber-950/60 print:bg-amber-100 px-3 py-1 rounded-full inline-block">
                   مركز مصادر التعلم والمكتبة المدرسية
                 </span>
               </div>
 
               <div className="py-2">
-                <h1 className="text-2xl font-black text-amber-900 tracking-wide">
+                <h1 className="text-2xl font-black text-amber-900 dark:text-amber-300 print:text-amber-900 tracking-wide">
                   شهـادة شكر وتقدير وإنجاز قراءة
                 </h1>
-                <p className="text-xs text-slate-600 mt-2">يسر مركز مصادر التعلم أن يشهد بأن الطالب المتميز:</p>
-                <div className="text-lg font-black text-blue-900 my-2 underline decoration-amber-400 underline-offset-8">
+                <p className="text-xs text-slate-600 dark:text-slate-300 print:text-slate-600 mt-2">يسر مركز مصادر التعلم أن يشهد بأن الطالب المتميز:</p>
+                <div className="text-lg font-black text-blue-900 dark:text-blue-300 print:text-blue-900 my-2 underline decoration-amber-400 underline-offset-8">
                   {currentUser.full_name}
                 </div>
-                <p className="text-xs text-slate-600 max-w-md mx-auto leading-relaxed">
-                  قد أتم بنجاح قراءة واستعارة <strong className="text-amber-800 font-black">({totalBorrowedCount})</strong> كتاباً ومرجعاً علمياً
-                  بنسبة التزام مدرسي بلغت <strong className="text-emerald-700 font-black">({returnCommitmentRate}%)</strong> واستحق وسام <strong className="text-amber-700">({readerTier.label})</strong>.
+                <p className="text-xs text-slate-600 dark:text-slate-300 print:text-slate-600 max-w-md mx-auto leading-relaxed">
+                  قد أتم بنجاح قراءة واستعارة <strong className="text-amber-800 dark:text-amber-300 print:text-amber-800 font-black">({totalBorrowedCount})</strong> كتاباً ومرجعاً علمياً
+                  بنسبة التزام مدرسي بلغت <strong className="text-emerald-700 dark:text-emerald-400 print:text-emerald-700 font-black">({returnCommitmentRate}%)</strong> واستحق وسام <strong className="text-amber-700 dark:text-amber-300 print:text-amber-700">({readerTier.label})</strong>.
                 </p>
               </div>
 
-              <div className="pt-6 border-t border-amber-200/80 flex items-center justify-between text-xs text-slate-600">
+              <div className="pt-6 border-t border-amber-200/80 dark:border-amber-800/40 flex items-center justify-between text-xs text-slate-600 dark:text-slate-300 print:text-slate-600">
                 <div className="text-right">
-                  <span className="block font-bold text-slate-800">أمين مركز مصادر التعلم:</span>
-                  <span className="text-slate-500">أ. فهد القحطاني</span>
+                  <span className="block font-bold text-slate-800 dark:text-slate-100 print:text-slate-800">أمين مركز مصادر التعلم:</span>
+                  <span className="text-slate-500 dark:text-slate-400 print:text-slate-500">أ. فهد القحطاني</span>
                 </div>
 
-                <div className="w-14 h-14 rounded-full border-2 border-dashed border-amber-600/50 flex flex-col items-center justify-center text-[8px] text-amber-800 font-bold p-1">
+                <div className="w-14 h-14 rounded-full border-2 border-dashed border-amber-600/50 flex flex-col items-center justify-center text-[8px] text-amber-800 dark:text-amber-300 print:text-amber-800 font-bold p-1">
                   <span>الختم المعتمد</span>
                   <span>1447هـ</span>
                 </div>
 
                 <div className="text-left">
-                  <span className="block font-bold text-slate-800">مدير المدرسة:</span>
-                  <span className="text-slate-500">ثانوية الفيصل</span>
+                  <span className="block font-bold text-slate-800 dark:text-slate-100 print:text-slate-800">مدير المدرسة:</span>
+                  <span className="text-slate-500 dark:text-slate-400 print:text-slate-500">ثانوية الفيصل</span>
                 </div>
               </div>
             </div>
 
-            <div className="flex items-center justify-end gap-2 pt-2">
+            <div className="flex items-center justify-end gap-2 pt-2 print:hidden">
               <button
                 type="button"
                 onClick={() => setShowCertificateView(false)}
-                className="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 cursor-pointer"
+                className="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
               >
                 رجوع
               </button>

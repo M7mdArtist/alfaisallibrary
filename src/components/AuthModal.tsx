@@ -197,10 +197,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
-      <div className="bg-white rounded-t-3xl sm:rounded-2xl max-w-md w-full shadow-2xl overflow-hidden border border-slate-200 animate-in slide-in-from-bottom sm:slide-in-from-bottom-0 sm:zoom-in-95 duration-200 max-h-[92vh] flex flex-col">
+    <div className="fixed inset-0 z-50 bg-slate-900/60 dark:bg-slate-950/75 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+      <div className="bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-2xl max-w-md w-full shadow-2xl overflow-hidden border border-slate-200 dark:border-slate-800 animate-in slide-in-from-bottom sm:slide-in-from-bottom-0 sm:zoom-in-95 duration-200 max-h-[92vh] flex flex-col">
         {/* Modal Top Header */}
-        <div className="bg-slate-900 text-white p-4 sm:p-5 flex items-center justify-between shrink-0">
+        <div className="bg-slate-900 dark:bg-slate-950 text-white p-4 sm:p-5 flex items-center justify-between shrink-0 border-b border-slate-800">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center text-white shrink-0">
               <BookOpen className="w-4 h-4" />
@@ -222,7 +222,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
         {/* Mode Switch Tabs (If system is not empty) */}
         {!isSystemEmpty ? (
-          <div className="flex border-b border-slate-200 bg-slate-50 text-xs font-bold shrink-0">
+          <div className="flex border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 text-xs font-bold shrink-0">
             <button
               onClick={() => {
                 setMode('login');
@@ -230,8 +230,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               }}
               className={`flex-1 py-3 text-center transition flex items-center justify-center gap-1.5 cursor-pointer ${
                 mode === 'login'
-                  ? 'bg-white text-blue-600 border-b-2 border-blue-600 shadow-xs'
-                  : 'text-slate-500 hover:text-slate-800'
+                  ? 'bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 border-b-2 border-blue-600 dark:border-blue-400 shadow-xs'
+                  : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
               }`}
             >
               <LogIn className="w-4 h-4" />
@@ -244,8 +244,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               }}
               className={`flex-1 py-3 text-center transition flex items-center justify-center gap-1.5 cursor-pointer ${
                 mode === 'register'
-                  ? 'bg-white text-emerald-600 border-b-2 border-emerald-600 shadow-xs'
-                  : 'text-slate-500 hover:text-slate-800'
+                  ? 'bg-white dark:bg-slate-900 text-emerald-600 dark:text-emerald-400 border-b-2 border-emerald-600 dark:border-emerald-400 shadow-xs'
+                  : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
               }`}
             >
               <UserPlus className="w-4 h-4" />
@@ -253,19 +253,19 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             </button>
           </div>
         ) : (
-          <div className="bg-blue-50/70 border-b border-blue-100 p-3.5 px-5 flex items-center gap-2.5 text-blue-900 text-xs shrink-0">
-            <Sparkles className="w-4 h-4 text-blue-600 shrink-0" />
+          <div className="bg-blue-50/70 dark:bg-blue-950/40 border-b border-blue-100 dark:border-blue-900/60 p-3.5 px-5 flex items-center gap-2.5 text-blue-900 dark:text-blue-200 text-xs shrink-0">
+            <Sparkles className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
             <div>
               <span className="font-bold block">الموقع جاهز للاستخدام</span>
-              <span className="text-[11px] text-blue-700">قم بإنشاء حسابك الإداري الأول (مسؤول أو موظف إعارة) للبدء في إدارة الكتب والمستعيرين. لإنشاء حساب المشرف العام، استخدم السكربت عبر الطرفية.</span>
+              <span className="text-[11px] text-blue-700 dark:text-blue-300">قم بإنشاء حسابك الإداري الأول (مسؤول أو موظف إعارة) للبدء في إدارة الكتب والمستعيرين. لإنشاء حساب المشرف العام، استخدم السكربت عبر الطرفية.</span>
             </div>
           </div>
         )}
 
-        <div className="p-4 sm:p-6 space-y-4 overflow-y-auto flex-1 overscroll-contain safe-bottom">
+        <div className="p-4 sm:p-6 space-y-4 overflow-y-auto flex-1 overscroll-contain safe-bottom text-slate-900 dark:text-slate-100">
           {errorMsg && (
-            <div id="auth-error-alert" className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 shrink-0 text-rose-600" />
+            <div id="auth-error-alert" className="p-3 rounded-lg bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800/70 text-rose-800 dark:text-rose-200 text-xs flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0 text-rose-600 dark:text-rose-400" />
               <span id="auth-error-message">{errorMsg}</span>
             </div>
           )}
@@ -274,18 +274,18 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           {mode === 'setup' && (
             <form onSubmit={handleSetupFirstAdmin} className="space-y-3.5 text-xs">
               <div>
-                <label className="block font-bold text-slate-700 mb-1">نوع الحساب الإداري الأول *</label>
+                <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">نوع الحساب الإداري الأول *</label>
                 <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
                     onClick={() => setSetupRole('librarian')}
                     className={`p-2.5 rounded-xl border text-right font-medium transition cursor-pointer flex items-center gap-2 ${
                       setupRole === 'librarian'
-                        ? 'border-blue-600 bg-blue-50 text-blue-900 font-bold'
-                        : 'border-slate-200 text-slate-600 hover:bg-slate-50'
+                        ? 'border-blue-600 bg-blue-50 dark:bg-blue-950/50 text-blue-900 dark:text-blue-100 font-bold'
+                        : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
                     }`}
                   >
-                    <BookCheck className="w-4 h-4 text-blue-600" />
+                    <BookCheck className="w-4 h-4 text-blue-600 dark:text-blue-400" />
                     <div>
                       <span className="block text-xs">موظف إعارة</span>
                       <span className="text-[10px] text-slate-400 font-normal">إدارة الفهرس والإعارة</span>
@@ -297,11 +297,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     onClick={() => setSetupRole('manager')}
                     className={`p-2.5 rounded-xl border text-right font-medium transition cursor-pointer flex items-center gap-2 ${
                       setupRole === 'manager'
-                        ? 'border-amber-600 bg-amber-50 text-amber-900 font-bold'
-                        : 'border-slate-200 text-slate-600 hover:bg-slate-50'
+                        ? 'border-amber-600 bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-100 font-bold'
+                        : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
                     }`}
                   >
-                    <ShieldCheck className="w-4 h-4 text-amber-600" />
+                    <ShieldCheck className="w-4 h-4 text-amber-600 dark:text-amber-400" />
                     <div>
                       <span className="block text-xs">مسؤول المكتبة</span>
                       <span className="text-[10px] text-slate-400 font-normal">صلاحيات إشراف ومتابعة</span>
@@ -311,38 +311,38 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               </div>
 
               <div>
-                <label className="block font-bold text-slate-700 mb-1">الاسم الكامل *</label>
+                <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">الاسم الكامل *</label>
                 <input
                   type="text"
                   value={setupFullName}
                   onChange={(e) => setSetupFullName(e.target.value)}
                   placeholder="أدخل الاسم الكامل"
-                  className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-slate-900 outline-none focus:bg-white focus:ring-2 focus:ring-blue-600"
+                  className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-slate-100 outline-none focus:bg-white dark:focus:bg-slate-900 focus:ring-2 focus:ring-blue-600 placeholder:text-slate-400 dark:placeholder:text-slate-500"
                   required
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">اسم المستخدم للدخول *</label>
+                  <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">اسم المستخدم للدخول *</label>
                   <input
                     type="text"
                     value={setupUsername}
                     onChange={(e) => setSetupUsername(e.target.value)}
                     placeholder="أدخل اسم المستخدم"
-                    className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-slate-900 outline-none focus:bg-white focus:ring-2 focus:ring-blue-600 font-mono"
+                    className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-slate-100 outline-none focus:bg-white dark:focus:bg-slate-900 focus:ring-2 focus:ring-blue-600 font-mono placeholder:text-slate-400 dark:placeholder:text-slate-500"
                     required
                   />
                 </div>
 
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">كلمة المرور *</label>
+                  <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">كلمة المرور *</label>
                   <input
                     type="password"
                     value={setupPassword}
                     onChange={(e) => setSetupPassword(e.target.value)}
                     placeholder="اختر كلمة مرور"
-                    className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-slate-900 outline-none focus:bg-white focus:ring-2 focus:ring-blue-600 font-mono"
+                    className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-slate-100 outline-none focus:bg-white dark:focus:bg-slate-900 focus:ring-2 focus:ring-blue-600 font-mono placeholder:text-slate-400 dark:placeholder:text-slate-500"
                     required
                   />
                 </div>
@@ -350,23 +350,23 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">السجل المدني (اختياري)</label>
+                  <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">السجل المدني (اختياري)</label>
                   <input
                     type="text"
                     value={setupCivilId}
                     onChange={(e) => setSetupCivilId(e.target.value)}
                     placeholder="أدخل السجل المدني"
-                    className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-slate-900 outline-none focus:bg-white focus:ring-2 focus:ring-blue-600 font-mono"
+                    className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-slate-100 outline-none focus:bg-white dark:focus:bg-slate-900 focus:ring-2 focus:ring-blue-600 font-mono placeholder:text-slate-400 dark:placeholder:text-slate-500"
                   />
                 </div>
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">رقم الجوال (اختياري)</label>
+                  <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">رقم الجوال (اختياري)</label>
                   <input
                     type="text"
                     value={setupPhone}
                     onChange={(e) => setSetupPhone(e.target.value)}
                     placeholder="05xxxxxxxx"
-                    className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-slate-900 outline-none focus:bg-white focus:ring-2 focus:ring-blue-600 font-mono"
+                    className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-slate-100 outline-none focus:bg-white dark:focus:bg-slate-900 focus:ring-2 focus:ring-blue-600 font-mono placeholder:text-slate-400 dark:placeholder:text-slate-500"
                   />
                 </div>
               </div>
@@ -374,7 +374,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 rounded-lg shadow-sm transition flex items-center justify-center gap-2 disabled:bg-slate-400 cursor-pointer pt-2"
+                className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 rounded-lg shadow-sm transition flex items-center justify-center gap-2 disabled:bg-slate-400 dark:disabled:bg-slate-700 cursor-pointer pt-2"
               >
                 {isSubmitting ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
                 <span>إنشاء الحساب وبدء الاستخدام</span>
@@ -386,32 +386,32 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           {mode === 'login' && !isSystemEmpty && (
             <form onSubmit={handleLogin} className="space-y-4 text-xs">
               <div>
-                <label className="block font-bold text-slate-700 mb-1">اسم المستخدم</label>
+                <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">اسم المستخدم</label>
                 <div className="relative">
-                  <User className="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <User className="w-4 h-4 text-slate-400 dark:text-slate-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
                     id="input-auth-username"
                     type="text"
                     value={loginUsername}
                     onChange={(e) => setLoginUsername(e.target.value)}
                     placeholder="أدخل اسم المستخدم"
-                    className="w-full bg-slate-50 border border-slate-300 rounded-xl pr-9 pl-3 py-2.5 sm:py-2 text-base sm:text-xs text-slate-900 outline-none focus:bg-white focus:ring-2 focus:ring-blue-600"
+                    className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl pr-9 pl-3 py-2.5 sm:py-2 text-base sm:text-xs text-slate-900 dark:text-slate-100 outline-none focus:bg-white dark:focus:bg-slate-900 focus:ring-2 focus:ring-blue-600 placeholder:text-slate-400 dark:placeholder:text-slate-500"
                     required
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block font-bold text-slate-700 mb-1">كلمة المرور</label>
+                <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">كلمة المرور</label>
                 <div className="relative">
-                  <Lock className="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <Lock className="w-4 h-4 text-slate-400 dark:text-slate-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
                     id="input-auth-password"
                     type="password"
                     value={loginPassword}
                     onChange={(e) => setLoginPassword(e.target.value)}
                     placeholder="كلمة المرور"
-                    className="w-full bg-slate-50 border border-slate-300 rounded-xl pr-9 pl-3 py-2.5 sm:py-2 text-base sm:text-xs text-slate-900 outline-none focus:bg-white focus:ring-2 focus:ring-blue-600 font-mono"
+                    className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl pr-9 pl-3 py-2.5 sm:py-2 text-base sm:text-xs text-slate-900 dark:text-slate-100 outline-none focus:bg-white dark:focus:bg-slate-900 focus:ring-2 focus:ring-blue-600 font-mono placeholder:text-slate-400 dark:placeholder:text-slate-500"
                     required
                   />
                 </div>
@@ -421,7 +421,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 id="btn-auth-submit-login"
                 type="submit"
                 disabled={isSubmitting}
-                className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 sm:py-2.5 rounded-xl shadow-sm transition flex items-center justify-center gap-2 disabled:bg-slate-400 cursor-pointer text-xs sm:text-sm"
+                className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 sm:py-2.5 rounded-xl shadow-sm transition flex items-center justify-center gap-2 disabled:bg-slate-400 dark:disabled:bg-slate-700 cursor-pointer text-xs sm:text-sm"
               >
                 {isSubmitting ? <RefreshCw className="w-4 h-4 animate-spin" /> : <LogIn className="w-4 h-4" />}
                 <span>تسجيل الدخول</span>
@@ -433,41 +433,41 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           {mode === 'register' && !isSystemEmpty && (
             <form onSubmit={handleRegister} className="space-y-3 text-xs">
               <div>
-                <label className="block font-bold text-slate-700 mb-1">الاسم الكامل للطالب / المستعير *</label>
+                <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">الاسم الكامل للطالب / المستعير *</label>
                 <input
                   id="input-reg-fullname"
                   type="text"
                   value={regFullName}
                   onChange={(e) => setRegFullName(e.target.value)}
                   placeholder="أدخل الاسم الكامل"
-                  className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 sm:py-2 text-base sm:text-xs text-slate-900 outline-none focus:bg-white focus:ring-2 focus:ring-emerald-500"
+                  className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2.5 sm:py-2 text-base sm:text-xs text-slate-900 dark:text-slate-100 outline-none focus:bg-white dark:focus:bg-slate-900 focus:ring-2 focus:ring-emerald-500 placeholder:text-slate-400 dark:placeholder:text-slate-500"
                   required
                 />
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">اسم المستخدم *</label>
+                  <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">اسم المستخدم *</label>
                   <input
                     id="input-reg-student-id"
                     type="text"
                     value={regStudentId}
                     onChange={(e) => setRegStudentId(e.target.value)}
                     placeholder="أدخل اسم المستخدم"
-                    className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 sm:py-2 text-base sm:text-xs text-slate-900 outline-none focus:bg-white focus:ring-2 focus:ring-emerald-500 font-mono"
+                    className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2.5 sm:py-2 text-base sm:text-xs text-slate-900 dark:text-slate-100 outline-none focus:bg-white dark:focus:bg-slate-900 focus:ring-2 focus:ring-emerald-500 font-mono placeholder:text-slate-400 dark:placeholder:text-slate-500"
                     required
                   />
                 </div>
 
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">كلمة المرور *</label>
+                  <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">كلمة المرور *</label>
                   <input
                     id="input-reg-password"
                     type="password"
                     value={regPassword}
                     onChange={(e) => setRegPassword(e.target.value)}
                     placeholder="كلمة المرور"
-                    className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 sm:py-2 text-base sm:text-xs text-slate-900 outline-none focus:bg-white focus:ring-2 focus:ring-emerald-500 font-mono"
+                    className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2.5 sm:py-2 text-base sm:text-xs text-slate-900 dark:text-slate-100 outline-none focus:bg-white dark:focus:bg-slate-900 focus:ring-2 focus:ring-emerald-500 font-mono placeholder:text-slate-400 dark:placeholder:text-slate-500"
                     required
                   />
                 </div>
@@ -476,12 +476,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               {/* Grade and Section selectors */}
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">الصف الدراسي (1 إلى 3) *</label>
+                  <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">الصف الدراسي (1 إلى 3) *</label>
                   <select
                     id="select-reg-grade"
                     value={regGrade}
                     onChange={(e) => setRegGrade(e.target.value)}
-                    className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 sm:py-2 text-base sm:text-xs text-slate-900 outline-none focus:bg-white focus:ring-2 focus:ring-emerald-500 font-bold"
+                    className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2.5 sm:py-2 text-base sm:text-xs text-slate-900 dark:text-slate-100 outline-none focus:bg-white dark:focus:bg-slate-900 focus:ring-2 focus:ring-emerald-500 font-bold"
                   >
                     <option value="الصف 1 (الأول الثانوي)">الصف 1 (الأول الثانوي)</option>
                     <option value="الصف 2 (الثاني الثانوي)">الصف 2 (الثاني الثانوي)</option>
@@ -490,12 +490,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 </div>
 
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">الشعبة (1 إلى 6) *</label>
+                  <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">الشعبة (1 إلى 6) *</label>
                   <select
                     id="select-reg-section"
                     value={regSection}
                     onChange={(e) => setRegSection(e.target.value)}
-                    className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 sm:py-2 text-base sm:text-xs text-slate-900 outline-none focus:bg-white focus:ring-2 focus:ring-emerald-500 font-bold"
+                    className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2.5 sm:py-2 text-base sm:text-xs text-slate-900 dark:text-slate-100 outline-none focus:bg-white dark:focus:bg-slate-900 focus:ring-2 focus:ring-emerald-500 font-bold"
                   >
                     <option value="1">شعبة 1</option>
                     <option value="2">شعبة 2</option>
@@ -509,12 +509,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">نوع المستعير</label>
+                  <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">نوع المستعير</label>
                   <select
                     id="select-reg-role"
                     value={regRole}
                     onChange={(e) => setRegRole(e.target.value as any)}
-                    className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 sm:py-2 text-base sm:text-xs text-slate-900 outline-none focus:bg-white focus:ring-2 focus:ring-emerald-500 font-bold"
+                    className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2.5 sm:py-2 text-base sm:text-xs text-slate-900 dark:text-slate-100 outline-none focus:bg-white dark:focus:bg-slate-900 focus:ring-2 focus:ring-emerald-500 font-bold"
                   >
                     <option value="student">طالب</option>
                     <option value="teacher">معلم / كادر مدرسي</option>
@@ -522,7 +522,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 </div>
 
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">
+                  <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
                     السجل المدني (اختياري)
                   </label>
                   <input
@@ -530,12 +530,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     value={regCivilId}
                     onChange={(e) => setRegCivilId(e.target.value)}
                     placeholder="10xxxxxxxx"
-                    className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 sm:py-2 text-base sm:text-xs text-slate-900 outline-none focus:bg-white focus:ring-2 focus:ring-emerald-500 font-mono"
+                    className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2.5 sm:py-2 text-base sm:text-xs text-slate-900 dark:text-slate-100 outline-none focus:bg-white dark:focus:bg-slate-900 focus:ring-2 focus:ring-emerald-500 font-mono placeholder:text-slate-400 dark:placeholder:text-slate-500"
                   />
                 </div>
 
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">
+                  <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
                     رقم الجوال (اختياري)
                   </label>
                   <input
@@ -543,7 +543,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     value={regPhone}
                     onChange={(e) => setRegPhone(e.target.value)}
                     placeholder="05xxxxxxxx"
-                    className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 sm:py-2 text-base sm:text-xs text-slate-900 outline-none focus:bg-white focus:ring-2 focus:ring-emerald-500 font-mono"
+                    className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2.5 sm:py-2 text-base sm:text-xs text-slate-900 dark:text-slate-100 outline-none focus:bg-white dark:focus:bg-slate-900 focus:ring-2 focus:ring-emerald-500 font-mono placeholder:text-slate-400 dark:placeholder:text-slate-500"
                   />
                 </div>
               </div>
@@ -552,17 +552,17 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 id="btn-auth-submit-register"
                 type="submit"
                 disabled={isSubmitting}
-                className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 sm:py-2.5 rounded-xl shadow-sm transition flex items-center justify-center gap-2 disabled:bg-slate-400 cursor-pointer mt-2 text-xs sm:text-sm"
+                className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 sm:py-2.5 rounded-xl shadow-sm transition flex items-center justify-center gap-2 disabled:bg-slate-400 dark:disabled:bg-slate-700 cursor-pointer mt-2 text-xs sm:text-sm"
               >
                 {isSubmitting ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
                 <span>إنشاء حساب المستعير</span>
               </button>
 
-              <div className="text-[11px] bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-slate-500 space-y-1">
-                <p className="text-slate-700 font-medium">
+              <div className="text-[11px] bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 rounded-xl p-2.5 text-slate-500 dark:text-slate-400 space-y-1">
+                <p className="text-slate-700 dark:text-slate-200 font-medium">
                   • هذا النموذج مخصص لتسجيل حسابات <strong>الطلاب والمعلمين</strong> للاستعارة.
                 </p>
-                <p className="text-slate-500 text-[10px]">
+                <p className="text-slate-500 dark:text-slate-400 text-[10px]">
                   • حسابات الطاقم الإداري (<strong>مسؤول المكتبة</strong> و <strong>موظف الإعارة</strong>) يتم إضافتها بواسطة المشرف العام من داخل لوحة «المستعيرون».
                 </p>
               </div>

@@ -661,6 +661,78 @@ async function startServer() {
     }
   });
 
+  // User Saved Books: Get Favorites & Read Later lists for user
+  app.get('/api/user/saved-books/:userId', async (req, res) => {
+    try {
+      const userId = Number(req.params.userId);
+      if (!Number.isInteger(userId) || userId <= 0) {
+        return res.status(400).json({ error: 'معرف المستخدم غير صالح' });
+      }
+      const authHeader = req.headers['authorization'] as string;
+      const tokenFromHeader = (authHeader && authHeader.startsWith('Bearer ')) ? authHeader.substring(7) : (req.headers['x-auth-token'] as string);
+      const verified = verifySecureAuthToken(tokenFromHeader);
+      if (verified && verified.userId !== userId && verified.role !== 'admin') {
+        return res.status(403).json({ error: 'غير مصرح بالوصول إلى قائمة محفوظات مستخدم آخر' });
+      }
+      const items = await db.getUserSavedBooks(userId);
+      res.json(items);
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // User Saved Books: Toggle Favorite or Read Later
+  app.post('/api/user/saved-books/toggle', async (req, res) => {
+    try {
+      const userId = Number(req.body?.userId);
+      const bookId = Number(req.body?.bookId);
+      const listType = req.body?.listType;
+
+      if (!Number.isInteger(userId) || userId <= 0 || !Number.isInteger(bookId) || bookId <= 0) {
+        return res.status(400).json({ error: 'معرف المستخدم ومعرف الكتاب مطلوبان' });
+      }
+      if (listType !== 'favorite' && listType !== 'read_later') {
+        return res.status(400).json({ error: 'نوع القائمة غير صالح' });
+      }
+
+      const authHeader = req.headers['authorization'] as string;
+      const tokenFromHeader = (authHeader && authHeader.startsWith('Bearer ')) ? authHeader.substring(7) : (req.headers['x-auth-token'] as string);
+      const verified = verifySecureAuthToken(tokenFromHeader);
+      if (verified && verified.userId !== userId && verified.role !== 'admin') {
+        return res.status(403).json({ error: 'غير مصرح بتعديل محفوظات مستخدم آخر' });
+      }
+
+      const user = await db.getUserById(userId);
+      if (!user) {
+        return res.status(404).json({ error: 'حساب المستخدم غير موجود' });
+      }
+      if (user.is_search_only || user.role === 'search_only') {
+        return res.status(403).json({ error: 'حساب البحث فقط لا يدعم حفظ الكتب في الحساب' });
+      }
+
+      const book = await db.getBookById(bookId);
+      if (!book) {
+        return res.status(404).json({ error: 'الكتاب غير موجود' });
+      }
+
+      const result = await db.toggleUserSavedBook(userId, bookId, listType);
+      res.json({
+        success: true,
+        saved: result.saved,
+        items: result.items,
+        message: result.saved
+          ? listType === 'favorite'
+            ? 'تم حفظ الكتاب في المفضلة'
+            : 'تم حفظ الكتاب في قائمة القراءة لاحقاً'
+          : listType === 'favorite'
+            ? 'تمت إزالة الكتاب من المفضلة'
+            : 'تمت إزالة الكتاب من قائمة القراءة لاحقاً',
+      });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
   // Borrow Requests: Supervisor/Manager approve
   app.post('/api/circulation/requests/:id/approve', async (req, res) => {
     try {

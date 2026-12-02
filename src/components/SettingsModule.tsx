@@ -906,7 +906,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
     return (
       <div className="flex flex-col items-center justify-center py-20 space-y-3">
         <div className="w-10 h-10 border-4 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
-        <p className="text-xs font-semibold text-slate-500">جاري قراءة إعدادات وسياسات المكتبة...</p>
+        <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">جاري قراءة إعدادات وسياسات المكتبة...</p>
       </div>
     );
   }
@@ -914,19 +914,19 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
       {/* Top Banner */}
-      <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="flex items-center gap-4">
           <div className="w-14 h-14 rounded-2xl bg-blue-600 text-white flex items-center justify-center shadow-lg shadow-blue-500/20 shrink-0">
             <Settings className="w-7 h-7" />
           </div>
           <div>
             <div className="flex items-center gap-2 flex-wrap">
-              <h2 className="text-lg font-black text-slate-900">إعدادات النظام والسياسات المتقدمة</h2>
-              <span className="text-[11px] bg-blue-50 text-blue-700 font-bold px-2.5 py-0.5 rounded-full border border-blue-200">
+              <h2 className="text-lg font-black text-slate-900 dark:text-slate-100">إعدادات النظام والسياسات المتقدمة</h2>
+              <span className="text-[11px] bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 font-bold px-2.5 py-0.5 rounded-full border border-blue-200 dark:border-blue-800">
                 حرية تحكم وتخصيص كامل 100%
               </span>
             </div>
-            <p className="text-xs text-slate-500 mt-1">
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
               تحكم مطلق في مدد وسياسات الإعارة، صلاحيات بوابة الطلاب، الهوية المدرسية، وقوالب الرسائل والنسخ الاحتياطي.
             </p>
           </div>
@@ -936,7 +936,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
           <button
             type="button"
             onClick={handleResetToStandard}
-            className="px-3.5 py-2.5 rounded-xl text-xs font-bold text-slate-600 hover:text-slate-900 hover:bg-slate-100 border border-slate-200 transition flex items-center gap-1.5 cursor-pointer"
+            className="px-3.5 py-2.5 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 transition flex items-center gap-1.5 cursor-pointer"
             title="استعادة القيم الموصى بها لوزارة التعليم"
           >
             <RotateCcw className="w-3.5 h-3.5" />
@@ -947,7 +947,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
             type="button"
             onClick={() => handleSaveSettings()}
             disabled={saving}
-            className="bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold px-5 py-2.5 rounded-xl transition flex items-center gap-2 shadow-xs cursor-pointer disabled:bg-slate-300"
+            className="bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold px-5 py-2.5 rounded-xl transition flex items-center gap-2 shadow-xs cursor-pointer disabled:bg-slate-300 dark:disabled:bg-slate-700"
           >
             {saving ? (
               <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
@@ -961,29 +961,29 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
 
       {/* Notifications */}
       {saveSuccess && (
-        <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold flex items-center gap-2 animate-in fade-in">
-          <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+        <div className="p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 text-xs font-bold flex items-center gap-2 animate-in fade-in">
+          <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
           <span>تم حفظ الإعدادات وتحديث قواعد النظام بنجاح! تم تسجيل التعديل في سجل الرقابة المدرسية.</span>
         </div>
       )}
 
       {backupExportSuccess && (
-        <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold flex items-center gap-2 animate-in fade-in">
-          <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+        <div className="p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 text-xs font-bold flex items-center gap-2 animate-in fade-in">
+          <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
           <span>تم تصدير وتحميل ملف النسخة الاحتياطية بنجاح إلى جهازك!</span>
         </div>
       )}
 
       {errorMessage && (
-        <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-bold flex items-center gap-2 animate-in fade-in">
-          <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+        <div className="p-4 rounded-2xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-300 text-xs font-bold flex items-center gap-2 animate-in fade-in">
+          <AlertCircle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
           <span>{errorMessage}</span>
         </div>
       )}
 
       {restoreResult && (
-        <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold flex items-center gap-2 animate-in fade-in">
-          <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+        <div className="p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 text-xs font-bold flex items-center gap-2 animate-in fade-in">
+          <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
           <span>
             {restoreResult.message} (تمت استعادة {restoreResult.restoredBooks || 0} كتاباً و{' '}
             {restoreResult.restoredCategories || 0} قسماً).
@@ -992,13 +992,13 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
       )}
 
       {/* Sub Tabs Navigation */}
-      <div className="flex items-center gap-2 border-b border-slate-200 bg-white p-2 rounded-2xl shadow-xs overflow-x-auto">
+      <div className="flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-2 rounded-2xl shadow-xs overflow-x-auto">
         <button
           onClick={() => setActiveSubTab('circulation')}
           className={`flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-bold transition whitespace-nowrap cursor-pointer ${
             activeSubTab === 'circulation'
               ? 'bg-blue-600 text-white shadow-xs'
-              : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+              : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
           }`}
         >
           <Sliders className="w-4 h-4" />
@@ -1010,7 +1010,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
           className={`flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-bold transition whitespace-nowrap cursor-pointer ${
             activeSubTab === 'branding'
               ? 'bg-blue-600 text-white shadow-xs'
-              : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+              : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
           }`}
         >
           <Palette className="w-4 h-4" />
@@ -1022,7 +1022,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
           className={`flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-bold transition whitespace-nowrap cursor-pointer ${
             activeSubTab === 'portal_control'
               ? 'bg-blue-600 text-white shadow-xs'
-              : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+              : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
           }`}
         >
           <Shield className="w-4 h-4" />
@@ -1034,7 +1034,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
           className={`flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-bold transition whitespace-nowrap cursor-pointer ${
             activeSubTab === 'student_settings'
               ? 'bg-blue-600 text-white shadow-xs'
-              : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+              : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
           }`}
         >
           <Sliders className="w-4 h-4" />
@@ -1049,7 +1049,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
           className={`flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-bold transition whitespace-nowrap cursor-pointer ${
             activeSubTab === 'registration'
               ? 'bg-blue-600 text-white shadow-xs'
-              : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+              : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
           }`}
         >
           <UserCheck className="w-4 h-4" />
@@ -1061,7 +1061,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
           className={`flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-bold transition whitespace-nowrap cursor-pointer ${
             activeSubTab === 'schedule'
               ? 'bg-blue-600 text-white shadow-xs'
-              : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+              : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
           }`}
         >
           <Clock className="w-4 h-4" />
@@ -1073,7 +1073,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
           className={`flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-bold transition whitespace-nowrap cursor-pointer ${
             activeSubTab === 'overdue'
               ? 'bg-blue-600 text-white shadow-xs'
-              : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+              : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
           }`}
         >
           <Ban className="w-4 h-4" />
@@ -1085,7 +1085,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
           className={`flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-bold transition whitespace-nowrap cursor-pointer ${
             activeSubTab === 'templates'
               ? 'bg-blue-600 text-white shadow-xs'
-              : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+              : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
           }`}
         >
           <MessageSquare className="w-4 h-4" />
@@ -1097,7 +1097,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
           className={`flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-bold transition whitespace-nowrap cursor-pointer ${
             activeSubTab === 'labels'
               ? 'bg-blue-600 text-white shadow-xs'
-              : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+              : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
           }`}
         >
           <Tag className="w-4 h-4" />
@@ -1109,7 +1109,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
           className={`flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-bold transition whitespace-nowrap cursor-pointer ${
             activeSubTab === 'backup'
               ? 'bg-blue-600 text-white shadow-xs'
-              : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+              : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
           }`}
         >
           <Database className="w-4 h-4" />
@@ -1119,14 +1119,14 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
 
       {/* SUB-TAB 1: Circulation Policies & Numeric Freedom */}
       {activeSubTab === 'circulation' && (
-        <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-6">
-          <div className="border-b border-slate-100 pb-4 flex items-center justify-between">
+        <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm space-y-6">
+          <div className="border-b border-slate-100 dark:border-slate-800 pb-4 flex items-center justify-between">
             <div>
-              <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                <Sliders className="w-4 h-4 text-blue-600" />
+              <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+                <Sliders className="w-4 h-4 text-blue-600 dark:text-blue-400" />
                 <span>حرية ضبط مدد الإعارة والحدود الأكاديمية (أدخل أي قيمة مرغوبة)</span>
               </h3>
-              <p className="text-xs text-slate-500 mt-0.5">
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                 يمكنك كتابة أي عدد من الأيام أو الكتب بحرية كاملة دون التقيد باختيارات محددة.
               </p>
             </div>
@@ -1134,8 +1134,8 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             {/* 1. Default Loan Days */}
-            <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200/80 space-y-2">
-              <label className="block text-xs font-bold text-slate-800">
+            <div className="bg-slate-50 dark:bg-slate-800/60 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 space-y-2">
+              <label className="block text-xs font-bold text-slate-800 dark:text-slate-200">
                 مدة الإعارة الخارجية (بالأيام)
               </label>
               <div className="flex items-center gap-2">
@@ -1145,9 +1145,9 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
                   max="365"
                   value={defaultLoanDays}
                   onChange={(e) => setDefaultLoanDays(e.target.value)}
-                  className="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-xs font-bold text-slate-900 outline-none focus:ring-2 focus:ring-blue-500"
+                  className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl p-2.5 text-xs font-bold text-slate-900 dark:text-slate-100 outline-none focus:ring-2 focus:ring-blue-500"
                 />
-                <span className="text-xs font-bold text-slate-500 shrink-0">يوماً</span>
+                <span className="text-xs font-bold text-slate-500 dark:text-slate-400 shrink-0">يوماً</span>
               </div>
               <div className="flex items-center gap-1 pt-1 flex-wrap">
                 {['7', '14', '21', '30'].map((d) => (
@@ -1155,7 +1155,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
                     key={d}
                     type="button"
                     onClick={() => setDefaultLoanDays(d)}
-                    className="text-[10px] bg-white border border-slate-200 px-2 py-0.5 rounded-lg text-slate-600 hover:bg-slate-100"
+                    className="text-[10px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-2 py-0.5 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer"
                   >
                     {d} يوم
                   </button>
@@ -1164,8 +1164,8 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
             </div>
 
             {/* 2. Max Books Per Student */}
-            <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200/80 space-y-2">
-              <label className="block text-xs font-bold text-slate-800">
+            <div className="bg-slate-50 dark:bg-slate-800/60 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 space-y-2">
+              <label className="block text-xs font-bold text-slate-800 dark:text-slate-200">
                 الحد الأقصى للكتب المستعارة للطالب
               </label>
               <div className="flex items-center gap-2">
@@ -1175,9 +1175,9 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
                   max="50"
                   value={maxBooksPerStudent}
                   onChange={(e) => setMaxBooksPerStudent(e.target.value)}
-                  className="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-xs font-bold text-slate-900 outline-none focus:ring-2 focus:ring-blue-500"
+                  className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl p-2.5 text-xs font-bold text-slate-900 dark:text-slate-100 outline-none focus:ring-2 focus:ring-blue-500"
                 />
-                <span className="text-xs font-bold text-slate-500 shrink-0">كتب</span>
+                <span className="text-xs font-bold text-slate-500 dark:text-slate-400 shrink-0">كتب</span>
               </div>
               <div className="flex items-center gap-1 pt-1 flex-wrap">
                 {['1', '2', '3', '5'].map((b) => (
@@ -1185,7 +1185,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
                     key={b}
                     type="button"
                     onClick={() => setMaxBooksPerStudent(b)}
-                    className="text-[10px] bg-white border border-slate-200 px-2 py-0.5 rounded-lg text-slate-600 hover:bg-slate-100"
+                    className="text-[10px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-2 py-0.5 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer"
                   >
                     {b} كتب
                   </button>
@@ -1194,8 +1194,8 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
             </div>
 
             {/* 3. Max Renewals */}
-            <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200/80 space-y-2">
-              <label className="block text-xs font-bold text-slate-800">
+            <div className="bg-slate-50 dark:bg-slate-800/60 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 space-y-2">
+              <label className="block text-xs font-bold text-slate-800 dark:text-slate-200">
                 مرات التجديد المسموحة للكتاب
               </label>
               <div className="flex items-center gap-2">
@@ -1205,16 +1205,16 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
                   max="10"
                   value={maxRenewals}
                   onChange={(e) => setMaxRenewals(e.target.value)}
-                  className="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-xs font-bold text-slate-900 outline-none focus:ring-2 focus:ring-blue-500"
+                  className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl p-2.5 text-xs font-bold text-slate-900 dark:text-slate-100 outline-none focus:ring-2 focus:ring-blue-500"
                 />
-                <span className="text-xs font-bold text-slate-500 shrink-0">مرات</span>
+                <span className="text-xs font-bold text-slate-500 dark:text-slate-400 shrink-0">مرات</span>
               </div>
-              <span className="text-[10px] text-slate-400 block">0 = لا يُسمح بالتجديد نهائياً</span>
+              <span className="text-[10px] text-slate-400 dark:text-slate-500 block">0 = لا يُسمح بالتجديد نهائياً</span>
             </div>
 
             {/* 4. Reservation Hold Days */}
-            <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200/80 space-y-2">
-              <label className="block text-xs font-bold text-slate-800">
+            <div className="bg-slate-50 dark:bg-slate-800/60 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 space-y-2">
+              <label className="block text-xs font-bold text-slate-800 dark:text-slate-200">
                 مهلة حجز الكتاب قبل إلغاء الطلب
               </label>
               <div className="flex items-center gap-2">
@@ -1224,85 +1224,85 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
                   max="30"
                   value={reservationHoldDays}
                   onChange={(e) => setReservationHoldDays(e.target.value)}
-                  className="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-xs font-bold text-slate-900 outline-none focus:ring-2 focus:ring-blue-500"
+                  className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl p-2.5 text-xs font-bold text-slate-900 dark:text-slate-100 outline-none focus:ring-2 focus:ring-blue-500"
                 />
-                <span className="text-xs font-bold text-slate-500 shrink-0">أيام</span>
+                <span className="text-xs font-bold text-slate-500 dark:text-slate-400 shrink-0">أيام</span>
               </div>
-              <span className="text-[10px] text-slate-400 block">مدة إبقاء الكتاب محجوزاً للطالب بعد الاعتماد</span>
+              <span className="text-[10px] text-slate-400 dark:text-slate-500 block">مدة إبقاء الكتاب محجوزاً للطالب بعد الاعتماد</span>
             </div>
           </div>
 
           {/* Toggle Switches */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 pt-2">
-            <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200/80 flex items-center justify-between">
+            <div className="bg-slate-50 dark:bg-slate-800/60 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 flex items-center justify-between gap-2">
               <div>
-                <strong className="text-xs font-bold text-slate-800 block">السماح بالإعارة الداخلية (قاعة المكتبة)</strong>
-                <span className="text-[10px] text-slate-400">للمطالعة داخل المدرسة أثناء الدوام</span>
+                <strong className="text-xs font-bold text-slate-800 dark:text-slate-200 block">السماح بالإعارة الداخلية (قاعة المكتبة)</strong>
+                <span className="text-[10px] text-slate-400 dark:text-slate-500">للمطالعة داخل المدرسة أثناء الدوام</span>
               </div>
               <select
                 value={allowInternalLoans}
                 onChange={(e) => setAllowInternalLoans(e.target.value)}
-                className="bg-white border border-slate-300 rounded-xl px-2 py-1 text-xs font-bold"
+                className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-xl px-2 py-1 text-xs font-bold"
               >
                 <option value="true">مفعّل</option>
                 <option value="false">معطّل</option>
               </select>
             </div>
 
-            <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200/80 flex items-center justify-between">
+            <div className="bg-slate-50 dark:bg-slate-800/60 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 flex items-center justify-between gap-2">
               <div>
-                <strong className="text-xs font-bold text-slate-800 block">السماح بالإعارة خلال نهاية الأسبوع</strong>
-                <span className="text-[10px] text-slate-400">إمكانية رفع الطلبات في الإجازات</span>
+                <strong className="text-xs font-bold text-slate-800 dark:text-slate-200 block">السماح بالإعارة خلال نهاية الأسبوع</strong>
+                <span className="text-[10px] text-slate-400 dark:text-slate-500">إمكانية رفع الطلبات في الإجازات</span>
               </div>
               <select
                 value={allowWeekendBorrow}
                 onChange={(e) => setAllowWeekendBorrow(e.target.value)}
-                className="bg-white border border-slate-300 rounded-xl px-2 py-1 text-xs font-bold"
+                className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-xl px-2 py-1 text-xs font-bold"
               >
                 <option value="true">مسموح</option>
                 <option value="false">فقط أثناء الدوام</option>
               </select>
             </div>
 
-            <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200/80 flex items-center justify-between">
+            <div className="bg-slate-50 dark:bg-slate-800/60 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 flex items-center justify-between gap-2">
               <div>
-                <strong className="text-xs font-bold text-slate-800 block">قائمة الانتظار وحجز الكتب المنتهية</strong>
-                <span className="text-[10px] text-slate-400">حجز الكتب عند نفاد النسخ المتاحة</span>
+                <strong className="text-xs font-bold text-slate-800 dark:text-slate-200 block">قائمة الانتظار وحجز الكتب المنتهية</strong>
+                <span className="text-[10px] text-slate-400 dark:text-slate-500">حجز الكتب عند نفاد النسخ المتاحة</span>
               </div>
               <select
                 value={allowReserveUnavailable}
                 onChange={(e) => setAllowReserveUnavailable(e.target.value)}
-                className="bg-white border border-slate-300 rounded-xl px-2 py-1 text-xs font-bold"
+                className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-xl px-2 py-1 text-xs font-bold"
               >
                 <option value="true">مسموح</option>
                 <option value="false">معطّل</option>
               </select>
             </div>
 
-            <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200/80 flex items-center justify-between">
+            <div className="bg-slate-50 dark:bg-slate-800/60 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 flex items-center justify-between gap-2">
               <div>
-                <strong className="text-xs font-bold text-slate-800 block">الاعتماد التلقائي الفوري للطلبات</strong>
-                <span className="text-[10px] text-slate-400">بدون الحاجة لموافقة المشرف مسبقاً</span>
+                <strong className="text-xs font-bold text-slate-800 dark:text-slate-200 block">الاعتماد التلقائي الفوري للطلبات</strong>
+                <span className="text-[10px] text-slate-400 dark:text-slate-500">بدون الحاجة لموافقة المشرف مسبقاً</span>
               </div>
               <select
                 value={instantAutoApprove}
                 onChange={(e) => setInstantAutoApprove(e.target.value)}
-                className="bg-white border border-slate-300 rounded-xl px-2 py-1 text-xs font-bold"
+                className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-xl px-2 py-1 text-xs font-bold"
               >
                 <option value="false">يتطلب مراجعة المشرف</option>
                 <option value="true">اعتماد فوري تلقائي</option>
               </select>
             </div>
 
-            <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200/80 flex items-center justify-between">
+            <div className="bg-slate-50 dark:bg-slate-800/60 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 flex items-center justify-between gap-2">
               <div>
-                <strong className="text-xs font-bold text-slate-800 block">خصم نقاط السلوك عند التأخير</strong>
-                <span className="text-[10px] text-slate-400">حسم رمزي من درجات المواظبة</span>
+                <strong className="text-xs font-bold text-slate-800 dark:text-slate-200 block">خصم نقاط السلوك عند التأخير</strong>
+                <span className="text-[10px] text-slate-400 dark:text-slate-500">حسم رمزي من درجات المواظبة</span>
               </div>
               <select
                 value={conductPointsFine}
                 onChange={(e) => setConductPointsFine(e.target.value)}
-                className="bg-white border border-slate-300 rounded-xl px-2 py-1 text-xs font-bold"
+                className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-xl px-2 py-1 text-xs font-bold"
               >
                 <option value="0">بدون حسم نقاط</option>
                 <option value="1">حسم نصف درجة يومياً</option>
@@ -1310,15 +1310,15 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
               </select>
             </div>
 
-            <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200/80 flex items-center justify-between">
+            <div className="bg-slate-50 dark:bg-slate-800/60 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 flex items-center justify-between gap-2">
               <div>
-                <strong className="text-xs font-bold text-slate-800 block">الحد الأدنى لزمن الإبقاء على الكتاب</strong>
-                <span className="text-[10px] text-slate-400">قبل إمكانية تأكيد الإرجاع</span>
+                <strong className="text-xs font-bold text-slate-800 dark:text-slate-200 block">الحد الأدنى لزمن الإبقاء على الكتاب</strong>
+                <span className="text-[10px] text-slate-400 dark:text-slate-500">قبل إمكانية تأكيد الإرجاع</span>
               </div>
               <select
                 value={minReturnHours}
                 onChange={(e) => setMinReturnHours(e.target.value)}
-                className="bg-white border border-slate-300 rounded-xl px-2 py-1 text-xs font-bold"
+                className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-xl px-2 py-1 text-xs font-bold"
               >
                 <option value="0">فوري ومباشر</option>
                 <option value="1">بعد ساعة واحدة</option>
@@ -1331,45 +1331,45 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
 
       {/* SUB-TAB 2: Branding, Design & School Mascot Freedom */}
       {activeSubTab === 'branding' && (
-        <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-6">
-          <div className="border-b border-slate-100 pb-4">
-            <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-              <Palette className="w-4 h-4 text-blue-600" />
+        <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm space-y-6">
+          <div className="border-b border-slate-100 dark:border-slate-800 pb-4">
+            <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+              <Palette className="w-4 h-4 text-blue-600 dark:text-blue-400" />
               <span>هوية المدرسة، ألوان المركز، وشعار الواجهة</span>
             </h3>
-            <p className="text-xs text-slate-500 mt-0.5">
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
               تخصيص الاسم الرسمي للمدرسة، ألوان الواجهة، والرسائل الترحيبية المعروضة للطلاب.
             </p>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200/80 space-y-2">
-              <label className="block text-xs font-bold text-slate-800">الاسم الرسمي للمدرسة</label>
+            <div className="bg-slate-50 dark:bg-slate-800/60 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 space-y-2">
+              <label className="block text-xs font-bold text-slate-800 dark:text-slate-200">الاسم الرسمي للمدرسة</label>
               <input
                 type="text"
                 value={schoolName}
                 onChange={(e) => setSchoolName(e.target.value)}
                 placeholder="ثانوية الفيصل"
-                className="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-xs font-bold text-slate-800 outline-none focus:ring-2 focus:ring-blue-500"
+                className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl p-2.5 text-xs font-bold text-slate-800 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 outline-none focus:ring-2 focus:ring-blue-500"
               />
             </div>
 
-            <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200/80 space-y-2">
-              <label className="block text-xs font-bold text-slate-800">مسمى مركز مصادر التعلم / المكتبة</label>
+            <div className="bg-slate-50 dark:bg-slate-800/60 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 space-y-2">
+              <label className="block text-xs font-bold text-slate-800 dark:text-slate-200">مسمى مركز مصادر التعلم / المكتبة</label>
               <input
                 type="text"
                 value={libraryName}
                 onChange={(e) => setLibraryName(e.target.value)}
                 placeholder="مكتبة ثانوية الفيصل"
-                className="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-xs font-bold text-slate-800 outline-none focus:ring-2 focus:ring-blue-500"
+                className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl p-2.5 text-xs font-bold text-slate-800 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 outline-none focus:ring-2 focus:ring-blue-500"
               />
             </div>
           </div>
 
           {/* School Emblem Mascot Selector */}
-          <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200/80 space-y-3">
-            <label className="block text-xs font-bold text-slate-800">أيقونة وشعار المدرسة المعتمد</label>
-            <div className="grid grid-cols-5 gap-2">
+          <div className="bg-slate-50 dark:bg-slate-800/60 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 space-y-3">
+            <label className="block text-xs font-bold text-slate-800 dark:text-slate-200">أيقونة وشعار المدرسة المعتمد</label>
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
               {[
                 { id: 'falcon', label: 'صقر الفيصل', icon: Award },
                 { id: 'book', label: 'كتاب المعرفة', icon: BookOpen },
@@ -1385,11 +1385,11 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
                     onClick={() => setSchoolEmblemIcon(item.id as any)}
                     className={`p-3 rounded-xl border text-center transition cursor-pointer flex flex-col items-center gap-1.5 ${
                       schoolEmblemIcon === item.id
-                        ? 'border-blue-600 bg-white text-blue-900 font-bold shadow-xs'
-                        : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-100'
+                        ? 'border-blue-600 dark:border-blue-500 bg-white dark:bg-blue-950/60 text-blue-900 dark:text-blue-200 font-bold shadow-xs'
+                        : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
                     }`}
                   >
-                    <IconComponent className="w-5 h-5 text-blue-600" />
+                    <IconComponent className="w-5 h-5 text-blue-600 dark:text-blue-400" />
                     <span className="text-[11px]">{item.label}</span>
                   </button>
                 );
@@ -1399,12 +1399,12 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
 
           {/* Color & Alert Style */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200/80 space-y-2">
-              <label className="block text-xs font-bold text-slate-800">اللون المميز للمكتبة (Accent Color)</label>
+            <div className="bg-slate-50 dark:bg-slate-800/60 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 space-y-2">
+              <label className="block text-xs font-bold text-slate-800 dark:text-slate-200">اللون المميز للمكتبة (Accent Color)</label>
               <select
                 value={libraryAccentColor}
                 onChange={(e) => setLibraryAccentColor(e.target.value as any)}
-                className="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-xs font-bold text-slate-800"
+                className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl p-2.5 text-xs font-bold text-slate-800 dark:text-slate-100"
               >
                 <option value="blue">أزرق فيصلي ملكي (افتراضي)</option>
                 <option value="emerald">أخضر زمردي تعليمي</option>
@@ -1415,12 +1415,12 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
               </select>
             </div>
 
-            <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200/80 space-y-2">
-              <label className="block text-xs font-bold text-slate-800">طراز شريط إعلانات الواجهة</label>
+            <div className="bg-slate-50 dark:bg-slate-800/60 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 space-y-2">
+              <label className="block text-xs font-bold text-slate-800 dark:text-slate-200">طراز شريط إعلانات الواجهة</label>
               <select
                 value={bannerAlertStyle}
                 onChange={(e) => setBannerAlertStyle(e.target.value as any)}
-                className="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-xs font-bold text-slate-800"
+                className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl p-2.5 text-xs font-bold text-slate-800 dark:text-slate-100"
               >
                 <option value="info">إرشادي معلوماتي (أزرق هادئ)</option>
                 <option value="warning">تنبيه مواعيد مهمة (ذهبي عنبري)</option>
@@ -1432,25 +1432,25 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
 
           {/* Hero Titles */}
           <div className="space-y-3">
-            <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200/80 space-y-2">
-              <label className="block text-xs font-bold text-slate-800">عنوان الترحيب الرئيسي في البوابة</label>
+            <div className="bg-slate-50 dark:bg-slate-800/60 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 space-y-2">
+              <label className="block text-xs font-bold text-slate-800 dark:text-slate-200">عنوان الترحيب الرئيسي في البوابة</label>
               <input
                 type="text"
                 value={libraryHeroTitle}
                 onChange={(e) => setLibraryHeroTitle(e.target.value)}
                 placeholder="ابحث في مكتبة ثانوية الفيصل"
-                className="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-xs font-bold text-slate-800 outline-none focus:ring-2 focus:ring-blue-500"
+                className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl p-2.5 text-xs font-bold text-slate-800 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 outline-none focus:ring-2 focus:ring-blue-500"
               />
             </div>
 
-            <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200/80 space-y-2">
-              <label className="block text-xs font-bold text-slate-800">الوصف الفرعي أسفل العنوان</label>
+            <div className="bg-slate-50 dark:bg-slate-800/60 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 space-y-2">
+              <label className="block text-xs font-bold text-slate-800 dark:text-slate-200">الوصف الفرعي أسفل العنوان</label>
               <input
                 type="text"
                 value={libraryHeroSubtitle}
                 onChange={(e) => setLibraryHeroSubtitle(e.target.value)}
                 placeholder="ابحث عن الكتب والمراجع المدرسية، واكتشف أماكن الرفوف وتوفر النسخ فورياً"
-                className="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-xs text-slate-800 outline-none focus:ring-2 focus:ring-blue-500"
+                className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl p-2.5 text-xs text-slate-800 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 outline-none focus:ring-2 focus:ring-blue-500"
               />
             </div>
           </div>
@@ -1459,102 +1459,102 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
 
       {/* SUB-TAB 3: Student Portal Control & Permissions Freedom (NEW!) */}
       {activeSubTab === 'portal_control' && (
-        <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-6">
-          <div className="border-b border-slate-100 pb-4">
-            <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-              <Shield className="w-4 h-4 text-blue-600" />
+        <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm space-y-6">
+          <div className="border-b border-slate-100 dark:border-slate-800 pb-4">
+            <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+              <Shield className="w-4 h-4 text-blue-600 dark:text-blue-400" />
               <span>التحكم في صلاحيات وخيارات بوابة الطلاب</span>
             </h3>
-            <p className="text-xs text-slate-500 mt-0.5">
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
               حرية كاملة لتمكين أو تعطيل المزايا المتاحة للطلاب في واجهتهم وتجربة استخدامهم.
             </p>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200 flex items-center justify-between">
+            <div className="bg-slate-50 dark:bg-slate-800/60 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-2">
               <div>
-                <strong className="text-xs font-bold text-slate-800 block">طباعة بطاقة الاستعارة الرقمية</strong>
-                <span className="text-[10px] text-slate-400">إتاحة تنزيل وطباعة البطاقة المدرسية</span>
+                <strong className="text-xs font-bold text-slate-800 dark:text-slate-200 block">طباعة بطاقة الاستعارة الرقمية</strong>
+                <span className="text-[10px] text-slate-400 dark:text-slate-500">إتاحة تنزيل وطباعة البطاقة المدرسية</span>
               </div>
               <select
                 value={portalAllowCardPrint}
                 onChange={(e) => setPortalAllowCardPrint(e.target.value)}
-                className="bg-white border border-slate-300 rounded-xl px-2 py-1 text-xs font-bold"
+                className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-xl px-2 py-1 text-xs font-bold"
               >
                 <option value="true">مسموح للطلاب</option>
                 <option value="false">معطّل</option>
               </select>
             </div>
 
-            <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200 flex items-center justify-between">
+            <div className="bg-slate-50 dark:bg-slate-800/60 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-2">
               <div>
-                <strong className="text-xs font-bold text-slate-800 block">طباعة شهادة إنجاز القراءة</strong>
-                <span className="text-[10px] text-slate-400">شهادة تقدير رسمية للطلاب الملتزمين</span>
+                <strong className="text-xs font-bold text-slate-800 dark:text-slate-200 block">طباعة شهادة إنجاز القراءة</strong>
+                <span className="text-[10px] text-slate-400 dark:text-slate-500">شهادة تقدير رسمية للطلاب الملتزمين</span>
               </div>
               <select
                 value={portalAllowReadingCertificate}
                 onChange={(e) => setPortalAllowReadingCertificate(e.target.value)}
-                className="bg-white border border-slate-300 rounded-xl px-2 py-1 text-xs font-bold"
+                className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-xl px-2 py-1 text-xs font-bold"
               >
                 <option value="true">مسموح للطلاب</option>
                 <option value="false">معطّل</option>
               </select>
             </div>
 
-            <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200 flex items-center justify-between">
+            <div className="bg-slate-50 dark:bg-slate-800/60 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-2">
               <div>
-                <strong className="text-xs font-bold text-slate-800 block">إظهار موقع الرف في الفهرس</strong>
-                <span className="text-[10px] text-slate-400">عرض موقع الكتاب الفعلي على الرف</span>
+                <strong className="text-xs font-bold text-slate-800 dark:text-slate-200 block">إظهار موقع الرف في الفهرس</strong>
+                <span className="text-[10px] text-slate-400 dark:text-slate-500">عرض موقع الكتاب الفعلي على الرف</span>
               </div>
               <select
                 value={portalShowShelfLocation}
                 onChange={(e) => setPortalShowShelfLocation(e.target.value)}
-                className="bg-white border border-slate-300 rounded-xl px-2 py-1 text-xs font-bold"
+                className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-xl px-2 py-1 text-xs font-bold"
               >
                 <option value="true">إظهار للطلاب</option>
                 <option value="false">إخفاء</option>
               </select>
             </div>
 
-            <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200 flex items-center justify-between">
+            <div className="bg-slate-50 dark:bg-slate-800/60 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-2">
               <div>
-                <strong className="text-xs font-bold text-slate-800 block">إظهار عدد النسخ المتاحة</strong>
-                <span className="text-[10px] text-slate-400">عرض أرقام النسخ المتوفرة حالياً</span>
+                <strong className="text-xs font-bold text-slate-800 dark:text-slate-200 block">إظهار عدد النسخ المتاحة</strong>
+                <span className="text-[10px] text-slate-400 dark:text-slate-500">عرض أرقام النسخ المتوفرة حالياً</span>
               </div>
               <select
                 value={portalShowCopiesCount}
                 onChange={(e) => setPortalShowCopiesCount(e.target.value)}
-                className="bg-white border border-slate-300 rounded-xl px-2 py-1 text-xs font-bold"
+                className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-xl px-2 py-1 text-xs font-bold"
               >
                 <option value="true">إظهار للطلاب</option>
                 <option value="false">إخفاء</option>
               </select>
             </div>
 
-            <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200 flex items-center justify-between">
+            <div className="bg-slate-50 dark:bg-slate-800/60 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-2">
               <div>
-                <strong className="text-xs font-bold text-slate-800 block">تجديد الإعارة الذاتي للطلاب</strong>
-                <span className="text-[10px] text-slate-400">التجديد من حساب الطالب بضغطة زر</span>
+                <strong className="text-xs font-bold text-slate-800 dark:text-slate-200 block">تجديد الإعارة الذاتي للطلاب</strong>
+                <span className="text-[10px] text-slate-400 dark:text-slate-500">التجديد من حساب الطالب بضغطة زر</span>
               </div>
               <select
                 value={allowStudentSelfRenewal}
                 onChange={(e) => setAllowStudentSelfRenewal(e.target.value)}
-                className="bg-white border border-slate-300 rounded-xl px-2 py-1 text-xs font-bold"
+                className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-xl px-2 py-1 text-xs font-bold"
               >
                 <option value="true">مسموح للطلاب</option>
                 <option value="false">معطّل (مراجعة المشرف)</option>
               </select>
             </div>
 
-            <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200 flex items-center justify-between">
+            <div className="bg-slate-50 dark:bg-slate-800/60 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-2">
               <div>
-                <strong className="text-xs font-bold text-slate-800 block">المؤثرات الصوتية التفاعلية</strong>
-                <span className="text-[10px] text-slate-400">أصوات تأكيد لطيفة عند الاستعارة</span>
+                <strong className="text-xs font-bold text-slate-800 dark:text-slate-200 block">المؤثرات الصوتية التفاعلية</strong>
+                <span className="text-[10px] text-slate-400 dark:text-slate-500">أصوات تأكيد لطيفة عند الاستعارة</span>
               </div>
               <select
                 value={portalSoundEffects}
                 onChange={(e) => setPortalSoundEffects(e.target.value)}
-                className="bg-white border border-slate-300 rounded-xl px-2 py-1 text-xs font-bold"
+                className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-xl px-2 py-1 text-xs font-bold"
               >
                 <option value="true">مفعّل</option>
                 <option value="false">صامت كلياً</option>
@@ -1566,17 +1566,17 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
 
       {/* SUB-TAB: Student Settings Visibility & Detailed Permissions (NEW!) */}
       {activeSubTab === 'student_settings' && (
-        <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-6">
-          <div className="border-b border-slate-100 pb-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm space-y-6">
+          <div className="border-b border-slate-100 dark:border-slate-800 pb-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
             <div>
-              <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                <Sliders className="w-4 h-4 text-blue-600" />
+              <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+                <Sliders className="w-4 h-4 text-blue-600 dark:text-blue-400" />
                 <span>تحديد وتخصيص الإعدادات التي تظهر لدى الطلاب</span>
-                <span className="text-[10px] bg-blue-100 text-blue-800 font-bold px-2 py-0.5 rounded-full">
+                <span className="text-[10px] bg-blue-100 dark:bg-blue-950/60 text-blue-800 dark:text-blue-300 font-bold px-2 py-0.5 rounded-full">
                   صلاحيات حصرية للإدارة
                 </span>
               </h3>
-              <p className="text-xs text-slate-500 mt-0.5">
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                 يمكن للإداريين هنا تحديد أي من أقسام وتبويبات شاشة الإعدادات تظهر للطلاب في بوابتهم، وتحديد ما إذا كان يُسمح لهم بتعديلها أو الاكتفاء بالقراءة، أو إخفائها بالكامل.
               </p>
             </div>
@@ -1598,71 +1598,71 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
           </div>
 
           {/* Quick Presets Bar */}
-          <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200/80 space-y-3">
+          <div className="bg-slate-50 dark:bg-slate-800/60 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 space-y-3">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+              <span className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
                 <Sparkles className="w-4 h-4 text-amber-500" />
                 <span>أوضاع جاهزة بضغطة زر واحدة (Presets):</span>
               </span>
-              <span className="text-[10px] text-slate-400">انقر لتطبيق النمط فوراً ثم اضغط حفظ الإعدادات</span>
+              <span className="text-[10px] text-slate-400 dark:text-slate-500">انقر لتطبيق النمط فوراً ثم اضغط حفظ الإعدادات</span>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
               <button
                 type="button"
                 onClick={() => applyStudentSettingsPreset('all')}
-                className="p-3 rounded-xl border border-slate-200 bg-white hover:border-emerald-500 hover:bg-emerald-50/40 text-right transition cursor-pointer flex flex-col justify-between group"
+                className="p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-emerald-500 hover:bg-emerald-50/40 dark:hover:bg-emerald-950/30 text-right transition cursor-pointer flex flex-col justify-between group"
               >
                 <div className="flex items-center justify-between mb-1">
-                  <span className="text-xs font-bold text-slate-900 group-hover:text-emerald-700">حرية كاملة وشاملة</span>
+                  <span className="text-xs font-bold text-slate-900 dark:text-slate-100 group-hover:text-emerald-700 dark:group-hover:text-emerald-300">حرية كاملة وشاملة</span>
                   <span className="text-xs">🌟</span>
                 </div>
-                <span className="text-[10px] text-slate-500">إظهار كافة التبويبات والسماح بتعديل المظهر، الأهداف، البطاقة، وتغيير كلمة المرور.</span>
+                <span className="text-[10px] text-slate-500 dark:text-slate-400">إظهار كافة التبويبات والسماح بتعديل المظهر، الأهداف، البطاقة، وتغيير كلمة المرور.</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => applyStudentSettingsPreset('balanced')}
-                className="p-3 rounded-xl border border-blue-200 bg-blue-50/50 hover:border-blue-500 hover:bg-blue-50 text-right transition cursor-pointer flex flex-col justify-between group"
+                className="p-3 rounded-xl border border-blue-200 dark:border-blue-800 bg-blue-50/50 dark:bg-blue-950/40 hover:border-blue-500 hover:bg-blue-50 dark:hover:bg-blue-950/70 text-right transition cursor-pointer flex flex-col justify-between group"
               >
                 <div className="flex items-center justify-between mb-1">
-                  <span className="text-xs font-bold text-blue-900">الوضع المتوازن (موصى به)</span>
+                  <span className="text-xs font-bold text-blue-900 dark:text-blue-200">الوضع المتوازن (موصى به)</span>
                   <span className="text-xs">🎓</span>
                 </div>
-                <span className="text-[10px] text-slate-500">إظهار الأهداف والمظهر والبطاقة والشهادة، مع قفل تغيير كلمة المرور والبيانات الرسمية.</span>
+                <span className="text-[10px] text-slate-500 dark:text-slate-400">إظهار الأهداف والمظهر والبطاقة والشهادة، مع قفل تغيير كلمة المرور والبيانات الرسمية.</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => applyStudentSettingsPreset('strict')}
-                className="p-3 rounded-xl border border-slate-200 bg-white hover:border-amber-500 hover:bg-amber-50/40 text-right transition cursor-pointer flex flex-col justify-between group"
+                className="p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-amber-500 hover:bg-amber-50/40 dark:hover:bg-amber-950/30 text-right transition cursor-pointer flex flex-col justify-between group"
               >
                 <div className="flex items-center justify-between mb-1">
-                  <span className="text-xs font-bold text-slate-900 group-hover:text-amber-800">الوضع المقيد والمبسط</span>
+                  <span className="text-xs font-bold text-slate-900 dark:text-slate-100 group-hover:text-amber-800 dark:group-hover:text-amber-300">الوضع المقيد والمبسط</span>
                   <span className="text-xs">🔒</span>
                 </div>
-                <span className="text-[10px] text-slate-500">إخفاء تخصيص المظهر وتفضيلات الاستعارة؛ قراءة بيانات الهوية والبطاقة فقط دون تعديل.</span>
+                <span className="text-[10px] text-slate-500 dark:text-slate-400">إخفاء تخصيص المظهر وتفضيلات الاستعارة؛ قراءة بيانات الهوية والبطاقة فقط دون تعديل.</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => applyStudentSettingsPreset('hidden')}
-                className="p-3 rounded-xl border border-slate-200 bg-white hover:border-rose-500 hover:bg-rose-50/40 text-right transition cursor-pointer flex flex-col justify-between group"
+                className="p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-rose-500 hover:bg-rose-50/40 dark:hover:bg-rose-950/30 text-right transition cursor-pointer flex flex-col justify-between group"
               >
                 <div className="flex items-center justify-between mb-1">
-                  <span className="text-xs font-bold text-slate-900 group-hover:text-rose-700">إخفاء الإعدادات بالكامل</span>
+                  <span className="text-xs font-bold text-slate-900 dark:text-slate-100 group-hover:text-rose-700 dark:group-hover:text-rose-300">إخفاء الإعدادات بالكامل</span>
                   <span className="text-xs">🚫</span>
                 </div>
-                <span className="text-[10px] text-slate-500">إخفاء زر الإعدادات كلياً من بوابة الطالب وشريط التنقل ومنع وصول الطلاب إليها.</span>
+                <span className="text-[10px] text-slate-500 dark:text-slate-400">إخفاء زر الإعدادات كلياً من بوابة الطالب وشريط التنقل ومنع وصول الطلاب إليها.</span>
               </button>
             </div>
           </div>
 
           {/* Master Toggle Banner */}
-          <div className={`p-4 rounded-2xl border transition-colors flex items-center justify-between ${
+          <div className={`p-4 rounded-2xl border transition-colors flex items-center justify-between gap-3 ${
             studentShowSettingsBtn === 'true'
-              ? 'bg-blue-50/70 border-blue-200 text-blue-950'
-              : 'bg-rose-50/70 border-rose-200 text-rose-950'
+              ? 'bg-blue-50/70 dark:bg-blue-950/40 border-blue-200 dark:border-blue-800 text-blue-950 dark:text-blue-200'
+              : 'bg-rose-50/70 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800 text-rose-950 dark:text-rose-200'
           }`}>
             <div className="flex items-center gap-3">
               <div className={`w-10 h-10 rounded-xl flex items-center justify-center font-bold shrink-0 ${
@@ -1685,7 +1685,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
             <select
               value={studentShowSettingsBtn}
               onChange={(e) => setStudentShowSettingsBtn(e.target.value)}
-              className="bg-white border border-slate-300 rounded-xl px-3 py-1.5 text-xs font-bold shadow-2xs"
+              className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-xl px-3 py-1.5 text-xs font-bold shadow-2xs"
             >
               <option value="true">ظاهر ومتاح للطلاب</option>
               <option value="false">مخفي بالكامل عن الطلاب</option>
@@ -1694,41 +1694,41 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
 
           {/* Granular Cards Grid */}
           <div className="space-y-4">
-            <h4 className="text-xs font-bold text-slate-700 flex items-center gap-2">
-              <Sliders className="w-3.5 h-3.5 text-blue-600" />
+            <h4 className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-2">
+              <Sliders className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
               <span>التحكم التفصيلي في تبويبات وخيارات نافذة إعدادات الطالب:</span>
             </h4>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {/* CARD 1: Profile & Identity */}
-              <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200 space-y-3">
-                <div className="flex items-center justify-between border-b border-slate-200/80 pb-2.5">
+              <div className="bg-slate-50 dark:bg-slate-800/60 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 space-y-3">
+                <div className="flex items-center justify-between border-b border-slate-200/80 dark:border-slate-700 pb-2.5">
                   <div className="flex items-center gap-2">
-                    <User className="w-4 h-4 text-blue-600" />
+                    <User className="w-4 h-4 text-blue-600 dark:text-blue-400" />
                     <div>
-                      <strong className="text-xs font-bold text-slate-900 block">1. تبويب «بياناتي وهويتي»</strong>
-                      <span className="text-[10px] text-slate-400">الهوية المدرسية الموثقة وبيانات الاتصال</span>
+                      <strong className="text-xs font-bold text-slate-900 dark:text-slate-100 block">1. تبويب «بياناتي وهويتي»</strong>
+                      <span className="text-[10px] text-slate-400 dark:text-slate-500">الهوية المدرسية الموثقة وبيانات الاتصال</span>
                     </div>
                   </div>
                   <select
                     value={studentShowProfile}
                     onChange={(e) => setStudentShowProfile(e.target.value)}
-                    className="bg-white border border-slate-300 rounded-xl px-2.5 py-1 text-xs font-bold"
+                    className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-xl px-2.5 py-1 text-xs font-bold"
                   >
                     <option value="true">يظهر للطالب</option>
                     <option value="false">مخفي</option>
                   </select>
                 </div>
 
-                <div className="bg-white p-3 rounded-xl border border-slate-200/70 flex items-center justify-between">
+                <div className="bg-white dark:bg-slate-900 p-3 rounded-xl border border-slate-200/70 dark:border-slate-700 flex items-center justify-between gap-2">
                   <div>
-                    <span className="text-xs font-bold text-slate-800 block">سماح للطالب بتحديث رقم الجوال والبريد</span>
-                    <span className="text-[10px] text-slate-400">عند التعطيل تصبح الحقول للقراءة فقط مع قفل الحفظ</span>
+                    <span className="text-xs font-bold text-slate-800 dark:text-slate-200 block">سماح للطالب بتحديث رقم الجوال والبريد</span>
+                    <span className="text-[10px] text-slate-400 dark:text-slate-500">عند التعطيل تصبح الحقول للقراءة فقط مع قفل الحفظ</span>
                   </div>
                   <select
                     value={studentAllowProfileEdit}
                     onChange={(e) => setStudentAllowProfileEdit(e.target.value)}
-                    className="bg-slate-50 border border-slate-300 rounded-xl px-2 py-1 text-xs font-bold"
+                    className="bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-xl px-2 py-1 text-xs font-bold"
                   >
                     <option value="true">مسموح بالتعديل</option>
                     <option value="false">للقراءة فقط (مقفل)</option>
@@ -1737,34 +1737,34 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
               </div>
 
               {/* CARD 2: Goals & Reading Targets */}
-              <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200 space-y-3">
-                <div className="flex items-center justify-between border-b border-slate-200/80 pb-2.5">
+              <div className="bg-slate-50 dark:bg-slate-800/60 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 space-y-3">
+                <div className="flex items-center justify-between border-b border-slate-200/80 dark:border-slate-700 pb-2.5">
                   <div className="flex items-center gap-2">
-                    <Target className="w-4 h-4 text-blue-600" />
+                    <Target className="w-4 h-4 text-blue-600 dark:text-blue-400" />
                     <div>
-                      <strong className="text-xs font-bold text-slate-900 block">2. تبويب «أهدافي القرائية»</strong>
-                      <span className="text-[10px] text-slate-400">الهدف القرائي الفصلي ومعدل القراءة المنجزة</span>
+                      <strong className="text-xs font-bold text-slate-900 dark:text-slate-100 block">2. تبويب «أهدافي القرائية»</strong>
+                      <span className="text-[10px] text-slate-400 dark:text-slate-500">الهدف القرائي الفصلي ومعدل القراءة المنجزة</span>
                     </div>
                   </div>
                   <select
                     value={studentShowGoals}
                     onChange={(e) => setStudentShowGoals(e.target.value)}
-                    className="bg-white border border-slate-300 rounded-xl px-2.5 py-1 text-xs font-bold"
+                    className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-xl px-2.5 py-1 text-xs font-bold"
                   >
                     <option value="true">يظهر للطالب</option>
                     <option value="false">مخفي</option>
                   </select>
                 </div>
 
-                <div className="bg-white p-3 rounded-xl border border-slate-200/70 flex items-center justify-between">
+                <div className="bg-white dark:bg-slate-900 p-3 rounded-xl border border-slate-200/70 dark:border-slate-700 flex items-center justify-between gap-2">
                   <div>
-                    <span className="text-xs font-bold text-slate-800 block">سماح للطالب بتعديل هدفه القرائي</span>
-                    <span className="text-[10px] text-slate-400">تحديد عدد كتب الفصل الدراسي المستهدفة</span>
+                    <span className="text-xs font-bold text-slate-800 dark:text-slate-200 block">سماح للطالب بتعديل هدفه القرائي</span>
+                    <span className="text-[10px] text-slate-400 dark:text-slate-500">تحديد عدد كتب الفصل الدراسي المستهدفة</span>
                   </div>
                   <select
                     value={studentAllowGoalsEdit}
                     onChange={(e) => setStudentAllowGoalsEdit(e.target.value)}
-                    className="bg-slate-50 border border-slate-300 rounded-xl px-2 py-1 text-xs font-bold"
+                    className="bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-xl px-2 py-1 text-xs font-bold"
                   >
                     <option value="true">مسموح بالتعديل</option>
                     <option value="false">عرض فقط (مقفل)</option>
@@ -1773,19 +1773,19 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
               </div>
 
               {/* CARD 3: Appearance & Display Theme */}
-              <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200 space-y-3">
-                <div className="flex items-center justify-between border-b border-slate-200/80 pb-2.5">
+              <div className="bg-slate-50 dark:bg-slate-800/60 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 space-y-3">
+                <div className="flex items-center justify-between border-b border-slate-200/80 dark:border-slate-700 pb-2.5">
                   <div className="flex items-center gap-2">
-                    <Palette className="w-4 h-4 text-blue-600" />
+                    <Palette className="w-4 h-4 text-blue-600 dark:text-blue-400" />
                     <div>
-                      <strong className="text-xs font-bold text-slate-900 block">3. تبويب «المظهر والعرض»</strong>
-                      <span className="text-[10px] text-slate-400">سمات الواجهة وألوان التمييز وطرق عرض الفهرس</span>
+                      <strong className="text-xs font-bold text-slate-900 dark:text-slate-100 block">3. تبويب «المظهر والعرض»</strong>
+                      <span className="text-[10px] text-slate-400 dark:text-slate-500">سمات الواجهة وألوان التمييز وطرق عرض الفهرس</span>
                     </div>
                   </div>
                   <select
                     value={studentShowTheme}
                     onChange={(e) => setStudentShowTheme(e.target.value)}
-                    className="bg-white border border-slate-300 rounded-xl px-2.5 py-1 text-xs font-bold"
+                    className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-xl px-2.5 py-1 text-xs font-bold"
                   >
                     <option value="true">يظهر للطالب</option>
                     <option value="false">مخفي</option>
@@ -1793,45 +1793,45 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
                 </div>
 
                 <div className="space-y-2">
-                  <div className="bg-white p-3 rounded-xl border border-slate-200/70 flex items-center justify-between">
+                  <div className="bg-white dark:bg-slate-900 p-3 rounded-xl border border-slate-200/70 dark:border-slate-700 flex items-center justify-between gap-2">
                     <div>
-                      <span className="text-xs font-bold text-slate-800 block">تغيير السمة اللونية ونمط القراءة</span>
-                      <span className="text-[10px] text-slate-400">الوضع الفاتح / الليلي / الدافئ وألوان الأزرار</span>
+                      <span className="text-xs font-bold text-slate-800 dark:text-slate-200 block">تغيير السمة اللونية ونمط القراءة</span>
+                      <span className="text-[10px] text-slate-400 dark:text-slate-500">الوضع الفاتح / الليلي / الدافئ وألوان الأزرار</span>
                     </div>
                     <select
                       value={studentAllowThemeChange}
                       onChange={(e) => setStudentAllowThemeChange(e.target.value)}
-                      className="bg-slate-50 border border-slate-300 rounded-xl px-2 py-1 text-xs font-bold"
+                      className="bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-xl px-2 py-1 text-xs font-bold"
                     >
                       <option value="true">مسموح</option>
                       <option value="false">مقفل</option>
                     </select>
                   </div>
 
-                  <div className="bg-white p-3 rounded-xl border border-slate-200/70 flex items-center justify-between">
+                  <div className="bg-white dark:bg-slate-900 p-3 rounded-xl border border-slate-200/70 dark:border-slate-700 flex items-center justify-between gap-2">
                     <div>
-                      <span className="text-xs font-bold text-slate-800 block">تغيير كثافة ونمط بطاقات الفهرس</span>
-                      <span className="text-[10px] text-slate-400">شبكة بطاقات مفصلة أو قائمة سريعة أو جدول</span>
+                      <span className="text-xs font-bold text-slate-800 dark:text-slate-200 block">تغيير كثافة ونمط بطاقات الفهرس</span>
+                      <span className="text-[10px] text-slate-400 dark:text-slate-500">شبكة بطاقات مفصلة أو قائمة سريعة أو جدول</span>
                     </div>
                     <select
                       value={studentAllowDensityChange}
                       onChange={(e) => setStudentAllowDensityChange(e.target.value)}
-                      className="bg-slate-50 border border-slate-300 rounded-xl px-2 py-1 text-xs font-bold"
+                      className="bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-xl px-2 py-1 text-xs font-bold"
                     >
                       <option value="true">مسموح</option>
                       <option value="false">مقفل</option>
                     </select>
                   </div>
 
-                  <div className="bg-white p-3 rounded-xl border border-slate-200/70 flex items-center justify-between">
+                  <div className="bg-white dark:bg-slate-900 p-3 rounded-xl border border-slate-200/70 dark:border-slate-700 flex items-center justify-between gap-2">
                     <div>
-                      <span className="text-xs font-bold text-slate-800 block">إظهار/إخفاء رمز ديوي العشري</span>
-                      <span className="text-[10px] text-slate-400">تمكين الطالب من تشغيل أو تعطيل أرقام الرفوف</span>
+                      <span className="text-xs font-bold text-slate-800 dark:text-slate-200 block">إظهار/إخفاء رمز ديوي العشري</span>
+                      <span className="text-[10px] text-slate-400 dark:text-slate-500">تمكين الطالب من تشغيل أو تعطيل أرقام الرفوف</span>
                     </div>
                     <select
                       value={studentAllowDeweyToggle}
                       onChange={(e) => setStudentAllowDeweyToggle(e.target.value)}
-                      className="bg-slate-50 border border-slate-300 rounded-xl px-2 py-1 text-xs font-bold"
+                      className="bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-xl px-2 py-1 text-xs font-bold"
                     >
                       <option value="true">مسموح</option>
                       <option value="false">مقفل</option>
@@ -1841,19 +1841,19 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
               </div>
 
               {/* CARD 4: Circulation Preferences */}
-              <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200 space-y-3">
-                <div className="flex items-center justify-between border-b border-slate-200/80 pb-2.5">
+              <div className="bg-slate-50 dark:bg-slate-800/60 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 space-y-3">
+                <div className="flex items-center justify-between border-b border-slate-200/80 dark:border-slate-700 pb-2.5">
                   <div className="flex items-center gap-2">
-                    <Sliders className="w-4 h-4 text-blue-600" />
+                    <Sliders className="w-4 h-4 text-blue-600 dark:text-blue-400" />
                     <div>
-                      <strong className="text-xs font-bold text-slate-900 block">4. تبويب «تفضيلات الاستعارة»</strong>
-                      <span className="text-[10px] text-slate-400">نوع الإعارة الافتراضي والتنبيهات المسبقة</span>
+                      <strong className="text-xs font-bold text-slate-900 dark:text-slate-100 block">4. تبويب «تفضيلات الاستعارة»</strong>
+                      <span className="text-[10px] text-slate-400 dark:text-slate-500">نوع الإعارة الافتراضي والتنبيهات المسبقة</span>
                     </div>
                   </div>
                   <select
                     value={studentShowPreferences}
                     onChange={(e) => setStudentShowPreferences(e.target.value)}
-                    className="bg-white border border-slate-300 rounded-xl px-2.5 py-1 text-xs font-bold"
+                    className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-xl px-2.5 py-1 text-xs font-bold"
                   >
                     <option value="true">يظهر للطالب</option>
                     <option value="false">مخفي</option>
@@ -1861,45 +1861,45 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
                 </div>
 
                 <div className="space-y-2">
-                  <div className="bg-white p-3 rounded-xl border border-slate-200/70 flex items-center justify-between">
+                  <div className="bg-white dark:bg-slate-900 p-3 rounded-xl border border-slate-200/70 dark:border-slate-700 flex items-center justify-between gap-2">
                     <div>
-                      <span className="text-xs font-bold text-slate-800 block">اختيار نوع الاستعارة المفضل</span>
-                      <span className="text-[10px] text-slate-400">استعارة خارجية للمنزل أو داخلية بالقاعة</span>
+                      <span className="text-xs font-bold text-slate-800 dark:text-slate-200 block">اختيار نوع الاستعارة المفضل</span>
+                      <span className="text-[10px] text-slate-400 dark:text-slate-500">استعارة خارجية للمنزل أو داخلية بالقاعة</span>
                     </div>
                     <select
                       value={studentAllowLoanType}
                       onChange={(e) => setStudentAllowLoanType(e.target.value)}
-                      className="bg-slate-50 border border-slate-300 rounded-xl px-2 py-1 text-xs font-bold"
+                      className="bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-xl px-2 py-1 text-xs font-bold"
                     >
                       <option value="true">مسموح</option>
                       <option value="false">مقفل</option>
                     </select>
                   </div>
 
-                  <div className="bg-white p-3 rounded-xl border border-slate-200/70 flex items-center justify-between">
+                  <div className="bg-white dark:bg-slate-900 p-3 rounded-xl border border-slate-200/70 dark:border-slate-700 flex items-center justify-between gap-2">
                     <div>
-                      <span className="text-xs font-bold text-slate-800 block">ضبط أيام التنبيه قبل موعد الإرجاع</span>
-                      <span className="text-[10px] text-slate-400">تحديد عدد الأيام لتلقي إشعارات الاستحقاق</span>
+                      <span className="text-xs font-bold text-slate-800 dark:text-slate-200 block">ضبط أيام التنبيه قبل موعد الإرجاع</span>
+                      <span className="text-[10px] text-slate-400 dark:text-slate-500">تحديد عدد الأيام لتلقي إشعارات الاستحقاق</span>
                     </div>
                     <select
                       value={studentAllowReminderDays}
                       onChange={(e) => setStudentAllowReminderDays(e.target.value)}
-                      className="bg-slate-50 border border-slate-300 rounded-xl px-2 py-1 text-xs font-bold"
+                      className="bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-xl px-2 py-1 text-xs font-bold"
                     >
                       <option value="true">مسموح</option>
                       <option value="false">مقفل</option>
                     </select>
                   </div>
 
-                  <div className="bg-white p-3 rounded-xl border border-slate-200/70 flex items-center justify-between">
+                  <div className="bg-white dark:bg-slate-900 p-3 rounded-xl border border-slate-200/70 dark:border-slate-700 flex items-center justify-between gap-2">
                     <div>
-                      <span className="text-xs font-bold text-slate-800 block">التحكم في المؤثرات الصوتية</span>
-                      <span className="text-[10px] text-slate-400">تشغيل أو كتم أصوات التأكيد التفاعلية</span>
+                      <span className="text-xs font-bold text-slate-800 dark:text-slate-200 block">التحكم في المؤثرات الصوتية</span>
+                      <span className="text-[10px] text-slate-400 dark:text-slate-500">تشغيل أو كتم أصوات التأكيد التفاعلية</span>
                     </div>
                     <select
                       value={studentAllowSoundToggle}
                       onChange={(e) => setStudentAllowSoundToggle(e.target.value)}
-                      className="bg-slate-50 border border-slate-300 rounded-xl px-2 py-1 text-xs font-bold"
+                      className="bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-xl px-2 py-1 text-xs font-bold"
                     >
                       <option value="true">مسموح</option>
                       <option value="false">مقفل</option>
@@ -1909,19 +1909,19 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
               </div>
 
               {/* CARD 5: Digital Library Card */}
-              <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200 space-y-3">
-                <div className="flex items-center justify-between border-b border-slate-200/80 pb-2.5">
+              <div className="bg-slate-50 dark:bg-slate-800/60 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 space-y-3">
+                <div className="flex items-center justify-between border-b border-slate-200/80 dark:border-slate-700 pb-2.5">
                   <div className="flex items-center gap-2">
-                    <CreditCard className="w-4 h-4 text-blue-600" />
+                    <CreditCard className="w-4 h-4 text-blue-600 dark:text-blue-400" />
                     <div>
-                      <strong className="text-xs font-bold text-slate-900 block">5. تبويب «بطاقة الاستعارة الرقمية»</strong>
-                      <span className="text-[10px] text-slate-400">بطاقة الطالب الذكية والباركود المعتمد</span>
+                      <strong className="text-xs font-bold text-slate-900 dark:text-slate-100 block">5. تبويب «بطاقة الاستعارة الرقمية»</strong>
+                      <span className="text-[10px] text-slate-400 dark:text-slate-500">بطاقة الطالب الذكية والباركود المعتمد</span>
                     </div>
                   </div>
                   <select
                     value={studentShowCard}
                     onChange={(e) => setStudentShowCard(e.target.value)}
-                    className="bg-white border border-slate-300 rounded-xl px-2.5 py-1 text-xs font-bold"
+                    className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-xl px-2.5 py-1 text-xs font-bold"
                   >
                     <option value="true">يظهر للطالب</option>
                     <option value="false">مخفي</option>
@@ -1929,30 +1929,30 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
                 </div>
 
                 <div className="space-y-2">
-                  <div className="bg-white p-3 rounded-xl border border-slate-200/70 flex items-center justify-between">
+                  <div className="bg-white dark:bg-slate-900 p-3 rounded-xl border border-slate-200/70 dark:border-slate-700 flex items-center justify-between gap-2">
                     <div>
-                      <span className="text-xs font-bold text-slate-800 block">سماح بتخصيص طراز ولون البطاقة واللقب</span>
-                      <span className="text-[10px] text-slate-400">اختيار الألوان واللقب التقديري للبطاقة</span>
+                      <span className="text-xs font-bold text-slate-800 dark:text-slate-200 block">سماح بتخصيص طراز ولون البطاقة واللقب</span>
+                      <span className="text-[10px] text-slate-400 dark:text-slate-500">اختيار الألوان واللقب التقديري للبطاقة</span>
                     </div>
                     <select
                       value={studentAllowCardCustomization}
                       onChange={(e) => setStudentAllowCardCustomization(e.target.value)}
-                      className="bg-slate-50 border border-slate-300 rounded-xl px-2 py-1 text-xs font-bold"
+                      className="bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-xl px-2 py-1 text-xs font-bold"
                     >
                       <option value="true">مسموح بالتخصيص</option>
                       <option value="false">نمط موحد (مقفل)</option>
                     </select>
                   </div>
 
-                  <div className="bg-white p-3 rounded-xl border border-slate-200/70 flex items-center justify-between">
+                  <div className="bg-white dark:bg-slate-900 p-3 rounded-xl border border-slate-200/70 dark:border-slate-700 flex items-center justify-between gap-2">
                     <div>
-                      <span className="text-xs font-bold text-slate-800 block">طباعة وتنزيل بطاقة الاستعارة</span>
-                      <span className="text-[10px] text-slate-400">إمكانية تصدير بطاقة العضوية وطباعتها ورقياً</span>
+                      <span className="text-xs font-bold text-slate-800 dark:text-slate-200 block">طباعة وتنزيل بطاقة الاستعارة</span>
+                      <span className="text-[10px] text-slate-400 dark:text-slate-500">إمكانية تصدير بطاقة العضوية وطباعتها ورقياً</span>
                     </div>
                     <select
                       value={portalAllowCardPrint}
                       onChange={(e) => setPortalAllowCardPrint(e.target.value)}
-                      className="bg-slate-50 border border-slate-300 rounded-xl px-2 py-1 text-xs font-bold"
+                      className="bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-xl px-2 py-1 text-xs font-bold"
                     >
                       <option value="true">مسموح بالطباعة</option>
                       <option value="false">معطل</option>
@@ -1962,34 +1962,34 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
               </div>
 
               {/* CARD 6: Reading Passport & Certificate */}
-              <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200 space-y-3">
-                <div className="flex items-center justify-between border-b border-slate-200/80 pb-2.5">
+              <div className="bg-slate-50 dark:bg-slate-800/60 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 space-y-3">
+                <div className="flex items-center justify-between border-b border-slate-200/80 dark:border-slate-700 pb-2.5">
                   <div className="flex items-center gap-2">
-                    <Award className="w-4 h-4 text-blue-600" />
+                    <Award className="w-4 h-4 text-blue-600 dark:text-blue-400" />
                     <div>
-                      <strong className="text-xs font-bold text-slate-900 block">6. تبويب «سجل الإنجاز والشهادة»</strong>
-                      <span className="text-[10px] text-slate-400">إحصائيات القراءة ونسبة الانضباط وشهادة التقدير</span>
+                      <strong className="text-xs font-bold text-slate-900 dark:text-slate-100 block">6. تبويب «سجل الإنجاز والشهادة»</strong>
+                      <span className="text-[10px] text-slate-400 dark:text-slate-500">إحصائيات القراءة ونسبة الانضباط وشهادة التقدير</span>
                     </div>
                   </div>
                   <select
                     value={studentShowPassport}
                     onChange={(e) => setStudentShowPassport(e.target.value)}
-                    className="bg-white border border-slate-300 rounded-xl px-2.5 py-1 text-xs font-bold"
+                    className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-xl px-2.5 py-1 text-xs font-bold"
                   >
                     <option value="true">يظهر للطالب</option>
                     <option value="false">مخفي</option>
                   </select>
                 </div>
 
-                <div className="bg-white p-3 rounded-xl border border-slate-200/70 flex items-center justify-between">
+                <div className="bg-white dark:bg-slate-900 p-3 rounded-xl border border-slate-200/70 dark:border-slate-700 flex items-center justify-between gap-2">
                   <div>
-                    <span className="text-xs font-bold text-slate-800 block">طباعة شهادة إنجاز القراءة المدرسية</span>
-                    <span className="text-[10px] text-slate-400">شهادة شكر رسمية للطلاب الملتزمين</span>
+                    <span className="text-xs font-bold text-slate-800 dark:text-slate-200 block">طباعة شهادة إنجاز القراءة المدرسية</span>
+                    <span className="text-[10px] text-slate-400 dark:text-slate-500">شهادة شكر رسمية للطلاب الملتزمين</span>
                   </div>
                   <select
                     value={portalAllowReadingCertificate}
                     onChange={(e) => setPortalAllowReadingCertificate(e.target.value)}
-                    className="bg-slate-50 border border-slate-300 rounded-xl px-2 py-1 text-xs font-bold"
+                    className="bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-xl px-2 py-1 text-xs font-bold"
                   >
                     <option value="true">مسموح بالطباعة</option>
                     <option value="false">معطل (مراجعة المشرف)</option>
@@ -1998,36 +1998,36 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
               </div>
 
               {/* CARD 7: Account Password Security */}
-              <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200 space-y-3 md:col-span-2">
-                <div className="flex items-center justify-between border-b border-slate-200/80 pb-2.5">
+              <div className="bg-slate-50 dark:bg-slate-800/60 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 space-y-3 md:col-span-2">
+                <div className="flex items-center justify-between border-b border-slate-200/80 dark:border-slate-700 pb-2.5">
                   <div className="flex items-center gap-2">
-                    <KeyRound className="w-4 h-4 text-blue-600" />
+                    <KeyRound className="w-4 h-4 text-blue-600 dark:text-blue-400" />
                     <div>
-                      <strong className="text-xs font-bold text-slate-900 block">7. تبويب «أمان الحساب وتغيير كلمة المرور»</strong>
-                      <span className="text-[10px] text-slate-400">حماية حساب الطالب الموحد وتغيير كلمة المرور الشخصية</span>
+                      <strong className="text-xs font-bold text-slate-900 dark:text-slate-100 block">7. تبويب «أمان الحساب وتغيير كلمة المرور»</strong>
+                      <span className="text-[10px] text-slate-400 dark:text-slate-500">حماية حساب الطالب الموحد وتغيير كلمة المرور الشخصية</span>
                     </div>
                   </div>
                   <select
                     value={studentShowPassword}
                     onChange={(e) => setStudentShowPassword(e.target.value)}
-                    className="bg-white border border-slate-300 rounded-xl px-2.5 py-1 text-xs font-bold"
+                    className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-xl px-2.5 py-1 text-xs font-bold"
                   >
                     <option value="true">يظهر للطالب</option>
                     <option value="false">مخفي</option>
                   </select>
                 </div>
 
-                <div className="bg-white p-3 rounded-xl border border-slate-200/70 flex items-center justify-between">
+                <div className="bg-white dark:bg-slate-900 p-3 rounded-xl border border-slate-200/70 dark:border-slate-700 flex items-center justify-between gap-2">
                   <div>
-                    <span className="text-xs font-bold text-slate-800 block">سماح للطلاب بتغيير كلمة المرور بأنفسهم</span>
-                    <span className="text-[10px] text-slate-400">
+                    <span className="text-xs font-bold text-slate-800 dark:text-slate-200 block">سماح للطلاب بتغيير كلمة المرور بأنفسهم</span>
+                    <span className="text-[10px] text-slate-400 dark:text-slate-500">
                       عند التعطيل، لا يمكن للطالب تغيير كلمة المرور إلا بمراجعة مشرف المكتبة وإعادة ضبطها.
                     </span>
                   </div>
                   <select
                     value={studentAllowPasswordChange}
                     onChange={(e) => setStudentAllowPasswordChange(e.target.value)}
-                    className="bg-slate-50 border border-slate-300 rounded-xl px-2 py-1 text-xs font-bold"
+                    className="bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-xl px-2 py-1 text-xs font-bold"
                   >
                     <option value="true">مسموح للطالب</option>
                     <option value="false">مقفل (المشرف فقط)</option>
@@ -2038,12 +2038,12 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
           </div>
 
           {/* Bottom Action Footer */}
-          <div className="pt-4 border-t border-slate-100 flex items-center justify-between">
+          <div className="pt-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between flex-wrap gap-3">
             <div className="flex items-center gap-2">
-              <span className="text-xs text-slate-500 font-bold">
+              <span className="text-xs text-slate-500 dark:text-slate-400 font-bold">
                 حالة الإعدادات:
               </span>
-              <span className="text-xs bg-emerald-100 text-emerald-800 font-bold px-2.5 py-0.5 rounded-full">
+              <span className="text-xs bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 font-bold px-2.5 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-800">
                 تم تهيئة صلاحيات شاشة الطلاب
               </span>
             </div>
@@ -2067,72 +2067,72 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
 
       {/* SUB-TAB 4: Student Accounts & Registration */}
       {activeSubTab === 'registration' && (
-        <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-6">
-          <div className="border-b border-slate-100 pb-4">
-            <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-              <UserCheck className="w-4 h-4 text-blue-600" />
+        <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm space-y-6">
+          <div className="border-b border-slate-100 dark:border-slate-800 pb-4">
+            <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+              <UserCheck className="w-4 h-4 text-blue-600 dark:text-blue-400" />
               <span>سياسات تسجيل الطلاب والحسابات المدرسية</span>
             </h3>
-            <p className="text-xs text-slate-500 mt-0.5">
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
               تحديد متطلبات التسجيل، إلزامية الهوية الوطنية، وإمكانية تعديل أرقام الجوالات.
             </p>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200/80 flex items-center justify-between">
+            <div className="bg-slate-50 dark:bg-slate-800/60 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 flex items-center justify-between gap-2">
               <div>
-                <strong className="text-xs font-bold text-slate-800 block">التسجيل الذاتي للطلاب الجدد</strong>
-                <span className="text-[10px] text-slate-400">إمكانية إنشاء حساب جديد من بوابة الطلاب</span>
+                <strong className="text-xs font-bold text-slate-800 dark:text-slate-200 block">التسجيل الذاتي للطلاب الجدد</strong>
+                <span className="text-[10px] text-slate-400 dark:text-slate-500">إمكانية إنشاء حساب جديد من بوابة الطلاب</span>
               </div>
               <select
                 value={allowStudentSelfRegistration}
                 onChange={(e) => setAllowStudentSelfRegistration(e.target.value)}
-                className="bg-white border border-slate-300 rounded-xl px-3 py-1.5 text-xs font-bold"
+                className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-xl px-3 py-1.5 text-xs font-bold"
               >
                 <option value="true">مسموح بالتسجيل الذاتي</option>
                 <option value="false">مغلق (إضافة بواسطة المشرف فقط)</option>
               </select>
             </div>
 
-            <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200/80 flex items-center justify-between">
+            <div className="bg-slate-50 dark:bg-slate-800/60 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 flex items-center justify-between gap-2">
               <div>
-                <strong className="text-xs font-bold text-slate-800 block">إلزامية السجل المدني (الهوية)</strong>
-                <span className="text-[10px] text-slate-400">اشتراط رقم الهوية عند طلب الاستعارة</span>
+                <strong className="text-xs font-bold text-slate-800 dark:text-slate-200 block">إلزامية السجل المدني (الهوية)</strong>
+                <span className="text-[10px] text-slate-400 dark:text-slate-500">اشتراط رقم الهوية عند طلب الاستعارة</span>
               </div>
               <select
                 value={requireCivilId}
                 onChange={(e) => setRequireCivilId(e.target.value)}
-                className="bg-white border border-slate-300 rounded-xl px-3 py-1.5 text-xs font-bold"
+                className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-xl px-3 py-1.5 text-xs font-bold"
               >
                 <option value="false">اختياري</option>
                 <option value="true">إلزامي للمطابقة الرسمية</option>
               </select>
             </div>
 
-            <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200/80 flex items-center justify-between">
+            <div className="bg-slate-50 dark:bg-slate-800/60 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 flex items-center justify-between gap-2">
               <div>
-                <strong className="text-xs font-bold text-slate-800 block">إلزامية رقم الجوال</strong>
-                <span className="text-[10px] text-slate-400">لتلقي إشعارات الواتساب والمتابعة</span>
+                <strong className="text-xs font-bold text-slate-800 dark:text-slate-200 block">إلزامية رقم الجوال</strong>
+                <span className="text-[10px] text-slate-400 dark:text-slate-500">لتلقي إشعارات الواتساب والمتابعة</span>
               </div>
               <select
                 value={requirePhone}
                 onChange={(e) => setRequirePhone(e.target.value)}
-                className="bg-white border border-slate-300 rounded-xl px-3 py-1.5 text-xs font-bold"
+                className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-xl px-3 py-1.5 text-xs font-bold"
               >
                 <option value="true">إلزامي</option>
                 <option value="false">اختياري</option>
               </select>
             </div>
 
-            <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200/80 flex items-center justify-between">
+            <div className="bg-slate-50 dark:bg-slate-800/60 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 flex items-center justify-between gap-2">
               <div>
-                <strong className="text-xs font-bold text-slate-800 block">سماح للطالب بتحديث جواله وإيميله</strong>
-                <span className="text-[10px] text-slate-400">من خلال شاشة الإعدادات في حسابه</span>
+                <strong className="text-xs font-bold text-slate-800 dark:text-slate-200 block">سماح للطالب بتحديث جواله وإيميله</strong>
+                <span className="text-[10px] text-slate-400 dark:text-slate-500">من خلال شاشة الإعدادات في حسابه</span>
               </div>
               <select
                 value={allowStudentEditPhone}
                 onChange={(e) => setAllowStudentEditPhone(e.target.value)}
-                className="bg-white border border-slate-300 rounded-xl px-3 py-1.5 text-xs font-bold"
+                className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-xl px-3 py-1.5 text-xs font-bold"
               >
                 <option value="true">مسموح للطالب</option>
                 <option value="false">مقفل (تعديل بواسطة المشرف فقط)</option>
@@ -2144,24 +2144,24 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
 
       {/* SUB-TAB 5: Operating Schedule & Centre Status */}
       {activeSubTab === 'schedule' && (
-        <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-6">
-          <div className="border-b border-slate-100 pb-4">
-            <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-              <Clock className="w-4 h-4 text-blue-600" />
+        <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm space-y-6">
+          <div className="border-b border-slate-100 dark:border-slate-800 pb-4">
+            <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+              <Clock className="w-4 h-4 text-blue-600 dark:text-blue-400" />
               <span>أوقات العمل، الفسح، وحالة مركز مصادر التعلم</span>
             </h3>
-            <p className="text-xs text-slate-500 mt-0.5">
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
               تحديد حالة فتح المركز، فترات الفسحة والأنشطة، وشريط الإعلانات الترحيبي.
             </p>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200/80 space-y-2">
-              <label className="block text-xs font-bold text-slate-800">حالة المركز الحالية</label>
+            <div className="bg-slate-50 dark:bg-slate-800/60 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 space-y-2">
+              <label className="block text-xs font-bold text-slate-800 dark:text-slate-200">حالة المركز الحالية</label>
               <select
                 value={libraryStatus}
                 onChange={(e) => setLibraryStatus(e.target.value as any)}
-                className="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-xs font-bold text-slate-800"
+                className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl p-2.5 text-xs font-bold text-slate-800 dark:text-slate-100"
               >
                 <option value="open">مفتوح ومتاح للاستعارة والمطالعة (طبيعي)</option>
                 <option value="inventory">مغلق مؤقتاً لأعمال الجرد السنوي</option>
@@ -2170,12 +2170,12 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
               </select>
             </div>
 
-            <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200/80 space-y-2">
-              <label className="block text-xs font-bold text-slate-800">إظهار شريط الإعلانات في واجهة الطلاب</label>
+            <div className="bg-slate-50 dark:bg-slate-800/60 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 space-y-2">
+              <label className="block text-xs font-bold text-slate-800 dark:text-slate-200">إظهار شريط الإعلانات في واجهة الطلاب</label>
               <select
                 value={showStatusBanner}
                 onChange={(e) => setShowStatusBanner(e.target.value)}
-                className="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-xs font-bold text-slate-800"
+                className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl p-2.5 text-xs font-bold text-slate-800 dark:text-slate-100"
               >
                 <option value="true">إظهار الشريط الإعلاني بالأعلى</option>
                 <option value="false">إخفاء الشريط</option>
@@ -2183,20 +2183,20 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
             </div>
           </div>
 
-          <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200/80 space-y-2">
-            <label className="block text-xs font-bold text-slate-800">نص الإعلان أو التنبيه المعروض للطلاب</label>
+          <div className="bg-slate-50 dark:bg-slate-800/60 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 space-y-2">
+            <label className="block text-xs font-bold text-slate-800 dark:text-slate-200">نص الإعلان أو التنبيه المعروض للطلاب</label>
             <input
               type="text"
               value={statusBannerMessage}
               onChange={(e) => setStatusBannerMessage(e.target.value)}
               placeholder="أهلاً بكم في مركز مصادر التعلم بثانوية الفيصل..."
-              className="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-xs font-bold text-slate-800 outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl p-2.5 text-xs font-bold text-slate-800 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 outline-none focus:ring-2 focus:ring-blue-500"
             />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-1">
-            <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200 flex items-center justify-between">
-              <span className="text-xs font-bold text-slate-800">الاستعارة أثناء الفسحة الأولى</span>
+            <div className="bg-slate-50 dark:bg-slate-800/60 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 flex items-center justify-between">
+              <span className="text-xs font-bold text-slate-800 dark:text-slate-200">الاستعارة أثناء الفسحة الأولى</span>
               <input
                 type="checkbox"
                 checked={openDuringFirstBreak === 'true'}
@@ -2205,8 +2205,8 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
               />
             </div>
 
-            <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200 flex items-center justify-between">
-              <span className="text-xs font-bold text-slate-800">الاستعارة أثناء الفسحة الثانية</span>
+            <div className="bg-slate-50 dark:bg-slate-800/60 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 flex items-center justify-between">
+              <span className="text-xs font-bold text-slate-800 dark:text-slate-200">الاستعارة أثناء الفسحة الثانية</span>
               <input
                 type="checkbox"
                 checked={openDuringSecondBreak === 'true'}
@@ -2215,8 +2215,8 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
               />
             </div>
 
-            <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200 flex items-center justify-between">
-              <span className="text-xs font-bold text-slate-800">حصص النشاط والانتظار</span>
+            <div className="bg-slate-50 dark:bg-slate-800/60 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 flex items-center justify-between">
+              <span className="text-xs font-bold text-slate-800 dark:text-slate-200">حصص النشاط والانتظار</span>
               <input
                 type="checkbox"
                 checked={openDuringFreePeriods === 'true'}
@@ -2230,20 +2230,20 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
 
       {/* SUB-TAB 6: Overdue & Sanctions Policies */}
       {activeSubTab === 'overdue' && (
-        <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-6">
-          <div className="border-b border-slate-100 pb-4">
-            <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-              <Ban className="w-4 h-4 text-blue-600" />
+        <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm space-y-6">
+          <div className="border-b border-slate-100 dark:border-slate-800 pb-4">
+            <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+              <Ban className="w-4 h-4 text-blue-600 dark:text-blue-400" />
               <span>سياسات التأخير، الإنذارات، والإيقاف المؤقت</span>
             </h3>
-            <p className="text-xs text-slate-500 mt-0.5">
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
               تحديد مهل السماح، الإنذارات العاجلة، وإجراءات المتابعة التلقائية.
             </p>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200/80 space-y-2">
-              <label className="block text-xs font-bold text-slate-800">فترة السماح قبل الإنذار الأول</label>
+            <div className="bg-slate-50 dark:bg-slate-800/60 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 space-y-2">
+              <label className="block text-xs font-bold text-slate-800 dark:text-slate-200">فترة السماح قبل الإنذار الأول</label>
               <div className="flex items-center gap-2">
                 <input
                   type="number"
@@ -2251,14 +2251,14 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
                   max="30"
                   value={noticeGraceDays}
                   onChange={(e) => setNoticeGraceDays(e.target.value)}
-                  className="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-xs font-bold text-slate-800 outline-none focus:ring-2 focus:ring-blue-500"
+                  className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl p-2.5 text-xs font-bold text-slate-800 dark:text-slate-100 outline-none focus:ring-2 focus:ring-blue-500"
                 />
-                <span className="text-xs font-bold text-slate-500 shrink-0">أيام</span>
+                <span className="text-xs font-bold text-slate-500 dark:text-slate-400 shrink-0">أيام</span>
               </div>
             </div>
 
-            <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200/80 space-y-2">
-              <label className="block text-xs font-bold text-slate-800">الإنذار العاجل لولي الأمر</label>
+            <div className="bg-slate-50 dark:bg-slate-800/60 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 space-y-2">
+              <label className="block text-xs font-bold text-slate-800 dark:text-slate-200">الإنذار العاجل لولي الأمر</label>
               <div className="flex items-center gap-2">
                 <input
                   type="number"
@@ -2266,14 +2266,14 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
                   max="60"
                   value={urgentNoticeDays}
                   onChange={(e) => setUrgentNoticeDays(e.target.value)}
-                  className="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-xs font-bold text-slate-800 outline-none focus:ring-2 focus:ring-blue-500"
+                  className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl p-2.5 text-xs font-bold text-slate-800 dark:text-slate-100 outline-none focus:ring-2 focus:ring-blue-500"
                 />
-                <span className="text-xs font-bold text-slate-500 shrink-0">أيام</span>
+                <span className="text-xs font-bold text-slate-500 dark:text-slate-400 shrink-0">أيام</span>
               </div>
             </div>
 
-            <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200/80 space-y-2">
-              <label className="block text-xs font-bold text-slate-800">عتبة تنبيه نقص النسخ</label>
+            <div className="bg-slate-50 dark:bg-slate-800/60 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 space-y-2">
+              <label className="block text-xs font-bold text-slate-800 dark:text-slate-200">عتبة تنبيه نقص النسخ</label>
               <div className="flex items-center gap-2">
                 <input
                   type="number"
@@ -2281,18 +2281,18 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
                   max="10"
                   value={lowStockThreshold}
                   onChange={(e) => setLowStockThreshold(e.target.value)}
-                  className="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-xs font-bold text-slate-800 outline-none focus:ring-2 focus:ring-blue-500"
+                  className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl p-2.5 text-xs font-bold text-slate-800 dark:text-slate-100 outline-none focus:ring-2 focus:ring-blue-500"
                 />
-                <span className="text-xs font-bold text-slate-500 shrink-0">نسخ</span>
+                <span className="text-xs font-bold text-slate-500 dark:text-slate-400 shrink-0">نسخ</span>
               </div>
             </div>
 
-            <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200/80 space-y-2">
-              <label className="block text-xs font-bold text-slate-800">إيقاف الاستعارة تلقائياً للمتأخر</label>
+            <div className="bg-slate-50 dark:bg-slate-800/60 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 space-y-2">
+              <label className="block text-xs font-bold text-slate-800 dark:text-slate-200">إيقاف الاستعارة تلقائياً للمتأخر</label>
               <select
                 value={autoBlockOverdue}
                 onChange={(e) => setAutoBlockOverdue(e.target.value)}
-                className="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-xs font-bold text-slate-800"
+                className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl p-2.5 text-xs font-bold text-slate-800 dark:text-slate-100"
               >
                 <option value="true">نعم، تجميد الحساب فوراً</option>
                 <option value="false">تنبيه فقط بدون إيقاف</option>
@@ -2304,51 +2304,51 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
 
       {/* SUB-TAB 7: Message Templates & WhatsApp Freedom */}
       {activeSubTab === 'templates' && (
-        <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-6">
-          <div className="border-b border-slate-100 pb-4 flex items-center justify-between">
+        <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm space-y-6">
+          <div className="border-b border-slate-100 dark:border-slate-800 pb-4 flex items-center justify-between">
             <div>
-              <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                <MessageSquare className="w-4 h-4 text-blue-600" />
+              <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+                <MessageSquare className="w-4 h-4 text-blue-600 dark:text-blue-400" />
                 <span>قوالب رسائل التذكير وتواصل الواتساب الرسمية</span>
               </h3>
-              <p className="text-xs text-slate-500 mt-0.5">
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                 تخصيص صيغ الرسائل المرسلة للطلاب وأولياء الأمور مع المتغيرات الذكية.
               </p>
             </div>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200/80 space-y-2">
-              <label className="block text-xs font-bold text-slate-800">ترويسة المطبوعات الرسمية (Header)</label>
+            <div className="bg-slate-50 dark:bg-slate-800/60 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 space-y-2">
+              <label className="block text-xs font-bold text-slate-800 dark:text-slate-200">ترويسة المطبوعات الرسمية (Header)</label>
               <input
                 type="text"
                 value={officialMinistryHeader}
                 onChange={(e) => setOfficialMinistryHeader(e.target.value)}
                 placeholder="المملكة العربية السعودية - وزارة التعليم"
-                className="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-xs font-bold text-slate-800 outline-none focus:ring-2 focus:ring-blue-500"
+                className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl p-2.5 text-xs font-bold text-slate-800 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 outline-none focus:ring-2 focus:ring-blue-500"
               />
             </div>
 
-            <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200/80 space-y-2">
-              <label className="block text-xs font-bold text-slate-800">اسم وتوقيع أمين المكتبة / المشرف</label>
+            <div className="bg-slate-50 dark:bg-slate-800/60 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 space-y-2">
+              <label className="block text-xs font-bold text-slate-800 dark:text-slate-200">اسم وتوقيع أمين المكتبة / المشرف</label>
               <input
                 type="text"
                 value={librarianSignatureName}
                 onChange={(e) => setLibrarianSignatureName(e.target.value)}
                 placeholder="أ. فهد القحطاني"
-                className="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-xs font-bold text-slate-800 outline-none focus:ring-2 focus:ring-blue-500"
+                className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl p-2.5 text-xs font-bold text-slate-800 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 outline-none focus:ring-2 focus:ring-blue-500"
               />
             </div>
           </div>
 
           {/* WhatsApp Template */}
-          <div className="bg-slate-50 p-5 rounded-2xl border border-slate-200/80 space-y-3">
-            <div className="flex items-center justify-between">
-              <label className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
-                <Smartphone className="w-4 h-4 text-emerald-600" />
+          <div className="bg-slate-50 dark:bg-slate-800/60 p-5 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 space-y-3">
+            <div className="flex items-center justify-between flex-wrap gap-2">
+              <label className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+                <Smartphone className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
                 <span>صيغة رسالة التذكير بموعد الإرجاع (WhatsApp)</span>
               </label>
-              <span className="text-[10px] text-slate-400">
+              <span className="text-[10px] text-slate-400 dark:text-slate-500">
                 المتغيرات المدعومة: {'{اسم_الطالب}'} ، {'{عنوان_الكتاب}'} ، {'{موعد_الإرجاع}'} ، {'{اسم_المكتبة}'}
               </span>
             </div>
@@ -2357,26 +2357,26 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
               rows={4}
               value={whatsappReminderTemplate}
               onChange={(e) => setWhatsappReminderTemplate(e.target.value)}
-              className="w-full bg-white border border-slate-300 rounded-xl p-3 text-xs leading-relaxed text-slate-800 outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl p-3 text-xs leading-relaxed text-slate-800 dark:text-slate-100 outline-none focus:ring-2 focus:ring-blue-500"
             />
 
             {/* Live Preview of WhatsApp message */}
-            <div className="bg-emerald-50/70 border border-emerald-200 rounded-xl p-3.5 space-y-2">
+            <div className="bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 rounded-xl p-3.5 space-y-2">
               <div className="flex items-center justify-between">
-                <span className="text-[10px] font-bold text-emerald-800 flex items-center gap-1">
+                <span className="text-[10px] font-bold text-emerald-800 dark:text-emerald-300 flex items-center gap-1">
                   <Eye className="w-3.5 h-3.5" />
                   <span>معاينة فورية لنموذج الرسالة:</span>
                 </span>
                 <button
                   type="button"
                   onClick={copySampleWhatsapp}
-                  className="text-[10px] bg-white border border-emerald-300 text-emerald-700 px-2 py-1 rounded-lg font-bold flex items-center gap-1 hover:bg-emerald-50 cursor-pointer"
+                  className="text-[10px] bg-white dark:bg-slate-900 border border-emerald-300 dark:border-emerald-700 text-emerald-700 dark:text-emerald-300 px-2 py-1 rounded-lg font-bold flex items-center gap-1 hover:bg-emerald-50 dark:hover:bg-emerald-950/60 cursor-pointer"
                 >
-                  {copiedTemplate ? <Check className="w-3 h-3 text-emerald-600" /> : <Copy className="w-3 h-3" />}
+                  {copiedTemplate ? <Check className="w-3 h-3 text-emerald-600 dark:text-emerald-400" /> : <Copy className="w-3 h-3" />}
                   <span>{copiedTemplate ? 'تم النسخ!' : 'نسخ الرسالة التجريبية'}</span>
                 </button>
               </div>
-              <p className="text-xs text-slate-700 leading-relaxed font-sans bg-white p-3 rounded-lg border border-emerald-100">
+              <p className="text-xs text-slate-700 dark:text-slate-200 leading-relaxed font-sans bg-white dark:bg-slate-900 p-3 rounded-lg border border-emerald-100 dark:border-emerald-800/60">
                 {whatsappReminderTemplate
                   .replace('{اسم_الطالب}', 'محمد خالد العتيبي')
                   .replace('{عنوان_الكتاب}', 'تاريخ المملكة العربية السعودية')
@@ -2390,24 +2390,24 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
 
       {/* SUB-TAB 8: Spine Labels & Dewey Layout */}
       {activeSubTab === 'labels' && (
-        <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-6">
-          <div className="border-b border-slate-100 pb-4">
-            <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-              <Tag className="w-4 h-4 text-blue-600" />
+        <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm space-y-6">
+          <div className="border-b border-slate-100 dark:border-slate-800 pb-4">
+            <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+              <Tag className="w-4 h-4 text-blue-600 dark:text-blue-400" />
               <span>ملصقات كعوب الكتب ونظام ديوي العشري المطور</span>
             </h3>
-            <p className="text-xs text-slate-500 mt-0.5">
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
               تخصيص مقاس ملصقات الأرفف، باركود الكعب، وبادئة رمز تصنيف المدرسة.
             </p>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200/80 space-y-2">
-              <label className="block text-xs font-bold text-slate-800">حجم خط ملصق كعب الكتاب</label>
+            <div className="bg-slate-50 dark:bg-slate-800/60 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 space-y-2">
+              <label className="block text-xs font-bold text-slate-800 dark:text-slate-200">حجم خط ملصق كعب الكتاب</label>
               <select
                 value={spineLabelFontSize}
                 onChange={(e) => setSpineLabelFontSize(e.target.value)}
-                className="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-xs font-bold text-slate-800"
+                className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl p-2.5 text-xs font-bold text-slate-800 dark:text-slate-100"
               >
                 <option value="small">صغير (10pt)</option>
                 <option value="medium">متوسط قياسي (12pt)</option>
@@ -2415,24 +2415,24 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
               </select>
             </div>
 
-            <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200/80 space-y-2">
-              <label className="block text-xs font-bold text-slate-800">رمز بادئة تصنيف المكتبة</label>
+            <div className="bg-slate-50 dark:bg-slate-800/60 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 space-y-2">
+              <label className="block text-xs font-bold text-slate-800 dark:text-slate-200">رمز بادئة تصنيف المكتبة</label>
               <input
                 type="text"
                 value={deweyStickerPrefix}
                 onChange={(e) => setDeweyStickerPrefix(e.target.value)}
                 placeholder="ف"
-                className="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-xs font-bold text-slate-800 outline-none focus:ring-2 focus:ring-blue-500"
+                className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl p-2.5 text-xs font-bold text-slate-800 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 outline-none focus:ring-2 focus:ring-blue-500"
               />
-              <span className="text-[10px] text-slate-400 block">مثال: ف = ثانوية الفيصل</span>
+              <span className="text-[10px] text-slate-400 dark:text-slate-500 block">مثال: ف = ثانوية الفيصل</span>
             </div>
 
-            <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200/80 space-y-2">
-              <label className="block text-xs font-bold text-slate-800">مقاس ورقة الملصقات</label>
+            <div className="bg-slate-50 dark:bg-slate-800/60 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 space-y-2">
+              <label className="block text-xs font-bold text-slate-800 dark:text-slate-200">مقاس ورقة الملصقات</label>
               <select
                 value={deweyStickerSize}
                 onChange={(e) => setDeweyStickerSize(e.target.value as any)}
-                className="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-xs font-bold text-slate-800"
+                className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl p-2.5 text-xs font-bold text-slate-800 dark:text-slate-100"
               >
                 <option value="standard">قياسي (2×1 إنش)</option>
                 <option value="compact">مدمج نحيف (1.5×0.75 إنش)</option>
@@ -2440,12 +2440,12 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
               </select>
             </div>
 
-            <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200/80 space-y-2">
-              <label className="block text-xs font-bold text-slate-800">تضمين الباركود على الملصق</label>
+            <div className="bg-slate-50 dark:bg-slate-800/60 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 space-y-2">
+              <label className="block text-xs font-bold text-slate-800 dark:text-slate-200">تضمين الباركود على الملصق</label>
               <select
                 value={deweyStickerBarcode}
                 onChange={(e) => setDeweyStickerBarcode(e.target.value)}
-                className="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-xs font-bold text-slate-800"
+                className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl p-2.5 text-xs font-bold text-slate-800 dark:text-slate-100"
               >
                 <option value="true">نعم، مع الباركود</option>
                 <option value="false">أرقام التصنيف فقط</option>
@@ -2454,9 +2454,9 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
           </div>
 
           {/* Spine Sticker Live Preview */}
-          <div className="bg-amber-50/50 border border-amber-200/80 rounded-2xl p-5 space-y-3">
-            <h4 className="text-xs font-bold text-amber-950 flex items-center gap-1.5">
-              <Eye className="w-4 h-4 text-amber-700" />
+          <div className="bg-amber-50/50 dark:bg-amber-950/20 border border-amber-200/80 dark:border-amber-800/60 rounded-2xl p-5 space-y-3">
+            <h4 className="text-xs font-bold text-amber-950 dark:text-amber-300 flex items-center gap-1.5">
+              <Eye className="w-4 h-4 text-amber-700 dark:text-amber-400" />
               <span>معاينة حية لشكل ملصق كعب الكتاب النموذجي:</span>
             </h4>
 
@@ -2476,7 +2476,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
                 )}
               </div>
 
-              <div className="text-xs text-slate-600 space-y-1">
+              <div className="text-xs text-slate-600 dark:text-slate-300 space-y-1">
                 <p>• بادئة المدرسة: <strong className="font-mono">{deweyStickerPrefix}</strong></p>
                 <p>• رقم ديوي العشري: <strong className="font-mono">953.8</strong> (تاريخ المملكة)</p>
                 <p>• حروف المؤلف: <strong className="font-mono">ع.ت.ي</strong> (العتيبي)</p>
@@ -2489,14 +2489,14 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
 
       {/* SUB-TAB 9: Backup & Data Management */}
       {activeSubTab === 'backup' && (
-        <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-6">
-          <div className="border-b border-slate-100 pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm space-y-6">
+          <div className="border-b border-slate-100 dark:border-slate-800 pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
-              <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                <Database className="w-4 h-4 text-emerald-600" />
+              <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+                <Database className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
                 <span>النسخ الاحتياطي، الاستعادة، وتصدير الفهرس</span>
               </h3>
-              <p className="text-xs text-slate-500 mt-0.5">
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                 تصدير قاعدة البيانات الشاملة (الكتب، الطلاب، الإعارات، والطلبات)، نسخ كود JSON للحافظة، ومعاينة كافة السجلات فورياً.
               </p>
             </div>
@@ -2506,9 +2506,9 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
                 type="button"
                 onClick={handleOpenBackupInspector}
                 disabled={isExportingBackup}
-                className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 px-3.5 py-2 rounded-xl border border-slate-200 transition cursor-pointer"
+                className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 transition cursor-pointer"
               >
-                <Eye className="w-3.5 h-3.5 text-blue-600" />
+                <Eye className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
                 <span>فحص سجلات النسخة الحالية</span>
               </button>
             </div>
@@ -2516,16 +2516,16 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
 
           {/* Quick Success Toast for Backup / Copy */}
           {(backupExportSuccess || copiedBackupJson) && (
-            <div className="bg-emerald-50 border border-emerald-300 text-emerald-800 rounded-2xl p-4 flex items-center justify-between gap-3 animate-in fade-in">
+            <div className="bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-300 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 rounded-2xl p-4 flex items-center justify-between gap-3 animate-in fade-in">
               <div className="flex items-center gap-3">
-                <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
+                <CheckCircle2 className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0" />
                 <div>
                   <strong className="text-xs font-bold block">
                     {copiedBackupJson
                       ? '✓ تم نسخ كود النسخة الاحتياطية (JSON) للحافظة بنجاح!'
                       : '✓ تم تجهيز النسخة الاحتياطية بنجاح!'}
                   </strong>
-                  <span className="text-[11px] text-emerald-700">
+                  <span className="text-[11px] text-emerald-700 dark:text-emerald-400">
                     تشمل النسخة جميع الكتب وحسابات المستعيرين وسجلات الإعارة النشطة والسابقة.
                   </span>
                 </div>
@@ -2533,7 +2533,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
               <button
                 type="button"
                 onClick={() => { setBackupExportSuccess(false); setCopiedBackupJson(false); }}
-                className="text-emerald-700 hover:text-emerald-900 p-1 rounded-lg"
+                className="text-emerald-700 dark:text-emerald-300 hover:text-emerald-900 dark:hover:text-white p-1 rounded-lg cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -2542,29 +2542,29 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
 
           {/* Restore Result Card */}
           {restoreResult && (
-            <div className="bg-blue-50 border border-blue-200 text-blue-900 rounded-2xl p-4 space-y-2">
-              <div className="flex items-center gap-2 font-bold text-xs text-blue-950">
-                <CheckCircle2 className="w-4 h-4 text-blue-600" />
+            <div className="bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 text-blue-900 dark:text-blue-200 rounded-2xl p-4 space-y-2">
+              <div className="flex items-center gap-2 font-bold text-xs text-blue-950 dark:text-blue-100">
+                <CheckCircle2 className="w-4 h-4 text-blue-600 dark:text-blue-400" />
                 <span>{restoreResult.message}</span>
               </div>
-              <div className="flex flex-wrap items-center gap-3 text-xs text-blue-800 pt-1">
+              <div className="flex flex-wrap items-center gap-3 text-xs text-blue-800 dark:text-blue-300 pt-1">
                 {restoreResult.restoredBooks !== undefined && (
-                  <span className="bg-white/80 px-2.5 py-1 rounded-lg border border-blue-200">
+                  <span className="bg-white/80 dark:bg-slate-900/80 px-2.5 py-1 rounded-lg border border-blue-200 dark:border-blue-800">
                     📚 الكتب المستعادة: <strong>{restoreResult.restoredBooks}</strong>
                   </span>
                 )}
                 {restoreResult.restoredCategories !== undefined && (
-                  <span className="bg-white/80 px-2.5 py-1 rounded-lg border border-blue-200">
+                  <span className="bg-white/80 dark:bg-slate-900/80 px-2.5 py-1 rounded-lg border border-blue-200 dark:border-blue-800">
                     🏷️ التصنيفات: <strong>{restoreResult.restoredCategories}</strong>
                   </span>
                 )}
                 {restoreResult.restoredLoans !== undefined && (
-                  <span className="bg-white/80 px-2.5 py-1 rounded-lg border border-blue-200">
+                  <span className="bg-white/80 dark:bg-slate-900/80 px-2.5 py-1 rounded-lg border border-blue-200 dark:border-blue-800">
                     📖 سجلات الإعارة: <strong>{restoreResult.restoredLoans}</strong>
                   </span>
                 )}
                 {restoreResult.restoredPatrons !== undefined && (
-                  <span className="bg-white/80 px-2.5 py-1 rounded-lg border border-blue-200">
+                  <span className="bg-white/80 dark:bg-slate-900/80 px-2.5 py-1 rounded-lg border border-blue-200 dark:border-blue-800">
                     👥 حسابات المستعيرين: <strong>{restoreResult.restoredPatrons}</strong>
                   </span>
                 )}
@@ -2575,13 +2575,13 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
           {/* 4 Main Action Cards */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             {/* 1. Export JSON File */}
-            <div className="bg-emerald-50/70 border border-emerald-200 rounded-2xl p-4 space-y-3 flex flex-col justify-between">
+            <div className="bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/80 rounded-2xl p-4 space-y-3 flex flex-col justify-between">
               <div className="space-y-1.5">
                 <div className="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center shadow-xs">
                   <Download className="w-4 h-4" />
                 </div>
-                <h4 className="text-xs font-bold text-emerald-950">تنزيل كملف (JSON)</h4>
-                <p className="text-[11px] text-emerald-800 leading-relaxed">
+                <h4 className="text-xs font-bold text-emerald-950 dark:text-emerald-200">تنزيل كملف (JSON)</h4>
+                <p className="text-[11px] text-emerald-800 dark:text-emerald-300/90 leading-relaxed">
                   تنزيل ملف كامل لقاعدة البيانات وحفظه على جهازك الشخصي.
                 </p>
               </div>
@@ -2604,7 +2604,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
                   href="/api/settings/backup?download=1"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="block text-center text-[10px] text-emerald-700 hover:text-emerald-900 underline font-medium py-0.5"
+                  className="block text-center text-[10px] text-emerald-700 dark:text-emerald-400 hover:text-emerald-900 dark:hover:text-emerald-200 underline font-medium py-0.5"
                 >
                   أو فتح رابط التحميل المباشر ↗
                 </a>
@@ -2612,13 +2612,13 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
             </div>
 
             {/* 2. Copy JSON directly to clipboard */}
-            <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-3 flex flex-col justify-between">
+            <div className="bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-2xl p-4 space-y-3 flex flex-col justify-between">
               <div className="space-y-1.5">
-                <div className="w-9 h-9 rounded-xl bg-slate-800 text-white flex items-center justify-center shadow-xs">
+                <div className="w-9 h-9 rounded-xl bg-slate-800 dark:bg-slate-700 text-white flex items-center justify-center shadow-xs">
                   <Copy className="w-4 h-4" />
                 </div>
-                <h4 className="text-xs font-bold text-slate-900">نسخ كود النسخة (JSON)</h4>
-                <p className="text-[11px] text-slate-600 leading-relaxed">
+                <h4 className="text-xs font-bold text-slate-900 dark:text-slate-100">نسخ كود النسخة (JSON)</h4>
+                <p className="text-[11px] text-slate-600 dark:text-slate-400 leading-relaxed">
                   نسخ محتوى النسخة الشاملة مباشرة للحافظة للصقها في أي ملف دون قيود التحميل.
                 </p>
               </div>
@@ -2627,7 +2627,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
                 type="button"
                 disabled={isExportingBackup}
                 onClick={handleCopyBackupToClipboard}
-                className="w-full bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold py-2 rounded-xl transition flex items-center justify-center gap-1.5 shadow-xs cursor-pointer disabled:opacity-50"
+                className="w-full bg-slate-800 dark:bg-slate-700 hover:bg-slate-900 dark:hover:bg-slate-600 text-white text-xs font-bold py-2 rounded-xl transition flex items-center justify-center gap-1.5 shadow-xs cursor-pointer disabled:opacity-50"
               >
                 {copiedBackupJson ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
                 <span>{copiedBackupJson ? 'تم النسخ للحافظة ✓' : 'نسخ كود JSON بالكامل'}</span>
@@ -2635,13 +2635,13 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
             </div>
 
             {/* 3. Export Catalog to Excel/CSV */}
-            <div className="bg-amber-50/70 border border-amber-200 rounded-2xl p-4 space-y-3 flex flex-col justify-between">
+            <div className="bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/80 rounded-2xl p-4 space-y-3 flex flex-col justify-between">
               <div className="space-y-1.5">
                 <div className="w-9 h-9 rounded-xl bg-amber-600 text-white flex items-center justify-center shadow-xs">
                   <Table className="w-4 h-4" />
                 </div>
-                <h4 className="text-xs font-bold text-amber-950">فهرس الكتب (CSV/Excel)</h4>
-                <p className="text-[11px] text-amber-800 leading-relaxed">
+                <h4 className="text-xs font-bold text-amber-950 dark:text-amber-200">فهرس الكتب (CSV/Excel)</h4>
+                <p className="text-[11px] text-amber-800 dark:text-amber-300/90 leading-relaxed">
                   ملف إكسل عربي متوافق يحتوي على جميع الكتب وأرقام الرفوف والنسخ.
                 </p>
               </div>
@@ -2657,13 +2657,13 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
             </div>
 
             {/* 4. Restore from JSON */}
-            <div className="bg-blue-50/70 border border-blue-200 rounded-2xl p-4 space-y-3 flex flex-col justify-between">
+            <div className="bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800/80 rounded-2xl p-4 space-y-3 flex flex-col justify-between">
               <div className="space-y-1.5">
                 <div className="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-xs">
                   <Upload className="w-4 h-4" />
                 </div>
-                <h4 className="text-xs font-bold text-blue-950">استعادة من ملف JSON</h4>
-                <p className="text-[11px] text-blue-800 leading-relaxed">
+                <h4 className="text-xs font-bold text-blue-950 dark:text-blue-200">استعادة من ملف JSON</h4>
+                <p className="text-[11px] text-blue-800 dark:text-blue-300/90 leading-relaxed">
                   ارفع ملف JSON تم تصديره سابقاً لإعادة الكتب والطلاب وسجلات الإعارة.
                 </p>
               </div>
@@ -2696,21 +2696,21 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
           {currentUser?.role === 'admin' && (
             <div
               id="card-settings-discord-bot"
-              className="bg-indigo-50/70 border border-indigo-200 rounded-3xl p-5 sm:p-6 space-y-5 shadow-2xs"
+              className="bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-800/80 rounded-3xl p-5 sm:p-6 space-y-5 shadow-2xs"
             >
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-indigo-100 pb-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-indigo-100 dark:border-indigo-900/70 pb-4">
                 <div className="flex items-center gap-3">
                   <div className="w-10 h-10 rounded-2xl bg-indigo-600 text-white flex items-center justify-center shadow-xs shrink-0">
                     <Bot className="w-5 h-5" />
                   </div>
                   <div>
-                    <h4 className="text-sm font-bold text-indigo-950 flex items-center gap-2 flex-wrap">
+                    <h4 className="text-sm font-bold text-indigo-950 dark:text-indigo-100 flex items-center gap-2 flex-wrap">
                       <span>بوت ديسكورد الرسمي لمكتبة الفيصل (Discord Bot)</span>
-                      <span className="text-[10px] bg-indigo-200/90 text-indigo-900 font-bold px-2 py-0.5 rounded-full">
+                      <span className="text-[10px] bg-indigo-200/90 dark:bg-indigo-900 text-indigo-900 dark:text-indigo-200 font-bold px-2 py-0.5 rounded-full">
                         خاص بالمشرف العام حصراً
                       </span>
                     </h4>
-                    <p className="text-xs text-indigo-800/80 mt-0.5">
+                    <p className="text-xs text-indigo-800/80 dark:text-indigo-300/80 mt-0.5">
                       ربط البوت لإنشاء تصنيف «📁 مكتبة الفيصل» تلقائياً مع 4 قنوات مخصصة للسجلات وتوجيه كل حركة لقناتها بدون تكرار.
                     </p>
                   </div>
@@ -2720,8 +2720,8 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
                   <span
                     className={`text-[11px] font-bold px-3 py-1 rounded-full border ${
                       discordCategoryId && discordChannelLoans
-                        ? 'bg-emerald-100/90 text-emerald-800 border-emerald-300'
-                        : 'bg-amber-100/90 text-amber-800 border-amber-300'
+                        ? 'bg-emerald-100/90 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800'
+                        : 'bg-amber-100/90 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-800'
                     }`}
                   >
                     {discordCategoryId && discordChannelLoans
@@ -2735,14 +2735,14 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
                 <div
                   className={`p-3.5 rounded-2xl text-xs font-bold border flex items-center gap-2 animate-in fade-in duration-200 ${
                     discordDispatchMessage.type === 'success'
-                      ? 'bg-emerald-50 text-emerald-900 border-emerald-300'
-                      : 'bg-rose-50 text-rose-900 border-rose-300'
+                      ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-900 dark:text-emerald-200 border-emerald-300 dark:border-emerald-800'
+                      : 'bg-rose-50 dark:bg-rose-950/50 text-rose-900 dark:text-rose-200 border-rose-300 dark:border-rose-800'
                   }`}
                 >
                   {discordDispatchMessage.type === 'success' ? (
-                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
                   ) : (
-                    <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                    <AlertCircle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
                   )}
                   <span>{discordDispatchMessage.text}</span>
                 </div>
@@ -2751,7 +2751,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
               {/* Bot Token & Guild ID Inputs */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
-                  <label className="block text-xs font-bold text-slate-800">
+                  <label className="block text-xs font-bold text-slate-800 dark:text-slate-200">
                     رمز توكن البوت (Discord Bot Token) *
                   </label>
                   <div className="relative">
@@ -2761,24 +2761,24 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
                       value={discordBotToken}
                       onChange={(e) => setDiscordBotToken(e.target.value)}
                       placeholder="MTI3ODk0..."
-                      className="w-full bg-white border border-indigo-200 rounded-xl px-3 py-2 pe-10 text-xs text-slate-900 font-mono outline-none focus:ring-2 focus:ring-indigo-500 shadow-2xs"
+                      className="w-full bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-800 rounded-xl px-3 py-2 pe-10 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 font-mono outline-none focus:ring-2 focus:ring-indigo-500 shadow-2xs"
                     />
                     <button
                       type="button"
                       onClick={() => setShowBotToken(!showBotToken)}
-                      className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition"
+                      className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition cursor-pointer"
                       title={showBotToken ? 'إخفاء التوكن' : 'إظهار التوكن'}
                     >
                       {showBotToken ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                     </button>
                   </div>
-                  <p className="text-[10px] text-slate-500">
+                  <p className="text-[10px] text-slate-500 dark:text-slate-400">
                     * استخرج التوكن من بوابة مطوري ديسكورد (Discord Developer Portal ➔ Applications ➔ Bot ➔ Reset/Copy Token).
                   </p>
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="block text-xs font-bold text-slate-800">
+                  <label className="block text-xs font-bold text-slate-800 dark:text-slate-200">
                     معرف السيرفر المستهدف (Server / Guild ID) *
                   </label>
                   <input
@@ -2787,9 +2787,9 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
                     value={discordGuildId}
                     onChange={(e) => setDiscordGuildId(e.target.value)}
                     placeholder="مثال: 123456789012345678"
-                    className="w-full bg-white border border-indigo-200 rounded-xl px-3 py-2 text-xs text-slate-900 font-mono outline-none focus:ring-2 focus:ring-indigo-500 shadow-2xs"
+                    className="w-full bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-800 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 font-mono outline-none focus:ring-2 focus:ring-indigo-500 shadow-2xs"
                   />
-                  <p className="text-[10px] text-slate-500">
+                  <p className="text-[10px] text-slate-500 dark:text-slate-400">
                     * فعّل Developer Mode في ديسكورد ثم اضغط بزر الفأرة الأيمن على السيرفر واختر Copy Server ID.
                   </p>
                 </div>
@@ -2821,7 +2821,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
                   id="btn-test-discord-backup"
                   disabled={isSendingDiscordBackup || (!discordChannelBackups && !discordWebhookUrl)}
                   onClick={handleSendDiscordBackup}
-                  className="bg-slate-800 hover:bg-slate-900 active:scale-95 text-white text-xs font-bold px-4 py-2.5 rounded-xl transition flex items-center gap-2 shadow-xs cursor-pointer disabled:opacity-50"
+                  className="bg-slate-800 dark:bg-slate-700 hover:bg-slate-900 dark:hover:bg-slate-600 active:scale-95 text-white text-xs font-bold px-4 py-2.5 rounded-xl transition flex items-center gap-2 shadow-xs cursor-pointer disabled:opacity-50"
                   title="إرسال ملف JSON إحصائي تجريبي إلى قناة النسخ الاحتياطي"
                 >
                   {isSendingDiscordBackup ? (
@@ -2836,21 +2836,21 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
                   type="button"
                   onClick={handleSaveSettings}
                   disabled={saving}
-                  className="bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-xs font-bold px-3.5 py-2.5 rounded-xl transition cursor-pointer"
+                  className="bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700 text-xs font-bold px-3.5 py-2.5 rounded-xl transition cursor-pointer"
                 >
                   حفظ البيانات
                 </button>
               </div>
 
               {/* Channels Status Grid under 'مكتبة الفيصل' Category */}
-              <div className="bg-white/90 border border-indigo-100 rounded-2xl p-4 space-y-3">
-                <div className="flex items-center justify-between border-b border-slate-100 pb-2">
-                  <span className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
-                    <FolderTree className="w-3.5 h-3.5 text-indigo-600" />
+              <div className="bg-white/90 dark:bg-slate-900/90 border border-indigo-100 dark:border-indigo-900/80 rounded-2xl p-4 space-y-3">
+                <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2">
+                  <span className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+                    <FolderTree className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
                     <span>حالة تصنيف «📁 مكتبة الفيصل» وقنوات السجلات في السيرفر:</span>
                   </span>
                   {discordCategoryId && (
-                    <span className="text-[10px] font-mono text-slate-400">
+                    <span className="text-[10px] font-mono text-slate-400 dark:text-slate-500">
                       معرف التصنيف: {discordCategoryId}
                     </span>
                   )}
@@ -2858,16 +2858,16 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
                   {/* Channel 1: Loans */}
-                  <div className="p-2.5 rounded-xl border border-slate-200 bg-slate-50/60 flex items-center justify-between text-xs">
+                  <div className="p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-800/60 flex items-center justify-between text-xs">
                     <div className="flex items-center gap-1.5 truncate">
-                      <Hash className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
-                      <span className="font-bold text-slate-800 truncate">سجلات-الإعارة</span>
+                      <Hash className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 shrink-0" />
+                      <span className="font-bold text-slate-800 dark:text-slate-200 truncate">سجلات-الإعارة</span>
                     </div>
                     <span
                       className={`text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ${
                         discordChannelLoans
-                          ? 'bg-emerald-100 text-emerald-800'
-                          : 'bg-slate-200 text-slate-600'
+                          ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300'
+                          : 'bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300'
                       }`}
                     >
                       {discordChannelLoans ? '✓ متصلة' : 'بانتظار الربط'}
@@ -2875,16 +2875,16 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
                   </div>
 
                   {/* Channel 2: Books */}
-                  <div className="p-2.5 rounded-xl border border-slate-200 bg-slate-50/60 flex items-center justify-between text-xs">
+                  <div className="p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-800/60 flex items-center justify-between text-xs">
                     <div className="flex items-center gap-1.5 truncate">
-                      <Hash className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
-                      <span className="font-bold text-slate-800 truncate">سجلات-الكتب</span>
+                      <Hash className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 shrink-0" />
+                      <span className="font-bold text-slate-800 dark:text-slate-200 truncate">سجلات-الكتب</span>
                     </div>
                     <span
                       className={`text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ${
                         discordChannelBooks
-                          ? 'bg-emerald-100 text-emerald-800'
-                          : 'bg-slate-200 text-slate-600'
+                          ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300'
+                          : 'bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300'
                       }`}
                     >
                       {discordChannelBooks ? '✓ متصلة' : 'بانتظار الربط'}
@@ -2892,16 +2892,16 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
                   </div>
 
                   {/* Channel 3: Patrons */}
-                  <div className="p-2.5 rounded-xl border border-slate-200 bg-slate-50/60 flex items-center justify-between text-xs">
+                  <div className="p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-800/60 flex items-center justify-between text-xs">
                     <div className="flex items-center gap-1.5 truncate">
-                      <Hash className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
-                      <span className="font-bold text-slate-800 truncate">سجلات-المستعيرين</span>
+                      <Hash className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 shrink-0" />
+                      <span className="font-bold text-slate-800 dark:text-slate-200 truncate">سجلات-المستعيرين</span>
                     </div>
                     <span
                       className={`text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ${
                         discordChannelPatrons
-                          ? 'bg-emerald-100 text-emerald-800'
-                          : 'bg-slate-200 text-slate-600'
+                          ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300'
+                          : 'bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300'
                       }`}
                     >
                       {discordChannelPatrons ? '✓ متصلة' : 'بانتظار الربط'}
@@ -2909,16 +2909,16 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
                   </div>
 
                   {/* Channel 4: Backups */}
-                  <div className="p-2.5 rounded-xl border border-slate-200 bg-slate-50/60 flex items-center justify-between text-xs">
+                  <div className="p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-800/60 flex items-center justify-between text-xs">
                     <div className="flex items-center gap-1.5 truncate">
-                      <Hash className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
-                      <span className="font-bold text-slate-800 truncate">النسخ-الاحتياطي</span>
+                      <Hash className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 shrink-0" />
+                      <span className="font-bold text-slate-800 dark:text-slate-200 truncate">النسخ-الاحتياطي</span>
                     </div>
                     <span
                       className={`text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ${
                         discordChannelBackups
-                          ? 'bg-emerald-100 text-emerald-800'
-                          : 'bg-slate-200 text-slate-600'
+                          ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300'
+                          : 'bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300'
                       }`}
                     >
                       {discordChannelBackups ? '✓ متصلة' : 'بانتظار الربط'}
@@ -2929,9 +2929,9 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
 
               {/* Toggles */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
-                <div className="bg-white border border-indigo-100 rounded-2xl p-3.5 space-y-2">
+                <div className="bg-white dark:bg-slate-900 border border-indigo-100 dark:border-indigo-900/80 rounded-2xl p-3.5 space-y-2">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-slate-800">النسخ الاحتياطي اليومي التلقائي</span>
+                    <span className="text-xs font-bold text-slate-800 dark:text-slate-200">النسخ الاحتياطي اليومي التلقائي</span>
                     <input
                       type="checkbox"
                       checked={discordDailyBackupEnabled === 'true'}
@@ -2939,14 +2939,14 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
                       className="w-4 h-4 text-indigo-600 rounded cursor-pointer"
                     />
                   </div>
-                  <p className="text-[11px] text-slate-500 leading-snug">
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug">
                     تصدير نسخة احتياطية (JSON) يومياً كل 24 ساعة وإرسالها تلقائياً إلى قناة #النسخ-الاحتياطي في ديسكورد.
                   </p>
                 </div>
 
-                <div className="bg-white border border-indigo-100 rounded-2xl p-3.5 space-y-2">
+                <div className="bg-white dark:bg-slate-900 border border-indigo-100 dark:border-indigo-900/80 rounded-2xl p-3.5 space-y-2">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-slate-800">التوجيه اللحظي للسجلات (Live Logs)</span>
+                    <span className="text-xs font-bold text-slate-800 dark:text-slate-200">التوجيه اللحظي للسجلات (Live Logs)</span>
                     <input
                       type="checkbox"
                       checked={discordSendLogs === 'true'}
@@ -2954,7 +2954,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
                       className="w-4 h-4 text-indigo-600 rounded cursor-pointer"
                     />
                   </div>
-                  <p className="text-[11px] text-slate-500 leading-snug">
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug">
                     إرسال حركات الإعارة لقناة #سجلات-الإعارة، والكتب لقناة #سجلات-الكتب، وحسابات الطلاب لقناة #سجلات-المستعيرين فور حدوثها.
                   </p>
                 </div>
@@ -2963,30 +2963,30 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
           )}
 
           {/* Database Health & Integrity Check */}
-          <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 sm:p-5 space-y-3">
+          <div className="bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-2xl p-4 sm:p-5 space-y-3">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="flex items-center gap-3">
-                <FileCheck className="w-5 h-5 text-emerald-600 shrink-0" />
+                <FileCheck className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0" />
                 <div>
-                  <strong className="text-xs text-slate-800 block">فحص سلامة وتناسق بيانات النظام (Integrity Health Check)</strong>
-                  <span className="text-[11px] text-slate-500">
+                  <strong className="text-xs text-slate-800 dark:text-slate-200 block">فحص سلامة وتناسق بيانات النظام (Integrity Health Check)</strong>
+                  <span className="text-[11px] text-slate-500 dark:text-slate-400">
                     التحقق التلقائي من عدم وجود كتب مفقودة الباركود أو إعارات معلقة لسجلات قديمة.
                   </span>
                 </div>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
                 <button
                   type="button"
                   onClick={handleRunHealthCheck}
                   disabled={isCheckingHealth}
-                  className="text-xs font-bold text-slate-800 bg-white hover:bg-slate-100 px-3.5 py-1.5 rounded-xl border border-slate-300 transition cursor-pointer shrink-0 shadow-2xs"
+                  className="text-xs font-bold text-slate-800 dark:text-slate-100 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-700 px-3.5 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 transition cursor-pointer shrink-0 shadow-2xs"
                 >
                   {isCheckingHealth ? 'جارٍ الفحص...' : 'تشغيل فحص السلامة الآن'}
                 </button>
                 <button
                   type="button"
                   onClick={handleOpenBackupInspector}
-                  className="text-xs font-bold text-emerald-800 bg-emerald-100 hover:bg-emerald-200 px-3.5 py-1.5 rounded-xl border border-emerald-300 transition cursor-pointer shrink-0"
+                  className="text-xs font-bold text-emerald-800 dark:text-emerald-300 bg-emerald-100 dark:bg-emerald-950/60 hover:bg-emerald-200 dark:hover:bg-emerald-950 px-3.5 py-1.5 rounded-xl border border-emerald-300 dark:border-emerald-800 transition cursor-pointer shrink-0"
                 >
                   عرض سجلات الإعارة في النسخة ↗
                 </button>
@@ -2994,40 +2994,40 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
             </div>
 
             {healthCheckData && (
-              <div className="bg-white rounded-xl p-3 border border-slate-200 text-xs space-y-2 animate-in fade-in">
+              <div className="bg-white dark:bg-slate-900 rounded-xl p-3 border border-slate-200 dark:border-slate-700 text-xs space-y-2 animate-in fade-in">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <span className={`w-2.5 h-2.5 rounded-full ${healthCheckData.healthy ? 'bg-emerald-500' : 'bg-amber-500'}`}></span>
-                    <strong className="text-slate-800">{healthCheckData.status_text}</strong>
+                    <strong className="text-slate-800 dark:text-slate-200">{healthCheckData.status_text}</strong>
                   </div>
-                  <span className="text-[10px] text-slate-400 font-mono">
+                  <span className="text-[10px] text-slate-400 dark:text-slate-500 font-mono">
                     آخر فحص: {new Date(healthCheckData.checked_at).toLocaleTimeString('ar-SA')}
                   </span>
                 </div>
 
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1 border-t border-slate-100 text-[11px]">
-                  <div className="p-2 bg-slate-50 rounded-lg">
-                    <span className="text-slate-400 block text-[10px]">الكتب المفهرسة:</span>
-                    <strong className="text-slate-800">{healthCheckData.counts.books}</strong>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1 border-t border-slate-100 dark:border-slate-800 text-[11px]">
+                  <div className="p-2 bg-slate-50 dark:bg-slate-800 rounded-lg">
+                    <span className="text-slate-400 dark:text-slate-500 block text-[10px]">الكتب المفهرسة:</span>
+                    <strong className="text-slate-800 dark:text-slate-200">{healthCheckData.counts.books}</strong>
                   </div>
-                  <div className="p-2 bg-slate-50 rounded-lg">
-                    <span className="text-slate-400 block text-[10px]">المستعيرون:</span>
-                    <strong className="text-slate-800">{healthCheckData.counts.patrons}</strong>
+                  <div className="p-2 bg-slate-50 dark:bg-slate-800 rounded-lg">
+                    <span className="text-slate-400 dark:text-slate-500 block text-[10px]">المستعيرون:</span>
+                    <strong className="text-slate-800 dark:text-slate-200">{healthCheckData.counts.patrons}</strong>
                   </div>
-                  <div className="p-2 bg-slate-50 rounded-lg">
-                    <span className="text-slate-400 block text-[10px]">الإعارات النشطة:</span>
-                    <strong className="text-emerald-700">{healthCheckData.counts.active_loans}</strong>
+                  <div className="p-2 bg-slate-50 dark:bg-slate-800 rounded-lg">
+                    <span className="text-slate-400 dark:text-slate-500 block text-[10px]">الإعارات النشطة:</span>
+                    <strong className="text-emerald-700 dark:text-emerald-400">{healthCheckData.counts.active_loans}</strong>
                   </div>
-                  <div className="p-2 bg-slate-50 rounded-lg">
-                    <span className="text-slate-400 block text-[10px]">حالة قاعدة البيانات:</span>
-                    <strong className="text-blue-700">{healthCheckData.database.connected ? 'متصلة (MySQL)' : 'تخزين محلي آمن'}</strong>
+                  <div className="p-2 bg-slate-50 dark:bg-slate-800 rounded-lg">
+                    <span className="text-slate-400 dark:text-slate-500 block text-[10px]">حالة قاعدة البيانات:</span>
+                    <strong className="text-blue-700 dark:text-blue-400">{healthCheckData.database.connected ? 'متصلة (MySQL)' : 'تخزين محلي آمن'}</strong>
                   </div>
                 </div>
 
                 {healthCheckData.issues.length > 0 && (
-                  <div className="p-2.5 bg-amber-50 border border-amber-200 rounded-lg space-y-1">
-                    <strong className="text-[11px] text-amber-900 block">الملاحظات المكتشفة:</strong>
-                    <ul className="list-disc list-inside text-[10px] text-amber-800 space-y-0.5">
+                  <div className="p-2.5 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 rounded-lg space-y-1">
+                    <strong className="text-[11px] text-amber-900 dark:text-amber-300 block">الملاحظات المكتشفة:</strong>
+                    <ul className="list-disc list-inside text-[10px] text-amber-800 dark:text-amber-300/90 space-y-0.5">
                       {healthCheckData.issues.map((issue: string, idx: number) => (
                         <li key={idx}>{issue}</li>
                       ))}
@@ -3042,19 +3042,19 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
 
       {/* BACKUP INSPECTOR MODAL */}
       {showBackupModal && backupDataPreview && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 animate-in fade-in">
-          <div className="bg-white rounded-3xl max-w-4xl w-full max-h-[90vh] shadow-2xl flex flex-col border border-slate-200 overflow-hidden">
+        <div className="fixed inset-0 z-50 bg-slate-900/60 dark:bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 animate-in fade-in">
+          <div className="bg-white dark:bg-slate-900 rounded-3xl max-w-4xl w-full max-h-[90vh] shadow-2xl flex flex-col border border-slate-200 dark:border-slate-800 overflow-hidden">
             {/* Modal Header */}
-            <div className="p-5 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+            <div className="p-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50 dark:bg-slate-800/70">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-2xl bg-emerald-600 text-white flex items-center justify-center shadow-xs">
                   <Database className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-sm sm:text-base font-bold text-slate-900">
+                  <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-slate-100">
                     فاحص ومعاين النسخة الاحتياطية الشاملة
                   </h3>
-                  <span className="text-[11px] text-slate-500">
+                  <span className="text-[11px] text-slate-500 dark:text-slate-400">
                     تاريخ التصدير: {new Date(backupDataPreview.export_date || Date.now()).toLocaleString('ar-SA')} • المصدر: {backupDataPreview.exported_by || 'مشرف المكتبة'}
                   </span>
                 </div>
@@ -3063,37 +3063,37 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
               <button
                 type="button"
                 onClick={() => setShowBackupModal(false)}
-                className="w-8 h-8 rounded-xl bg-white border border-slate-200 text-slate-500 hover:text-slate-800 hover:bg-slate-100 flex items-center justify-center transition cursor-pointer"
+                className="w-8 h-8 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-700 flex items-center justify-center transition cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
             {/* Quick Stat Badges */}
-            <div className="bg-white border-b border-slate-100 px-5 py-3 flex flex-wrap items-center gap-2">
-              <span className="text-xs font-bold bg-blue-50 text-blue-800 border border-blue-200 px-3 py-1 rounded-xl">
+            <div className="bg-white dark:bg-slate-900 border-b border-slate-100 dark:border-slate-800 px-5 py-3 flex flex-wrap items-center gap-2">
+              <span className="text-xs font-bold bg-blue-50 dark:bg-blue-950/60 text-blue-800 dark:text-blue-300 border border-blue-200 dark:border-blue-800 px-3 py-1 rounded-xl">
                 📖 سجلات الإعارة: <strong>{backupDataPreview.loans?.length || 0}</strong>
               </span>
-              <span className="text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 px-3 py-1 rounded-xl">
+              <span className="text-xs font-bold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 px-3 py-1 rounded-xl">
                 👥 حسابات المستعيرين: <strong>{backupDataPreview.patrons?.length || backupDataPreview.users?.length || 0}</strong>
               </span>
-              <span className="text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200 px-3 py-1 rounded-xl">
+              <span className="text-xs font-bold bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800 px-3 py-1 rounded-xl">
                 📚 الكتب المشمولة: <strong>{backupDataPreview.books?.length || 0}</strong>
               </span>
-              <span className="text-xs font-bold bg-purple-50 text-purple-800 border border-purple-200 px-3 py-1 rounded-xl">
+              <span className="text-xs font-bold bg-purple-50 dark:bg-purple-950/60 text-purple-800 dark:text-purple-300 border border-purple-200 dark:border-purple-800 px-3 py-1 rounded-xl">
                 📨 الطلبات: <strong>{backupDataPreview.requests?.length || 0}</strong>
               </span>
             </div>
 
             {/* Sub-Tabs Selector inside Modal */}
-            <div className="bg-slate-50/80 px-5 py-2.5 border-b border-slate-200 flex items-center gap-1.5 overflow-x-auto text-xs">
+            <div className="bg-slate-50/80 dark:bg-slate-800/40 px-5 py-2.5 border-b border-slate-200 dark:border-slate-800 flex items-center gap-1.5 overflow-x-auto text-xs">
               <button
                 type="button"
                 onClick={() => setBackupActiveFilter('loans')}
                 className={`px-3 py-1.5 rounded-xl font-bold transition cursor-pointer flex items-center gap-1.5 ${
                   backupActiveFilter === 'loans'
                     ? 'bg-blue-600 text-white shadow-xs'
-                    : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-100'
+                    : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800'
                 }`}
               >
                 <BookOpen className="w-3.5 h-3.5" />
@@ -3106,7 +3106,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
                 className={`px-3 py-1.5 rounded-xl font-bold transition cursor-pointer flex items-center gap-1.5 ${
                   backupActiveFilter === 'patrons'
                     ? 'bg-blue-600 text-white shadow-xs'
-                    : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-100'
+                    : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800'
                 }`}
               >
                 <Users className="w-3.5 h-3.5" />
@@ -3119,7 +3119,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
                 className={`px-3 py-1.5 rounded-xl font-bold transition cursor-pointer flex items-center gap-1.5 ${
                   backupActiveFilter === 'books'
                     ? 'bg-blue-600 text-white shadow-xs'
-                    : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-100'
+                    : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800'
                 }`}
               >
                 <Table className="w-3.5 h-3.5" />
@@ -3132,7 +3132,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
                 className={`px-3 py-1.5 rounded-xl font-bold transition cursor-pointer flex items-center gap-1.5 ${
                   backupActiveFilter === 'json'
                     ? 'bg-blue-600 text-white shadow-xs'
-                    : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-100'
+                    : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800'
                 }`}
               >
                 <FileText className="w-3.5 h-3.5" />
@@ -3145,15 +3145,15 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
               {/* 1. LOANS TAB */}
               {backupActiveFilter === 'loans' && (
                 <div className="space-y-2.5">
-                  <div className="text-xs font-bold text-slate-700 flex items-center justify-between pb-1">
+                  <div className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center justify-between pb-1">
                     <span>قائمة الإعارات المشمولة في النسخة الاحتياطية الحالية:</span>
-                    <span className="text-slate-500 font-normal">
+                    <span className="text-slate-500 dark:text-slate-400 font-normal">
                       تتضمن كافة الحسابات المنشأة من مكتب الإعارة
                     </span>
                   </div>
 
                   {!backupDataPreview.loans || backupDataPreview.loans.length === 0 ? (
-                    <div className="p-8 text-center text-xs text-slate-500 bg-slate-50 rounded-2xl border border-slate-200">
+                    <div className="p-8 text-center text-xs text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-800/60 rounded-2xl border border-slate-200 dark:border-slate-700">
                       لا توجد سجلات إعارة حالياً.
                     </div>
                   ) : (
@@ -3161,59 +3161,59 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
                       {backupDataPreview.loans.map((loan: any) => (
                         <div
                           key={loan.id}
-                          className="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-2xs space-y-2 text-xs"
+                          className="bg-white dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-2xl p-3.5 shadow-2xs space-y-2 text-xs"
                         >
                           <div className="flex items-start justify-between gap-2">
                             <div>
-                              <strong className="text-slate-900 block font-bold">
+                              <strong className="text-slate-900 dark:text-slate-100 block font-bold">
                                 {loan.book_title || 'كتاب بدون عنوان'}
                               </strong>
-                              <span className="text-[11px] text-slate-500">
+                              <span className="text-[11px] text-slate-500 dark:text-slate-400">
                                 باركود: {loan.book_barcode || '—'}
                               </span>
                             </div>
                             <span
                               className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
                                 loan.status === 'active'
-                                  ? 'bg-blue-100 text-blue-800'
+                                  ? 'bg-blue-100 dark:bg-blue-950/60 text-blue-800 dark:text-blue-300'
                                   : loan.status === 'returned'
-                                  ? 'bg-emerald-100 text-emerald-800'
-                                  : 'bg-rose-100 text-rose-800'
+                                  ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300'
+                                  : 'bg-rose-100 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300'
                               }`}
                             >
                               {loan.status === 'active' ? 'إعارة نشطة' : loan.status === 'returned' ? 'مسترجع' : 'متأخر'}
                             </span>
                           </div>
 
-                          <div className="bg-slate-50 rounded-xl p-2.5 space-y-1 text-[11px] text-slate-700">
+                          <div className="bg-slate-50 dark:bg-slate-900/70 rounded-xl p-2.5 space-y-1 text-[11px] text-slate-700 dark:text-slate-300">
                             <div className="flex justify-between">
-                              <span className="text-slate-500">المستعير:</span>
-                              <strong className="text-blue-900">
+                              <span className="text-slate-500 dark:text-slate-400">المستعير:</span>
+                              <strong className="text-blue-900 dark:text-blue-300">
                                 {loan.user_name || loan.user_student_id || `مستعير رقم ${loan.user_id}`}
                               </strong>
                             </div>
                             {loan.user_student_id && (
                               <div className="flex justify-between">
-                                <span className="text-slate-500">السجل / المعرف:</span>
+                                <span className="text-slate-500 dark:text-slate-400">السجل / المعرف:</span>
                                 <span className="font-mono">{loan.user_student_id}</span>
                               </div>
                             )}
                             {loan.user_grade && (
                               <div className="flex justify-between">
-                                <span className="text-slate-500">الصف:</span>
+                                <span className="text-slate-500 dark:text-slate-400">الصف:</span>
                                 <span>{loan.user_grade}</span>
                               </div>
                             )}
-                            <div className="flex justify-between border-t border-slate-200 pt-1">
-                              <span className="text-slate-500">تاريخ الإعارة:</span>
+                            <div className="flex justify-between border-t border-slate-200 dark:border-slate-700 pt-1">
+                              <span className="text-slate-500 dark:text-slate-400">تاريخ الإعارة:</span>
                               <span className="font-mono">{loan.borrow_date || '—'}</span>
                             </div>
                             <div className="flex justify-between">
-                              <span className="text-slate-500">موعد الاستحقاق:</span>
-                              <span className="font-mono text-amber-800 font-bold">{loan.due_date || '—'}</span>
+                              <span className="text-slate-500 dark:text-slate-400">موعد الاستحقاق:</span>
+                              <span className="font-mono text-amber-800 dark:text-amber-400 font-bold">{loan.due_date || '—'}</span>
                             </div>
                             <div className="flex justify-between">
-                              <span className="text-slate-500">النمط:</span>
+                              <span className="text-slate-500 dark:text-slate-400">النمط:</span>
                               <span>{loan.loan_type === 'internal' ? 'داخلية (مطالعة)' : 'خارجية'}</span>
                             </div>
                           </div>
@@ -3227,7 +3227,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
               {/* 2. PATRONS TAB */}
               {backupActiveFilter === 'patrons' && (
                 <div className="space-y-2.5">
-                  <div className="text-xs font-bold text-slate-700 pb-1">
+                  <div className="text-xs font-bold text-slate-700 dark:text-slate-300 pb-1">
                     حسابات المستعيرين المحفوظة في النسخة الاحتياطية ({backupDataPreview.patrons?.length || backupDataPreview.users?.length || 0}):
                   </div>
 
@@ -3235,19 +3235,19 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
                     {(backupDataPreview.patrons || backupDataPreview.users || []).map((p: any) => (
                       <div
                         key={p.id}
-                        className="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-2xs space-y-1.5 text-xs"
+                        className="bg-white dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-2xl p-3.5 shadow-2xs space-y-1.5 text-xs"
                       >
                         <div className="flex items-center justify-between">
-                          <strong className="text-slate-900 font-bold text-sm">
+                          <strong className="text-slate-900 dark:text-slate-100 font-bold text-sm">
                             {p.full_name || p.username}
                           </strong>
-                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200">
                             {p.role === 'teacher' ? 'معلم' : p.role === 'admin' ? 'مشرف عام' : p.role === 'manager' ? 'مسؤول' : 'طالب'}
                           </span>
                         </div>
-                        <div className="text-[11px] text-slate-500 space-y-0.5">
-                          <p>• اسم المستخدم: <span className="font-mono text-slate-800 font-bold">@{p.username}</span></p>
-                          {p.student_id && <p>• السجل المدني: <span className="font-mono text-slate-700">{p.student_id}</span></p>}
+                        <div className="text-[11px] text-slate-500 dark:text-slate-400 space-y-0.5">
+                          <p>• اسم المستخدم: <span className="font-mono text-slate-800 dark:text-slate-200 font-bold">@{p.username}</span></p>
+                          {p.student_id && <p>• السجل المدني: <span className="font-mono text-slate-700 dark:text-slate-300">{p.student_id}</span></p>}
                           {p.grade_section && <p>• الصف والشعبة: {p.grade_section}</p>}
                           {p.phone && <p>• رقم الجوال: <span className="font-mono">{p.phone}</span></p>}
                         </div>
@@ -3260,18 +3260,18 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
               {/* 3. BOOKS TAB */}
               {backupActiveFilter === 'books' && (
                 <div className="space-y-2.5">
-                  <div className="text-xs font-bold text-slate-700 pb-1">
+                  <div className="text-xs font-bold text-slate-700 dark:text-slate-300 pb-1">
                     عناوين الكتب المشمولة ({backupDataPreview.books?.length || 0}):
                   </div>
 
-                  <div className="divide-y divide-slate-100 border border-slate-200 rounded-2xl bg-white overflow-hidden text-xs">
+                  <div className="divide-y divide-slate-100 dark:divide-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl bg-white dark:bg-slate-800/50 overflow-hidden text-xs">
                     {(backupDataPreview.books || []).slice(0, 50).map((b: any) => (
-                      <div key={b.id} className="p-3 flex items-center justify-between gap-3 hover:bg-slate-50">
+                      <div key={b.id} className="p-3 flex items-center justify-between gap-3 hover:bg-slate-50 dark:hover:bg-slate-800">
                         <div>
-                          <strong className="text-slate-900 block font-bold">{b.title}</strong>
-                          <span className="text-[11px] text-slate-500">المؤلف: {b.author || '—'} • التصنيف: {b.category_name || 'عام'}</span>
+                          <strong className="text-slate-900 dark:text-slate-100 block font-bold">{b.title}</strong>
+                          <span className="text-[11px] text-slate-500 dark:text-slate-400">المؤلف: {b.author || '—'} • التصنيف: {b.category_name || 'عام'}</span>
                         </div>
-                        <div className="text-left shrink-0 font-mono text-[11px] text-slate-600">
+                        <div className="text-left shrink-0 font-mono text-[11px] text-slate-600 dark:text-slate-400">
                           {b.barcode || `ID: ${b.id}`}
                         </div>
                       </div>
@@ -3284,18 +3284,18 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
               {backupActiveFilter === 'json' && (
                 <div className="space-y-3">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-slate-700">كود النسخة الاحتياطية بصيغة JSON:</span>
+                    <span className="text-xs font-bold text-slate-700 dark:text-slate-300">كود النسخة الاحتياطية بصيغة JSON:</span>
                     <button
                       type="button"
                       onClick={handleCopyBackupToClipboard}
-                      className="text-xs font-bold bg-slate-800 hover:bg-slate-900 text-white px-3 py-1 rounded-xl flex items-center gap-1.5 transition cursor-pointer"
+                      className="text-xs font-bold bg-slate-800 dark:bg-slate-700 hover:bg-slate-900 dark:hover:bg-slate-600 text-white px-3 py-1 rounded-xl flex items-center gap-1.5 transition cursor-pointer"
                     >
                       {copiedBackupJson ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
                       <span>{copiedBackupJson ? 'تم النسخ ✓' : 'نسخ الكود'}</span>
                     </button>
                   </div>
 
-                  <pre className="bg-slate-900 text-emerald-400 p-4 rounded-2xl text-[11px] font-mono overflow-x-auto max-h-96 select-all border border-slate-800">
+                  <pre className="bg-slate-900 dark:bg-slate-950 text-emerald-400 p-4 rounded-2xl text-[11px] font-mono overflow-x-auto max-h-96 select-all border border-slate-800">
                     {JSON.stringify(backupDataPreview, null, 2)}
                   </pre>
                 </div>
@@ -3303,7 +3303,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
             </div>
 
             {/* Modal Footer Actions */}
-            <div className="p-4 bg-slate-50 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <div className="p-4 bg-slate-50 dark:bg-slate-800/70 border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
               <div className="flex items-center gap-2">
                 <button
                   type="button"
@@ -3318,7 +3318,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
                 <button
                   type="button"
                   onClick={handleCopyBackupToClipboard}
-                  className="bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold px-4 py-2 rounded-xl transition flex items-center gap-1.5 shadow-xs cursor-pointer"
+                  className="bg-slate-800 dark:bg-slate-700 hover:bg-slate-900 dark:hover:bg-slate-600 text-white text-xs font-bold px-4 py-2 rounded-xl transition flex items-center gap-1.5 shadow-xs cursor-pointer"
                 >
                   {copiedBackupJson ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
                   <span>{copiedBackupJson ? 'تم النسخ للحافظة ✓' : 'نسخ للحافظة'}</span>
@@ -3328,7 +3328,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
               <button
                 type="button"
                 onClick={() => setShowBackupModal(false)}
-                className="text-xs font-bold text-slate-600 hover:text-slate-900 px-4 py-2 rounded-xl border border-slate-200 hover:bg-white transition cursor-pointer"
+                className="text-xs font-bold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-white dark:hover:bg-slate-700 transition cursor-pointer"
               >
                 إغلاق المعاينة
               </button>
