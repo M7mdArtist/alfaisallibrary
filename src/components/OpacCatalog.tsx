@@ -268,7 +268,7 @@ export const OpacCatalog: React.FC<OpacCatalogProps> = ({
                 {/* Content */}
                 <div className="p-4 flex-1 flex flex-col justify-between space-y-3">
                   <div>
-                    <h3 className="font-bold text-slate-900 text-sm line-clamp-2 hover:text-blue-600 cursor-pointer" onClick={() => setSelectedBookModal(book)}>
+                    <h3 className="book-title-text font-bold text-slate-900 text-sm line-clamp-2 hover:text-blue-600 cursor-pointer" onClick={() => setSelectedBookModal(book)}>
                       {book.title}
                     </h3>
                     <p className="text-xs text-slate-600 mt-1 flex items-center gap-1">
@@ -363,7 +363,7 @@ export const OpacCatalog: React.FC<OpacCatalogProps> = ({
                 <span className="text-[10px] bg-blue-600 text-white font-mono px-2 py-0.5 rounded">
                   بطاقة فهرسة الكتاب - كوها
                 </span>
-                <h3 className="text-base sm:text-lg font-bold mt-1 text-white">{selectedBookModal.title}</h3>
+                <h3 className="book-title-text text-base sm:text-lg font-bold mt-1 text-white">{selectedBookModal.title}</h3>
                 <p className="text-xs text-slate-300">تأليف: {selectedBookModal.author}</p>
               </div>
               <button

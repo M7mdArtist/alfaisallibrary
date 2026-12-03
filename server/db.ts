@@ -237,7 +237,8 @@ class DatabaseManager {
     discord_channel_system: '',
     discord_channel_backups: '',
     theme_colors_light: '',
-    theme_colors_dark: ''
+    theme_colors_dark: '',
+    site_typography_config: ''
   };
 
   private storageFile = path.join(process.cwd(), 'local-library-db.json');

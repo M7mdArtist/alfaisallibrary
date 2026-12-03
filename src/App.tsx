@@ -20,6 +20,14 @@ import {
   SITE_COLORS_EVENT,
   SiteThemeColorsConfig,
 } from './utils/themeColors';
+import {
+  applyCustomTypography,
+  loadTypographyConfigFromCache,
+  parseTypographyConfigFromSettings,
+  saveTypographyConfigToCache,
+  SITE_TYPOGRAPHY_EVENT,
+  SiteTypographyConfig,
+} from './utils/siteTypography';
 import { saveCatalogOffline, loadCatalogOffline, clearCatalogOffline } from './utils/offlineCatalogStorage';
 import { restoreKioskSession, saveKioskSessionLocally, clearKioskSessionLocally } from './utils/kioskPersistence';
 import {
@@ -60,6 +68,7 @@ import {
 export default function App() {
   const { isDark, toggleTheme, setTheme } = useDarkMode();
   const [themeColorsConfig, setThemeColorsConfig] = useState<SiteThemeColorsConfig>(loadThemeConfigFromCache);
+  const [siteTypographyConfig, setSiteTypographyConfig] = useState<SiteTypographyConfig>(loadTypographyConfigFromCache);
   // View mode: student is primary and default
   const [viewMode, setViewMode] = useState<'student' | 'supervisor'>('student');
   const [supervisorTab, setSupervisorTab] = useState<
@@ -186,6 +195,10 @@ export default function App() {
         const parsedColors = parseThemeConfigFromSettings(settingsData);
         setThemeColorsConfig(parsedColors);
         saveThemeConfigToCache(parsedColors);
+
+        const parsedTypography = parseTypographyConfigFromSettings(settingsData);
+        setSiteTypographyConfig(parsedTypography);
+        saveTypographyConfigToCache(parsedTypography);
       }
 
       if (booksRes.ok && Array.isArray(booksData)) {
@@ -854,11 +867,28 @@ export default function App() {
     return () => window.removeEventListener(SITE_COLORS_EVENT, onColorsChange);
   }, []);
 
+  // Listen for live custom site typography changes from Super Admin Settings
+  useEffect(() => {
+    const onTypographyChange = (e: Event) => {
+      const custom = e as CustomEvent<SiteTypographyConfig>;
+      if (custom.detail) {
+        setSiteTypographyConfig(custom.detail);
+      }
+    };
+    window.addEventListener(SITE_TYPOGRAPHY_EVENT, onTypographyChange);
+    return () => window.removeEventListener(SITE_TYPOGRAPHY_EVENT, onTypographyChange);
+  }, []);
+
   // Apply custom Light/Dark site colors globally whenever theme mode or palette changes
   useEffect(() => {
     const effectiveMode = isSupervisorUser && isDark ? 'dark' : 'light';
     applyCustomSiteTheme(effectiveMode, themeColorsConfig);
   }, [isSupervisorUser, isDark, themeColorsConfig]);
+
+  // Apply custom per-element site fonts globally
+  useEffect(() => {
+    applyCustomTypography(siteTypographyConfig);
+  }, [siteTypographyConfig]);
 
   return (
     <div className="app-page-bg min-h-screen bg-slate-100 dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-sans flex flex-col selection:bg-blue-100 dark:selection:bg-blue-900/50 selection:text-blue-900 dark:selection:text-blue-100 transition-colors duration-200" dir="rtl">

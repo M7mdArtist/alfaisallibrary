@@ -1257,6 +1257,42 @@ async function startServer() {
         return res.status(403).json({ error: 'عذراً، صلاحيات تعديل إعدادات النظام والمكتبة مقصورة حصرياً على المشرف العام فقط.' });
       }
       const payload = { ...(req.body || {}) };
+      if ('site_typography_config' in payload && typeof payload.site_typography_config === 'string' && payload.site_typography_config.trim()) {
+        try {
+          const parsed = JSON.parse(payload.site_typography_config);
+          const cleanName = (val: unknown, fb: string) => {
+            if (typeof val !== 'string') return fb;
+            const c = val.trim().replace(/['";:{}\\/<>()]/g, '').replace(/\s+/g, ' ').slice(0, 80);
+            return c && /^[\p{L}\p{N}\s\-_]+$/u.test(c) ? c : fb;
+          };
+          const cleanUrl = (val: unknown) => {
+            if (typeof val !== 'string' || !val.trim()) return '';
+            try {
+              const u = new URL(val.trim());
+              return u.protocol === 'https:' && u.hostname === 'fonts.googleapis.com' && u.pathname.startsWith('/css') ? u.toString() : '';
+            } catch {
+              return '';
+            }
+          };
+          const cleanTarget = (t: any, isBody: boolean) => ({
+            fontFamily: cleanName(t?.fontFamily, isBody ? 'Cairo' : 'inherit'),
+            weight: ['default', '400', '500', '600', '700', '800'].includes(t?.weight) ? t.weight : 'default',
+            scale: Math.max(0.85, Math.min(1.35, Number.isFinite(Number(t?.scale)) ? Number(t.scale) : 1)),
+          });
+          payload.site_typography_config = JSON.stringify({
+            body: cleanTarget(parsed?.body, true),
+            header: cleanTarget(parsed?.header, false),
+            bookTitle: cleanTarget(parsed?.bookTitle, false),
+            heading: cleanTarget(parsed?.heading, false),
+            button: cleanTarget(parsed?.button, false),
+            input: cleanTarget(parsed?.input, false),
+            customFontName: cleanName(parsed?.customFontName, ''),
+            customFontCssUrl: cleanUrl(parsed?.customFontCssUrl),
+          });
+        } catch {
+          return res.status(400).json({ error: 'تنسيق إعدادات الخطوط غير صالح.' });
+        }
+      }
       const updated = await db.updateSettings(payload, caller);
       if ('discord_bot_token' in payload) {
         syncDiscordGateway(updated.discord_bot_token);

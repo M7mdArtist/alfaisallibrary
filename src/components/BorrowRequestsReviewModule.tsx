@@ -305,7 +305,7 @@ export const BorrowRequestsReviewModule: React.FC<BorrowRequestsReviewModuleProp
                       <span className="text-xs font-mono font-bold text-slate-500 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded">
                         طلب #{req.id}
                       </span>
-                      <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">{req.book_title}</h3>
+                      <h3 className="book-title-text text-base font-bold text-slate-900 dark:text-slate-100">{req.book_title}</h3>
                       <span
                         className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full ${
                           req.status === 'pending'

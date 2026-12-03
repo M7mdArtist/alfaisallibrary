@@ -166,4 +166,164 @@ html.dark[data-theme-border-custom="true"] .dark\:border-slate-700:not(.print-pr
   color: var(--preview-text-muted, #64748b);
 }
 
+/* ============================================================
+   Global Site Custom Typography Engine (Configured by Admin)
+   ============================================================ */
+
+/* Font Picker Preview Samples (Pure CSS, Zero Inline Styles) */
+[data-font-sample="Cairo"] { font-family: 'Cairo', sans-serif; }
+[data-font-sample="Tajawal"] { font-family: 'Tajawal', 'Cairo', sans-serif; }
+[data-font-sample="Almarai"] { font-family: 'Almarai', 'Cairo', sans-serif; }
+[data-font-sample="Readex Pro"] { font-family: 'Readex Pro', 'Cairo', sans-serif; }
+[data-font-sample="IBM Plex Sans Arabic"] { font-family: 'IBM Plex Sans Arabic', 'Cairo', sans-serif; }
+[data-font-sample="Alexandria"] { font-family: 'Alexandria', 'Cairo', sans-serif; }
+[data-font-sample="Noto Sans Arabic"] { font-family: 'Noto Sans Arabic', 'Cairo', sans-serif; }
+[data-font-sample="Rubik"] { font-family: 'Rubik', 'Cairo', sans-serif; }
+[data-font-sample="Changa"] { font-family: 'Changa', 'Cairo', sans-serif; }
+[data-font-sample="El Messiri"] { font-family: 'El Messiri', 'Cairo', sans-serif; }
+[data-font-sample="Amiri"] { font-family: 'Amiri', 'Cairo', serif; }
+[data-font-sample="Noto Naskh Arabic"] { font-family: 'Noto Naskh Arabic', 'Cairo', serif; }
+[data-font-sample="Noto Kufi Arabic"] { font-family: 'Noto Kufi Arabic', 'Cairo', sans-serif; }
+[data-font-sample="Scheherazade New"] { font-family: 'Scheherazade New', 'Cairo', serif; }
+[data-font-sample="Lateef"] { font-family: 'Lateef', 'Cairo', serif; }
+[data-font-sample="Aref Ruqaa"] { font-family: 'Aref Ruqaa', 'Cairo', serif; }
+[data-font-sample="Rakkas"] { font-family: 'Rakkas', 'Cairo', sans-serif; }
+[data-font-sample="Lalezar"] { font-family: 'Lalezar', 'Cairo', sans-serif; }
+[data-font-sample="Marhey"] { font-family: 'Marhey', 'Cairo', sans-serif; }
+
+/* Live Mini Preview Box inside Settings Typography Studio */
+.typo-preview-shell {
+  font-family: var(--typo-preview-body-font, 'Cairo', sans-serif);
+}
+.typo-preview-header,
+.typo-preview-header-title {
+  font-family: var(--typo-preview-header-font, 'Cairo', sans-serif);
+  font-weight: var(--typo-preview-header-weight, 700);
+  font-size: calc(0.875rem * var(--typo-preview-header-scale, 1));
+}
+.typo-preview-book-title {
+  font-family: var(--typo-preview-book-font, 'Cairo', sans-serif);
+  font-weight: var(--typo-preview-book-weight, 700);
+  font-size: calc(0.875rem * var(--typo-preview-book-scale, 1));
+}
+.typo-preview-heading {
+  font-family: var(--typo-preview-heading-font, 'Cairo', sans-serif);
+  font-weight: var(--typo-preview-heading-weight, 800);
+  font-size: calc(1.125rem * var(--typo-preview-heading-scale, 1));
+}
+.typo-preview-body {
+  font-family: var(--typo-preview-body-font, 'Cairo', sans-serif);
+  font-weight: var(--typo-preview-body-weight, 400);
+  font-size: calc(0.75rem * var(--typo-preview-body-scale, 1));
+}
+.typo-preview-button {
+  font-family: var(--typo-preview-button-font, 'Cairo', sans-serif);
+  font-weight: var(--typo-preview-button-weight, 700);
+  font-size: calc(0.75rem * var(--typo-preview-button-scale, 1));
+}
+.typo-preview-input {
+  font-family: var(--typo-preview-input-font, 'Cairo', sans-serif);
+  font-weight: var(--typo-preview-input-weight, 500);
+  font-size: calc(0.75rem * var(--typo-preview-input-scale, 1));
+}
+
+/* 1. Base Body Font & Root Scale */
+html[data-font-body-scale-custom="true"] {
+  font-size: calc(16px * var(--site-scale-body, 1));
+}
+
+html[data-font-body-custom="true"] body,
+html[data-font-body-custom="true"] .font-sans {
+  font-family: var(--site-font-body) !important;
+}
+
+/* Preserve Monospace on Call Numbers, Spine Stickers, and Barcodes */
+.font-mono {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace !important;
+}
+
+/* 2. Header & Top Navbar */
+html[data-font-header-custom="true"] header.site-header,
+html[data-font-header-custom="true"] header.site-header *:not(.font-mono) {
+  font-family: var(--site-font-header) !important;
+}
+html[data-font-header-custom="true"] header.site-header .site-header-title {
+  font-weight: var(--site-weight-header, 700) !important;
+}
+html[data-font-header-scale-custom="true"] header.site-header .site-header-title {
+  font-size: calc(1.125rem * var(--site-scale-header, 1)) !important;
+}
+html[data-font-header-scale-custom="true"] header.site-header .site-header-subtitle {
+  font-size: calc(0.7rem * var(--site-scale-header, 1)) !important;
+}
+
+/* 3. Book Titles */
+html[data-font-book-title-custom="true"] .book-title-text {
+  font-family: var(--site-font-book-title) !important;
+  font-weight: var(--site-weight-book-title, 700) !important;
+}
+html[data-font-book-title-scale-custom="true"] .book-title-text.text-xs {
+  font-size: calc(0.75rem * var(--site-scale-book-title, 1)) !important;
+}
+html[data-font-book-title-scale-custom="true"] .book-title-text.text-sm {
+  font-size: calc(0.875rem * var(--site-scale-book-title, 1)) !important;
+}
+html[data-font-book-title-scale-custom="true"] .book-title-text.text-base {
+  font-size: calc(1rem * var(--site-scale-book-title, 1)) !important;
+}
+html[data-font-book-title-scale-custom="true"] .book-title-text.text-lg {
+  font-size: calc(1.125rem * var(--site-scale-book-title, 1)) !important;
+}
+
+/* 4. Section & Display Headings */
+html[data-font-heading-custom="true"] h1:not(.site-header-title):not(.book-title-text):not(.typo-preview-shell *),
+html[data-font-heading-custom="true"] h2:not(.book-title-text):not(.typo-preview-shell *),
+html[data-font-heading-custom="true"] h3:not(.book-title-text):not(.typo-preview-shell *) {
+  font-family: var(--site-font-heading) !important;
+  font-weight: var(--site-weight-heading, 800) !important;
+}
+html[data-font-heading-scale-custom="true"] h2:not(.book-title-text):not(.typo-preview-shell *).text-2xl {
+  font-size: calc(1.5rem * var(--site-scale-heading, 1)) !important;
+}
+html[data-font-heading-scale-custom="true"] h2:not(.book-title-text):not(.typo-preview-shell *).text-lg {
+  font-size: calc(1.125rem * var(--site-scale-heading, 1)) !important;
+}
+html[data-font-heading-scale-custom="true"] h3:not(.book-title-text):not(.typo-preview-shell *).text-sm {
+  font-size: calc(0.875rem * var(--site-scale-heading, 1)) !important;
+}
+html[data-font-heading-scale-custom="true"] h3:not(.book-title-text):not(.typo-preview-shell *).text-base {
+  font-size: calc(1rem * var(--site-scale-heading, 1)) !important;
+}
+
+/* 5. Buttons */
+html[data-font-button-custom="true"] button:not(.typo-preview-shell *):not([data-font-sample]):not(.font-mono) {
+  font-family: var(--site-font-button) !important;
+  font-weight: var(--site-weight-button, 700) !important;
+}
+html[data-font-button-scale-custom="true"] button:not(.typo-preview-shell *):not([data-font-sample]).text-xs {
+  font-size: calc(0.75rem * var(--site-scale-button, 1)) !important;
+}
+html[data-font-button-scale-custom="true"] button:not(.typo-preview-shell *):not([data-font-sample]).text-sm {
+  font-size: calc(0.875rem * var(--site-scale-button, 1)) !important;
+}
+html[data-font-button-scale-custom="true"] button:not(.typo-preview-shell *):not([data-font-sample]).text-\[11px\] {
+  font-size: calc(11px * var(--site-scale-button, 1)) !important;
+}
+
+/* 6. Inputs, Search Boxes & Selects */
+html[data-font-input-custom="true"] input:not(.typo-preview-shell *):not(.font-mono),
+html[data-font-input-custom="true"] select:not(.typo-preview-shell *),
+html[data-font-input-custom="true"] textarea:not(.typo-preview-shell *) {
+  font-family: var(--site-font-input) !important;
+  font-weight: var(--site-weight-input, 500) !important;
+}
+html[data-font-input-scale-custom="true"] input:not(.typo-preview-shell *).text-xs,
+html[data-font-input-scale-custom="true"] select:not(.typo-preview-shell *).text-xs,
+html[data-font-input-scale-custom="true"] textarea:not(.typo-preview-shell *).text-xs {
+  font-size: calc(0.75rem * var(--site-scale-input, 1)) !important;
+}
+html[data-font-input-scale-custom="true"] input:not(.typo-preview-shell *).text-base {
+  font-size: calc(1rem * var(--site-scale-input, 1)) !important;
+}
+
 

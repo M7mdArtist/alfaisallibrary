@@ -61,6 +61,7 @@ import {
 import { User as UserType } from '../types';
 import { getStoredAuthHeaders } from '../utils/authInterceptor';
 import { ThemeColorsCustomizer } from './ThemeColorsCustomizer';
+import { TypographyCustomizer } from './TypographyCustomizer';
 import {
   ThemeColorPalette,
   DEFAULT_LIGHT_PALETTE,
@@ -71,6 +72,14 @@ import {
   SITE_COLORS_EVENT,
   SiteThemeColorsConfig,
 } from '../utils/themeColors';
+import {
+  SiteTypographyConfig,
+  DEFAULT_TYPOGRAPHY_CONFIG,
+  parseTypographyConfigFromSettings,
+  saveTypographyConfigToCache,
+  loadTypographyConfigFromCache,
+  SITE_TYPOGRAPHY_EVENT,
+} from '../utils/siteTypography';
 
 interface SettingsModuleProps {
   currentUser: UserType | null;
@@ -79,7 +88,7 @@ interface SettingsModuleProps {
 
 export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onRefreshData }) => {
   const [activeSubTab, setActiveSubTab] = useState<
-    'circulation' | 'branding' | 'colors' | 'portal_control' | 'student_settings' | 'registration' | 'schedule' | 'overdue' | 'templates' | 'labels' | 'backup'
+    'circulation' | 'branding' | 'colors' | 'typography' | 'portal_control' | 'student_settings' | 'registration' | 'schedule' | 'overdue' | 'templates' | 'labels' | 'backup'
   >('circulation');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -164,6 +173,34 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
     } else {
       const saved = loadThemeConfigFromCache();
       broadcastLiveColors(saved.light, saved.dark);
+    }
+  };
+
+  // 2c. Full Site Per-Element Typography (Super Admin Only)
+  const [siteTypography, setSiteTypography] = useState<SiteTypographyConfig>(() => loadTypographyConfigFromCache());
+  const [liveTypographyPreview, setLiveTypographyPreview] = useState(true);
+
+  const broadcastLiveTypography = (next: SiteTypographyConfig) => {
+    window.dispatchEvent(
+      new CustomEvent<SiteTypographyConfig>(SITE_TYPOGRAPHY_EVENT, {
+        detail: next,
+      })
+    );
+  };
+
+  const handleTypographyChange = (next: SiteTypographyConfig) => {
+    setSiteTypography(next);
+    if (liveTypographyPreview) {
+      broadcastLiveTypography(next);
+    }
+  };
+
+  const handleToggleLiveTypographyPreview = (enabled: boolean) => {
+    setLiveTypographyPreview(enabled);
+    if (enabled) {
+      broadcastLiveTypography(siteTypography);
+    } else {
+      broadcastLiveTypography(loadTypographyConfigFromCache());
     }
   };
 
@@ -423,6 +460,9 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
         if (data.theme_colors_dark !== undefined) {
           setThemeColorsDark(parsePaletteSetting(data.theme_colors_dark, DEFAULT_DARK_PALETTE));
         }
+        if (data.site_typography_config !== undefined) {
+          setSiteTypography(parseTypographyConfigFromSettings(data));
+        }
 
         if (data.portal_allow_card_print !== undefined) setPortalAllowCardPrint(String(data.portal_allow_card_print));
         if (data.portal_allow_ratings !== undefined) setPortalAllowRatings(String(data.portal_allow_ratings));
@@ -626,6 +666,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
         ? {
             theme_colors_light: JSON.stringify(themeColorsLight),
             theme_colors_dark: JSON.stringify(themeColorsDark),
+            site_typography_config: JSON.stringify(siteTypography),
           }
         : {}),
     };
@@ -650,6 +691,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
 
       if (currentUser?.role === 'admin') {
         saveThemeConfigToCache({ light: themeColorsLight, dark: themeColorsDark });
+        saveTypographyConfigToCache(siteTypography);
         setTimeout(() => fetchDiscordGatewayStatus(), 1200);
       }
       setSaveSuccess(true);
@@ -1051,6 +1093,11 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
       if (liveColorPreview) {
         broadcastLiveColors(defLight, defDark);
       }
+      const defTypo = { ...DEFAULT_TYPOGRAPHY_CONFIG };
+      setSiteTypography(defTypo);
+      if (liveTypographyPreview) {
+        broadcastLiveTypography(defTypo);
+      }
     }
   };
 
@@ -1196,21 +1243,36 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
         </button>
 
         {currentUser?.role === 'admin' && (
-          <button
-            id="settings-subtab-colors"
-            onClick={() => setActiveSubTab('colors')}
-            className={`flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-bold transition whitespace-nowrap cursor-pointer ${
-              activeSubTab === 'colors'
-                ? 'bg-blue-600 text-white shadow-xs'
-                : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
-            }`}
-          >
-            <Sparkles className="w-4 h-4" />
-            <span>ألوان الموقع (فاتح/داكن)</span>
-            <span className="text-[10px] bg-indigo-500 text-white px-1.5 py-0.5 rounded-full font-black">
-              المشرف العام
-            </span>
-          </button>
+          <>
+            <button
+              id="settings-subtab-colors"
+              onClick={() => setActiveSubTab('colors')}
+              className={`flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-bold transition whitespace-nowrap cursor-pointer ${
+                activeSubTab === 'colors'
+                  ? 'bg-blue-600 text-white shadow-xs'
+                  : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
+              }`}
+            >
+              <Sparkles className="w-4 h-4" />
+              <span>ألوان الموقع (فاتح/داكن)</span>
+              <span className="text-[10px] bg-indigo-500 text-white px-1.5 py-0.5 rounded-full font-black">
+                المشرف العام
+              </span>
+            </button>
+
+            <button
+              id="settings-subtab-typography"
+              onClick={() => setActiveSubTab('typography')}
+              className={`flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-bold transition whitespace-nowrap cursor-pointer ${
+                activeSubTab === 'typography'
+                  ? 'bg-blue-600 text-white shadow-xs'
+                  : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
+              }`}
+            >
+              <FileText className="w-4 h-4" />
+              <span>خطوط الموقع والتخصيص</span>
+            </button>
+          </>
         )}
 
         <button
@@ -1662,6 +1724,18 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
           onChangeDark={handleDarkPaletteChange}
           livePreviewEnabled={liveColorPreview}
           onToggleLivePreview={handleToggleLiveColorPreview}
+          onSaveAll={() => handleSaveSettings()}
+          saving={saving}
+        />
+      )}
+
+      {/* SUB-TAB 2C: Per-Element Typography & Fonts Customizer (Super Admin Only) */}
+      {activeSubTab === 'typography' && currentUser?.role === 'admin' && (
+        <TypographyCustomizer
+          config={siteTypography}
+          onChange={handleTypographyChange}
+          livePreviewEnabled={liveTypographyPreview}
+          onToggleLivePreview={handleToggleLiveTypographyPreview}
           onSaveAll={() => handleSaveSettings()}
           saving={saving}
         />

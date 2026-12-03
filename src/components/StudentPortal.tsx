@@ -677,12 +677,12 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
       {/* Main Content Area */}
       <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6">
         {/* CENTERED LARGE SEARCH ENGINE ("محرك البحث في المنتصف وكبير") */}
-        <section className="pt-8 sm:pt-12 pb-6 sm:pb-8 text-center max-w-3xl mx-auto">
-          <div className="mb-3 flex justify-center">
+        <section className="pt-6 sm:pt-9 pb-6 sm:pb-8 text-center max-w-3xl mx-auto">
+          <div className="mb-4 flex justify-center">
             <img
               src="/logo.png"
               alt="شعار مكتبة ثانوية الفيصل"
-              className="w-20 h-20 sm:w-24 sm:h-24 object-contain rounded-2xl bg-white p-1.5 shadow-sm border border-slate-200/80"
+              className="w-40 h-40 sm:w-48 sm:h-48 md:w-56 md:h-56 object-contain rounded-3xl bg-white p-2.5 sm:p-3 shadow-sm border border-slate-200/80"
             />
           </div>
           <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-slate-50 tracking-tight mb-2">
@@ -939,7 +939,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                       <span className="text-[10px] font-bold text-blue-600 dark:text-blue-400 block">
                         {book.category_name}
                       </span>
-                      <h4 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100 leading-snug line-clamp-1">
+                      <h4 className="book-title-text text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100 leading-snug line-clamp-1">
                         {book.title}
                       </h4>
                       <p className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-1">المؤلف: {book.author}</p>
@@ -1044,7 +1044,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                       </span>
                     )}
                     <div className="flex-1 min-w-0">
-                      <strong className="text-slate-900 dark:text-slate-100 block truncate">{book.title}</strong>
+                      <strong className="book-title-text text-xs sm:text-sm text-slate-900 dark:text-slate-100 block truncate">{book.title}</strong>
                       <span className="text-[11px] text-slate-400 dark:text-slate-400 block truncate">
                         {book.author} · {book.category_name}
                       </span>
@@ -1208,7 +1208,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                     <span className="text-[11px] font-bold text-blue-600 dark:text-blue-400 block">
                       {book.category_name}
                     </span>
-                    <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 leading-snug line-clamp-2">
+                    <h3 className="book-title-text text-sm font-bold text-slate-900 dark:text-slate-100 leading-snug line-clamp-2">
                       {book.title}
                     </h3>
                     <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-1">المؤلف: {book.author}</p>
@@ -1503,7 +1503,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                             </div>
                           )}
                           <div className="space-y-1">
-                            <h4 className="text-sm font-bold text-slate-900 dark:text-slate-100">{req.book_title}</h4>
+                            <h4 className="book-title-text text-sm font-bold text-slate-900 dark:text-slate-100">{req.book_title}</h4>
                             <div className="flex items-center gap-1.5 flex-wrap">
                               <span className="text-[11px] text-slate-500 dark:text-slate-400">
                                 تاريخ التقديم: {new Date(req.request_date).toLocaleDateString('ar-SA')}
@@ -1586,7 +1586,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                         >
                           <div className="flex items-start justify-between gap-2">
                             <div>
-                              <h4 className="text-sm font-bold text-slate-900 dark:text-slate-100">{loan.book_title}</h4>
+                              <h4 className="book-title-text text-sm font-bold text-slate-900 dark:text-slate-100">{loan.book_title}</h4>
                               <div className="mt-1">
                                 {loan.loan_type === 'internal' ? (
                                   <span className="inline-flex items-center gap-1 bg-amber-100 dark:bg-amber-950/60 text-amber-900 dark:text-amber-200 border border-amber-300 dark:border-amber-800/70 text-[10px] font-bold px-2 py-0.5 rounded-full">
@@ -1662,7 +1662,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                             </div>
                           )}
                           <div className="min-w-0 space-y-1">
-                            <h4 className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">{book.title}</h4>
+                            <h4 className="book-title-text text-sm font-bold text-slate-900 dark:text-slate-100 truncate">{book.title}</h4>
                             <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
                               {book.author} {book.category_name ? `• ${book.category_name}` : ''}
                             </p>
@@ -1741,7 +1741,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                             </div>
                           )}
                           <div className="min-w-0 space-y-1">
-                            <h4 className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">{book.title}</h4>
+                            <h4 className="book-title-text text-sm font-bold text-slate-900 dark:text-slate-100 truncate">{book.title}</h4>
                             <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
                               {book.author} {book.category_name ? `• ${book.category_name}` : ''}
                             </p>
@@ -1944,7 +1944,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                   <span className="text-[11px] sm:text-xs font-bold text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/60 px-2 py-0.5 rounded inline-block">
                     {selectedBookModal.category_name}
                   </span>
-                  <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-slate-100 leading-snug">{selectedBookModal.title}</h3>
+                  <h3 className="book-title-text text-sm sm:text-base font-bold text-slate-900 dark:text-slate-100 leading-snug">{selectedBookModal.title}</h3>
                   <p className="text-xs text-slate-600 dark:text-slate-300">المؤلف: {selectedBookModal.author}</p>
                   <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400">
                     {selectedBookModal.publisher ? `الناشر: ${selectedBookModal.publisher} ` : ''}

@@ -1061,7 +1061,7 @@ export const CatalogingModule: React.FC<CatalogingModuleProps> = ({
                     </div>
                   )}
                   <div className="min-w-0 flex-1">
-                    <p className="font-bold text-slate-900 dark:text-slate-100 text-xs leading-snug line-clamp-2">{b.title}</p>
+                    <p className="book-title-text font-bold text-slate-900 dark:text-slate-100 text-xs leading-snug line-clamp-2">{b.title}</p>
                     <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">{b.author}</p>
                     <div className="flex flex-wrap items-center gap-1.5 mt-2">
                       {b.category_name && (
@@ -1181,7 +1181,7 @@ export const CatalogingModule: React.FC<CatalogingModuleProps> = ({
                         </div>
                       )}
                       <div>
-                        <p className="font-bold text-slate-900 dark:text-slate-100">{b.title}</p>
+                        <p className="book-title-text font-bold text-slate-900 dark:text-slate-100 text-xs">{b.title}</p>
                         <p className="text-[11px] text-slate-500 dark:text-slate-400">{b.author}</p>
                       </div>
                     </div>

@@ -2229,7 +2229,7 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <p className="font-bold text-slate-900 dark:text-slate-100 text-xs leading-snug line-clamp-2">{loan.book_title}</p>
+                        <p className="book-title-text font-bold text-slate-900 dark:text-slate-100 text-xs leading-snug line-clamp-2">{loan.book_title}</p>
                         <div className="flex items-center gap-1.5 flex-wrap mt-1">
                           <span className="text-[10px] text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-950/60 px-1.5 py-0.5 rounded font-mono">
                             إعارة #{loan.id}
@@ -2339,7 +2339,7 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
                     return (
                       <tr key={loan.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/50 transition">
                         <td className="py-3 px-3">
-                          <p className="font-bold text-slate-900 dark:text-slate-100">{loan.book_title}</p>
+                          <p className="book-title-text font-bold text-slate-900 dark:text-slate-100 text-xs">{loan.book_title}</p>
                           <span className="text-[11px] text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-950/60 px-1.5 py-0.5 rounded font-mono">
                             إعارة #{loan.id}
                           </span>
