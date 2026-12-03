@@ -1,4 +1,4 @@
-export type FontTargetKey = 'body' | 'header' | 'bookTitle' | 'heading' | 'button' | 'input';
+export type FontTargetKey = 'body' | 'brandTitle' | 'header' | 'bookTitle' | 'heading' | 'button' | 'input';
 
 export type FontWeightOption = 'default' | '400' | '500' | '600' | '700' | '800';
 
@@ -10,6 +10,7 @@ export interface FontTargetSetting {
 
 export interface SiteTypographyConfig {
   body: FontTargetSetting;
+  brandTitle: FontTargetSetting;
   header: FontTargetSetting;
   bookTitle: FontTargetSetting;
   heading: FontTargetSetting;
@@ -217,6 +218,7 @@ export const DEFAULT_FONT_TARGET_INHERIT: FontTargetSetting = {
 
 export const DEFAULT_TYPOGRAPHY_CONFIG: SiteTypographyConfig = {
   body: { ...DEFAULT_FONT_TARGET_BODY },
+  brandTitle: { ...DEFAULT_FONT_TARGET_INHERIT },
   header: { ...DEFAULT_FONT_TARGET_INHERIT },
   bookTitle: { ...DEFAULT_FONT_TARGET_INHERIT },
   heading: { ...DEFAULT_FONT_TARGET_INHERIT },
@@ -240,6 +242,7 @@ export const TYPOGRAPHY_PRESETS: TypographyPresetItem[] = [
     description: 'خط القاهرة الموحد والمتوازن لجميع أجزاء الموقع',
     config: {
       body: { fontFamily: 'Cairo', weight: 'default', scale: 1 },
+      brandTitle: { fontFamily: 'inherit', weight: 'default', scale: 1 },
       header: { fontFamily: 'inherit', weight: 'default', scale: 1 },
       bookTitle: { fontFamily: 'inherit', weight: 'default', scale: 1 },
       heading: { fontFamily: 'inherit', weight: 'default', scale: 1 },
@@ -250,10 +253,11 @@ export const TYPOGRAPHY_PRESETS: TypographyPresetItem[] = [
   {
     id: 'heritage-library',
     label: 'المكتبة الأدبية التراثية',
-    description: 'عناوين الكتب بخط الأميري النسخي، الهيدر بالكوفي، والنصوص بتجول',
+    description: 'عناوين الكتب بخط الأميري النسخي، الشعار بالكوفي، والنصوص بتجول',
     config: {
       body: { fontFamily: 'Tajawal', weight: 'default', scale: 1 },
-      header: { fontFamily: 'Noto Kufi Arabic', weight: '700', scale: 1 },
+      brandTitle: { fontFamily: 'Noto Kufi Arabic', weight: '700', scale: 1.05 },
+      header: { fontFamily: 'Tajawal', weight: '600', scale: 1 },
       bookTitle: { fontFamily: 'Amiri', weight: '700', scale: 1.1 },
       heading: { fontFamily: 'El Messiri', weight: '700', scale: 1.05 },
       button: { fontFamily: 'Tajawal', weight: '700', scale: 1 },
@@ -263,10 +267,11 @@ export const TYPOGRAPHY_PRESETS: TypographyPresetItem[] = [
   {
     id: 'academic-modern',
     label: 'الأكاديمي المؤسسي الحديث',
-    description: 'IBM Plex للنصوص والأزرار، والإسكندرية للهيدر وعناوين الكتب',
+    description: 'IBM Plex للنصوص والأزرار، والإسكندرية للشعار وعناوين الكتب',
     config: {
       body: { fontFamily: 'IBM Plex Sans Arabic', weight: 'default', scale: 1 },
-      header: { fontFamily: 'Alexandria', weight: '700', scale: 1 },
+      brandTitle: { fontFamily: 'Alexandria', weight: '800', scale: 1.05 },
+      header: { fontFamily: 'IBM Plex Sans Arabic', weight: '600', scale: 1 },
       bookTitle: { fontFamily: 'Alexandria', weight: '700', scale: 1.05 },
       heading: { fontFamily: 'Alexandria', weight: '800', scale: 1.05 },
       button: { fontFamily: 'IBM Plex Sans Arabic', weight: '600', scale: 1 },
@@ -276,12 +281,13 @@ export const TYPOGRAPHY_PRESETS: TypographyPresetItem[] = [
   {
     id: 'artistic-calligraphy',
     label: 'الخط العربي المميز',
-    description: 'عنوان الترحيب بخط الرقعة، الكتب بنوتو نسخ، والنصوص بالمراعي',
+    description: 'اسم «مكتبة ثانوية الفيصل» بخط الرقعة، الكتب بنوتو نسخ، والنصوص بالمراعي',
     config: {
       body: { fontFamily: 'Almarai', weight: 'default', scale: 1 },
-      header: { fontFamily: 'El Messiri', weight: '700', scale: 1.05 },
+      brandTitle: { fontFamily: 'Aref Ruqaa', weight: '700', scale: 1.15 },
+      header: { fontFamily: 'Almarai', weight: '700', scale: 1 },
       bookTitle: { fontFamily: 'Noto Naskh Arabic', weight: '700', scale: 1.1 },
-      heading: { fontFamily: 'Aref Ruqaa', weight: '700', scale: 1.15 },
+      heading: { fontFamily: 'El Messiri', weight: '700', scale: 1.1 },
       button: { fontFamily: 'Almarai', weight: '700', scale: 1 },
       input: { fontFamily: 'Almarai', weight: 'default', scale: 1 },
     },
@@ -349,6 +355,7 @@ export function sanitizeTypographyConfig(raw: unknown): SiteTypographyConfig {
   const obj = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
   return {
     body: sanitizeTargetSetting(obj.body, true),
+    brandTitle: sanitizeTargetSetting(obj.brandTitle, false),
     header: sanitizeTargetSetting(obj.header, false),
     bookTitle: sanitizeTargetSetting(obj.bookTitle, false),
     heading: sanitizeTargetSetting(obj.heading, false),
@@ -428,6 +435,7 @@ function syncActiveGoogleFonts(config: SiteTypographyConfig) {
 
   const familiesNeeded = new Set<string>([
     config.body.fontFamily,
+    config.brandTitle.fontFamily,
     config.header.fontFamily,
     config.bookTitle.fontFamily,
     config.heading.fontFamily,
@@ -497,6 +505,7 @@ export function applyCustomTypography(rawConfig: SiteTypographyConfig) {
   const isBodyFontCustom = config.body.fontFamily !== 'Cairo' || config.body.weight !== 'default';
   const isBodyScaleCustom = Math.abs(config.body.scale - 1) > 0.001;
   setToggleAttr(root, 'data-font-body-custom', isBodyFontCustom);
+  setToggleAttr(root, 'data-font-body-weight-custom', config.body.weight !== 'default');
   setToggleAttr(root, 'data-font-body-scale-custom', isBodyScaleCustom);
   root.style.setProperty('--site-scale-body', String(config.body.scale));
   if (config.body.weight !== 'default') {
@@ -513,6 +522,14 @@ export function applyCustomTypography(rawConfig: SiteTypographyConfig) {
     attr: string;
     scaleAttr: string;
   }> = [
+    {
+      key: 'brandTitle',
+      cssVar: '--site-font-brand-title',
+      weightVar: '--site-weight-brand-title',
+      scaleVar: '--site-scale-brand-title',
+      attr: 'data-font-brand-title-custom',
+      scaleAttr: 'data-font-brand-title-scale-custom',
+    },
     {
       key: 'header',
       cssVar: '--site-font-header',
@@ -557,11 +574,13 @@ export function applyCustomTypography(rawConfig: SiteTypographyConfig) {
 
   targets.forEach((t) => {
     const targetCfg = config[t.key];
+    const inheritFallback = t.key === 'brandTitle' ? 'var(--site-font-header)' : 'var(--site-font-body)';
     const resolvedStack =
-      targetCfg.fontFamily === 'inherit' ? 'var(--site-font-body)' : buildFontStack(targetCfg.fontFamily);
+      targetCfg.fontFamily === 'inherit' ? inheritFallback : buildFontStack(targetCfg.fontFamily);
     root.style.setProperty(t.cssVar, resolvedStack);
 
-    const hasCustomFamily = targetCfg.fontFamily !== 'inherit' || isBodyFontCustom;
+    const hasCustomFamily =
+      targetCfg.fontFamily !== 'inherit' || (t.key !== 'brandTitle' && isBodyFontCustom);
     const hasCustomWeight = targetCfg.weight !== 'default';
     const hasCustomScale = Math.abs(targetCfg.scale - 1) > 0.001;
 
@@ -581,7 +600,12 @@ export function getTargetDisplayFontStack(
   config: SiteTypographyConfig,
   target: FontTargetKey
 ): string {
-  const family =
-    config[target].fontFamily === 'inherit' ? config.body.fontFamily : config[target].fontFamily;
+  let family = config[target].fontFamily;
+  if (family === 'inherit') {
+    family =
+      target === 'brandTitle' && config.header.fontFamily !== 'inherit'
+        ? config.header.fontFamily
+        : config.body.fontFamily;
+  }
   return buildFontStack(family);
 }

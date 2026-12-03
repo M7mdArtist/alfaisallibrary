@@ -22,6 +22,7 @@ export interface DBUser {
   status: 'active' | 'suspended';
   login_enabled?: boolean;
   is_search_only?: boolean;
+  is_teacher?: boolean;
   created_at: string;
 }
 
@@ -70,6 +71,8 @@ export interface DBBorrowRecord {
   user_student_id?: string;
   user_phone?: string;
   user_grade?: string;
+  user_role?: string;
+  user_is_teacher?: boolean;
   borrow_date: string;
   due_date: string;
   return_date?: string | null;
@@ -95,6 +98,8 @@ export interface DBBorrowRequest {
   user_name: string;
   user_student_id: string;
   user_grade: string;
+  user_role?: string;
+  user_is_teacher?: boolean;
   user_phone?: string;
   request_date: string;
   status: 'pending' | 'approved' | 'rejected' | 'completed';
@@ -320,7 +325,7 @@ class DatabaseManager {
       if (stats.mtimeMs > this.lastLoadedTime) {
         const raw = fs.readFileSync(this.storageFile, 'utf-8');
         const data = JSON.parse(raw);
-        this.localUsers = data.users || [];
+        this.localUsers = (data.users || []).map((u: any) => this.normalizeUser(u));
         this.localBooks = sortBooksByShelfLocation(data.books || []);
         this.localCategories = data.categories || [];
         this.localLoans = data.loans || [];
@@ -344,7 +349,7 @@ class DatabaseManager {
         // Check if data contains old placeholder usernames or missing requests
         const hasLegacyNames = (data.users || []).some((u: any) => u.username === 'sultan2024' || u.full_name?.includes('القحطاني'));
         if (!hasLegacyNames && data.requests) {
-          this.localUsers = data.users || [];
+          this.localUsers = (data.users || []).map((u: any) => this.normalizeUser(u));
           this.localBooks = sortBooksByShelfLocation(data.books || []);
           // Load supervisor-defined categories, ignoring any legacy hardcoded dewey categories
           const rawCats = data.categories || [];
@@ -384,6 +389,35 @@ class DatabaseManager {
     this.localLogs = [];
     this.localSavedBooks = [];
     this.saveLocalStore();
+  }
+
+  private isTeacherAccount(u?: { role?: string; is_teacher?: any } | null): boolean {
+    return Boolean(u && (u.role === 'teacher' || Boolean(u.is_teacher)));
+  }
+
+  private getBorrowerRoleLabel(u?: { role?: string; is_teacher?: any } | null): string {
+    if (!u) return 'طالب';
+    const isTeacher = Boolean(u.is_teacher);
+    if (u.role === 'student') return isTeacher ? 'معلم' : 'طالب';
+    if (u.role === 'teacher') return 'معلم';
+    if (u.role === 'manager') return isTeacher ? 'مسؤول مكتبة · معلم' : 'مسؤول مكتبة';
+    if (u.role === 'librarian') return isTeacher ? 'أمين مكتبة · معلم' : 'أمين مكتبة';
+    if (u.role === 'admin') return isTeacher ? 'مشرف عام · معلم' : 'مشرف عام';
+    return isTeacher ? 'معلم' : (u.role || 'طالب');
+  }
+
+  private normalizeUser(row: any): DBUser {
+    const isTeacher = row?.role === 'teacher' || (Boolean(row?.is_teacher) && row?.role !== 'student');
+    const isSearchOnly = row?.role === 'search_only' || Boolean(row?.is_search_only);
+    const loginEnabled = row?.login_enabled === undefined || row?.login_enabled === null ? true : Boolean(row.login_enabled);
+    const cleanGrade = isTeacher ? '' : (row?.grade_section || '');
+    return {
+      ...row,
+      is_teacher: isTeacher,
+      is_search_only: isSearchOnly,
+      login_enabled: loginEnabled,
+      grade_section: cleanGrade,
+    };
   }
 
   getUserSync(idOrUsername: number | string): DBUser | null {
@@ -649,6 +683,9 @@ class DatabaseManager {
         try {
           await this.pool.query("ALTER TABLE users ADD COLUMN login_enabled TINYINT(1) NOT NULL DEFAULT 1");
         } catch (_) {}
+        try {
+          await this.pool.query("ALTER TABLE users ADD COLUMN is_teacher TINYINT(1) NOT NULL DEFAULT 0");
+        } catch (_) {}
       }
 
       // Ensure user_saved_books table exists for favorites & read_later lists
@@ -687,6 +724,27 @@ class DatabaseManager {
           ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
         `);
       } catch (_) {}
+
+      // Ensure site_settings table exists for global typography, colors & library policies
+      try {
+        await this.pool.query(`
+          CREATE TABLE IF NOT EXISTS site_settings (
+            setting_key VARCHAR(120) PRIMARY KEY,
+            setting_value LONGTEXT NOT NULL,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+          ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+        `);
+        const [settingRows] = await this.pool.query<any[]>('SELECT setting_key, setting_value FROM site_settings');
+        if (Array.isArray(settingRows) && settingRows.length > 0) {
+          const loaded: Record<string, string> = {};
+          for (const r of settingRows) {
+            if (r?.setting_key) {
+              loaded[String(r.setting_key)] = r.setting_value !== null && r.setting_value !== undefined ? String(r.setting_value) : '';
+            }
+          }
+          this.localSettings = { ...this.localSettings, ...loaded };
+        }
+      } catch (_) {}
     } catch (e) {
       console.error('[DB] Error verifying MySQL tables:', e);
     }
@@ -707,18 +765,35 @@ class DatabaseManager {
     await this.init();
     if (this.dbType === 'mysql' && this.pool) {
       const [rows] = await this.pool.query<any[]>('SELECT * FROM users WHERE username = ? LIMIT 1', [username]);
-      return rows[0] || null;
+      return rows[0] ? this.normalizeUser(rows[0]) : null;
     }
-    return this.localUsers.find((u) => u.username.toLowerCase() === username.toLowerCase()) || null;
+    const found = this.localUsers.find((u) => u.username.toLowerCase() === username.toLowerCase());
+    return found ? this.normalizeUser(found) : null;
+  }
+
+  async getUserByExactStudentId(studentId: string): Promise<DBUser | null> {
+    await this.init();
+    const clean = studentId.trim().toLowerCase();
+    if (!clean) return null;
+    if (this.dbType === 'mysql' && this.pool) {
+      const [rows] = await this.pool.query<any[]>(
+        'SELECT * FROM users WHERE LOWER(student_id) = ? LIMIT 1',
+        [clean]
+      );
+      return rows[0] ? this.normalizeUser(rows[0]) : null;
+    }
+    const found = this.localUsers.find((u) => u.student_id && u.student_id.trim().toLowerCase() === clean);
+    return found ? this.normalizeUser(found) : null;
   }
 
   async getUserById(id: number): Promise<DBUser | null> {
     await this.init();
     if (this.dbType === 'mysql' && this.pool) {
       const [rows] = await this.pool.query<any[]>('SELECT * FROM users WHERE id = ? LIMIT 1', [id]);
-      return rows[0] || null;
+      return rows[0] ? this.normalizeUser(rows[0]) : null;
     }
-    return this.localUsers.find((u) => u.id === id) || null;
+    const found = this.localUsers.find((u) => u.id === id);
+    return found ? this.normalizeUser(found) : null;
   }
 
   async getUserByBarcodeOrStudentId(identifier: string): Promise<DBUser | null> {
@@ -732,9 +807,9 @@ class DatabaseManager {
         `SELECT * FROM users WHERE LOWER(student_id) = ? OR LOWER(barcode) = ? OR LOWER(username) = ? OR LOWER(full_name) = ? OR phone = ? OR REPLACE(REPLACE(phone, "-", ""), " ", "") = ? ${isNum ? 'OR id = ?' : ''} LIMIT 1`,
         isNum ? [cleanId, cleanId, cleanId, cleanId, cleanId, digitsOnly || cleanId, Number(cleanId)] : [cleanId, cleanId, cleanId, cleanId, cleanId, digitsOnly || cleanId]
       );
-      return rows[0] || null;
+      return rows[0] ? this.normalizeUser(rows[0]) : null;
     }
-    return (
+    const found =
       this.localUsers.find(
         (u) =>
           (u.student_id && u.student_id.toLowerCase() === cleanId) ||
@@ -746,8 +821,8 @@ class DatabaseManager {
             u.phone.trim().toLowerCase() === cleanId ||
             (digitsOnly.length >= 7 && u.phone.replace(/[^0-9]/g, '').endsWith(digitsOnly.slice(-9)))
           ))
-      ) || null
-    );
+      ) || null;
+    return found ? this.normalizeUser(found) : null;
   }
 
   async createUser(
@@ -755,27 +830,37 @@ class DatabaseManager {
     callerInfo?: { name?: string; role?: any; id?: number }
   ): Promise<DBUser> {
     await this.init();
-    const barcode = data.barcode || (data.role === 'student' ? `PATRON-${data.student_id || Math.floor(100000 + Math.random() * 900000)}` : `STAFF-${Math.floor(1000 + Math.random() * 9000)}`);
+    const cleanStudentId = typeof data.student_id === 'string' ? data.student_id.trim() : '';
+    const barcode = data.barcode || (data.role === 'student' ? `PATRON-${cleanStudentId || Math.floor(100000 + Math.random() * 900000)}` : `STAFF-${Math.floor(1000 + Math.random() * 9000)}`);
     const maxLimit = data.max_borrow_limit || (data.role === 'student' ? 3 : 10);
     const createdAt = new Date().toISOString();
+
+    const finalRole = data.role || 'student';
+    const isTeacher = finalRole === 'teacher' || (Boolean(data.is_teacher) && finalRole !== 'student');
+    const cleanGradeSection = isTeacher ? '' : (data.grade_section || '');
+    const loginEnabledVal = data.login_enabled !== undefined ? Boolean(data.login_enabled) : true;
+    const isSearchOnlyVal = data.is_search_only !== undefined ? Boolean(data.is_search_only) : false;
 
     let createdUser: DBUser;
     if (this.dbType === 'mysql' && this.pool) {
       const [res]: any = await this.pool.query(
-        `INSERT INTO users (username, password_hash, full_name, role, student_id, grade_section, phone, email, barcode, max_borrow_limit, status)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO users (username, password_hash, full_name, role, student_id, grade_section, phone, email, barcode, max_borrow_limit, status, login_enabled, is_search_only, is_teacher)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           data.username,
           data.password_hash,
           data.full_name,
-          data.role || 'student',
-          data.student_id || null,
-          data.grade_section || null,
+          finalRole,
+          cleanStudentId || null,
+          cleanGradeSection || null,
           data.phone || null,
           data.email || null,
           barcode,
           maxLimit,
-          data.status || 'active'
+          data.status || 'active',
+          loginEnabledVal ? 1 : 0,
+          isSearchOnlyVal ? 1 : 0,
+          isTeacher ? 1 : 0
         ]
       );
       createdUser = (await this.getUserById(res.insertId))!;
@@ -786,16 +871,17 @@ class DatabaseManager {
         username: data.username!,
         password_hash: data.password_hash!,
         full_name: data.full_name!,
-        role: data.role || 'student',
-        student_id: data.student_id,
-        grade_section: data.grade_section,
+        role: finalRole,
+        student_id: cleanStudentId || undefined,
+        grade_section: cleanGradeSection,
         phone: data.phone,
         email: data.email,
         barcode,
         max_borrow_limit: maxLimit,
         status: data.status || 'active',
-        login_enabled: data.login_enabled !== undefined ? data.login_enabled : true,
-        is_search_only: data.is_search_only !== undefined ? Boolean(data.is_search_only) : false,
+        login_enabled: loginEnabledVal,
+        is_search_only: isSearchOnlyVal,
+        is_teacher: isTeacher,
         created_at: createdAt
       };
       this.localUsers.push(newUser);
@@ -803,6 +889,7 @@ class DatabaseManager {
       createdUser = newUser;
     }
 
+    const roleLabel = this.getBorrowerRoleLabel(createdUser);
     this.addLog({
       action_type: 'user_created',
       actor_id: callerInfo?.id,
@@ -814,9 +901,10 @@ class DatabaseManager {
       details: {
         borrower_name: createdUser.full_name,
         borrower_id: createdUser.student_id,
-        borrower_role: createdUser.role === 'student' ? 'طالب' : createdUser.role === 'teacher' ? 'معلم' : createdUser.role,
+        borrower_role: roleLabel,
         borrower_phone: createdUser.phone,
-        summary: `تم إنشاء حساب مستخدم جديد "${createdUser.full_name}" برتبة (${createdUser.role === 'admin' ? 'مشرف عام' : createdUser.role === 'manager' ? 'مسؤول مكتبة' : createdUser.role === 'librarian' ? 'أمين مكتبة' : createdUser.role === 'teacher' ? 'معلم' : 'طالب'}) بواسطة (${callerInfo?.name || 'مسؤول المكتبة'}).`
+        borrower_grade: isTeacher ? undefined : createdUser.grade_section,
+        summary: `تم إنشاء حساب مستخدم جديد "${createdUser.full_name}" برتبة (${roleLabel}) بواسطة (${callerInfo?.name || 'مسؤول المكتبة'}).`
       }
     }).catch(() => {});
 
@@ -847,9 +935,9 @@ class DatabaseManager {
     let usersList: DBUser[] = [];
     if (this.dbType === 'mysql' && this.pool) {
       const [rows] = await this.pool.query<any[]>('SELECT * FROM users ORDER BY id DESC');
-      usersList = rows;
+      usersList = rows.map((r) => this.normalizeUser(r));
     } else {
-      usersList = [...this.localUsers].reverse();
+      usersList = [...this.localUsers].reverse().map((u) => this.normalizeUser(u));
     }
 
     // Strict stealth isolation:
@@ -953,13 +1041,29 @@ class DatabaseManager {
       }
     }
 
-    // Check unique student_id if changing
-    if (data.student_id && data.student_id !== existing.student_id) {
-      const userWithId = await this.getUserByBarcodeOrStudentId(data.student_id);
+    // Check unique student_id if changing to a non-empty value
+    const normalizedStudentId = data.student_id !== undefined ? String(data.student_id).trim() : undefined;
+    if (normalizedStudentId && normalizedStudentId.toLowerCase() !== (existing.student_id || '').trim().toLowerCase()) {
+      const userWithId = await this.getUserByExactStudentId(normalizedStudentId);
       if (userWithId && userWithId.id !== id) {
-        return { success: false, error: 'الرقم الأكاديمي مسجل بالفعل لحساب آخر' };
+        return { success: false, error: 'السجل المدني / الرقم الأكاديمي مسجل بالفعل لحساب آخر' };
       }
     }
+
+    // Determine next role, is_teacher, and ensure teachers never keep a student grade_section
+    const nextRole = data.role !== undefined ? data.role : existing.role;
+    let nextIsTeacher: boolean;
+    if (nextRole === 'teacher') {
+      nextIsTeacher = true;
+    } else if (nextRole === 'student') {
+      nextIsTeacher = false;
+    } else {
+      nextIsTeacher = data.is_teacher !== undefined ? Boolean(data.is_teacher) : Boolean(existing.is_teacher);
+    }
+
+    const effectiveGradeSection = (nextRole === 'teacher' || nextIsTeacher)
+      ? ''
+      : (data.grade_section !== undefined ? data.grade_section : existing.grade_section);
 
     let updatedUser: DBUser | undefined;
     if (this.dbType === 'mysql' && this.pool) {
@@ -968,8 +1072,11 @@ class DatabaseManager {
 
       if (data.full_name !== undefined) { updates.push('full_name = ?'); params.push(data.full_name); }
       if (data.username !== undefined) { updates.push('username = ?'); params.push(data.username); }
-      if (data.student_id !== undefined) { updates.push('student_id = ?'); params.push(data.student_id); }
-      if (data.grade_section !== undefined) { updates.push('grade_section = ?'); params.push(data.grade_section); }
+      if (normalizedStudentId !== undefined) { updates.push('student_id = ?'); params.push(normalizedStudentId || null); }
+      if (data.grade_section !== undefined || nextRole === 'teacher' || nextIsTeacher) {
+        updates.push('grade_section = ?');
+        params.push(effectiveGradeSection || null);
+      }
       if (data.phone !== undefined) { updates.push('phone = ?'); params.push(data.phone); }
       if (data.email !== undefined) { updates.push('email = ?'); params.push(data.email); }
       if (data.role !== undefined) { updates.push('role = ?'); params.push(data.role); }
@@ -977,7 +1084,10 @@ class DatabaseManager {
       if (data.password_hash !== undefined) { updates.push('password_hash = ?'); params.push(data.password_hash); }
       if (data.barcode !== undefined) { updates.push('barcode = ?'); params.push(data.barcode); }
       if (data.max_borrow_limit !== undefined) { updates.push('max_borrow_limit = ?'); params.push(data.max_borrow_limit); }
-      if (data.is_search_only !== undefined) { updates.push('is_search_only = ?'); params.push(Boolean(data.is_search_only)); }
+      if (data.login_enabled !== undefined) { updates.push('login_enabled = ?'); params.push(data.login_enabled ? 1 : 0); }
+      if (data.is_search_only !== undefined) { updates.push('is_search_only = ?'); params.push(data.is_search_only ? 1 : 0); }
+      updates.push('is_teacher = ?');
+      params.push(nextIsTeacher ? 1 : 0);
 
       if (updates.length > 0) {
         params.push(id);
@@ -992,11 +1102,16 @@ class DatabaseManager {
 
       if (data.full_name !== undefined) user.full_name = data.full_name;
       if (data.username !== undefined) user.username = data.username;
-      if (data.student_id !== undefined) user.student_id = data.student_id;
-      if (data.grade_section !== undefined) user.grade_section = data.grade_section;
+      if (normalizedStudentId !== undefined) user.student_id = normalizedStudentId || undefined;
+      if (nextRole === 'teacher' || nextIsTeacher) {
+        user.grade_section = '';
+      } else if (data.grade_section !== undefined) {
+        user.grade_section = data.grade_section;
+      }
       if (data.phone !== undefined) user.phone = data.phone;
       if (data.email !== undefined) user.email = data.email;
       if (data.role !== undefined) user.role = data.role;
+      user.is_teacher = nextIsTeacher;
       if (data.status !== undefined) user.status = data.status;
       if (data.password_hash !== undefined) user.password_hash = data.password_hash;
       if (data.barcode !== undefined) user.barcode = data.barcode;
@@ -1005,10 +1120,11 @@ class DatabaseManager {
       if (data.is_search_only !== undefined) user.is_search_only = Boolean(data.is_search_only);
 
       this.saveLocalStore();
-      updatedUser = user;
+      updatedUser = this.normalizeUser(user);
     }
 
     if (updatedUser) {
+      const updatedRoleLabel = this.getBorrowerRoleLabel(updatedUser);
       this.addLog({
         action_type: 'user_updated',
         actor_id: callerInfo?.id,
@@ -1020,7 +1136,9 @@ class DatabaseManager {
         details: {
           borrower_name: updatedUser.full_name,
           borrower_id: updatedUser.student_id,
-          summary: `تم تحديث بيانات المستخدم "${updatedUser.full_name}" (${updatedUser.role}${updatedUser.is_search_only ? ' - حساب بحث فقط' : ''}) بواسطة (${callerInfo?.name || 'مسؤول المكتبة'}).`
+          borrower_role: updatedRoleLabel,
+          borrower_grade: this.isTeacherAccount(updatedUser) ? undefined : updatedUser.grade_section,
+          summary: `تم تحديث بيانات المستخدم "${updatedUser.full_name}" (${updatedRoleLabel}${updatedUser.is_search_only ? ' - حساب بحث فقط' : ''}) بواسطة (${callerInfo?.name || 'مسؤول المكتبة'}).`
         }
       }).catch(() => {});
     }
@@ -2072,10 +2190,13 @@ class DatabaseManager {
     const borrowDateStr = today.toISOString().split('T')[0];
     const dueDateStr = dueDate.toISOString().split('T')[0];
     const loanTypeLabel = loanType === 'internal' ? 'استعارة داخلية (قاعة المكتبة)' : 'استعارة خارجية (للمنزل)';
+    const patronIsTeacher = this.isTeacherAccount(patron);
+    const patronGrade = patronIsTeacher ? '' : (patron.grade_section || '');
+    const patronRoleLabel = this.getBorrowerRoleLabel(patron);
     const successMsg =
       loanType === 'internal'
-        ? `تم تسجيل الاستعارة الداخلية لكتاب "${book.title}" للطالب "${patron.full_name}" بنجاح (مطالعة داخل قاعة المكتبة لليوم نفسه).`
-        : `تمت إعارة كتاب "${book.title}" للطالب "${patron.full_name}" بنجاح (استعارة خارجية حتى ${dueDateStr}).`;
+        ? `تم تسجيل الاستعارة الداخلية لكتاب "${book.title}" للمستعير "${patron.full_name}" بنجاح (مطالعة داخل قاعة المكتبة لليوم نفسه).`
+        : `تمت إعارة كتاب "${book.title}" للمستعير "${patron.full_name}" بنجاح (استعارة خارجية حتى ${dueDateStr}).`;
 
     if (this.dbType === 'mysql' && this.pool) {
       const [res]: any = await this.pool.query(
@@ -2098,7 +2219,9 @@ class DatabaseManager {
         user_name: patron.full_name,
         user_student_id: patron.student_id,
         user_phone: patron.phone || patronPhone || '',
-        user_grade: patron.grade_section,
+        user_grade: patronGrade,
+        user_role: patron.role,
+        user_is_teacher: patronIsTeacher,
         borrow_date: borrowDateStr,
         due_date: dueDateStr,
         status: 'active',
@@ -2121,9 +2244,9 @@ class DatabaseManager {
             loan_type_label: loanTypeLabel,
             borrower_name: patron.full_name,
             borrower_id: patron.student_id || patron.id,
-            borrower_role: patron.role === 'student' ? 'طالب' : patron.role === 'teacher' ? 'معلم' : patron.role,
+            borrower_role: patronRoleLabel,
             borrower_phone: patron.phone || patronPhone,
-            borrower_grade: patron.grade_section,
+            borrower_grade: patronGrade || undefined,
             lender_name: processedBy,
             lender_role: callerRole,
             book_title: book.title,
@@ -2154,7 +2277,9 @@ class DatabaseManager {
       user_name: patron.full_name,
       user_student_id: patron.student_id,
       user_phone: patron.phone || patronPhone || '',
-      user_grade: patron.grade_section,
+      user_grade: patronGrade,
+      user_role: patron.role,
+      user_is_teacher: patronIsTeacher,
       borrow_date: borrowDateStr,
       due_date: dueDateStr,
       return_date: null,
@@ -2180,9 +2305,9 @@ class DatabaseManager {
           loan_type_label: loanTypeLabel,
           borrower_name: patron.full_name,
           borrower_id: patron.student_id || patron.id,
-          borrower_role: patron.role === 'student' ? 'طالب' : patron.role === 'teacher' ? 'معلم' : patron.role,
+          borrower_role: patronRoleLabel,
           borrower_phone: patron.phone || patronPhone,
-          borrower_grade: patron.grade_section,
+          borrower_grade: patronGrade || undefined,
           lender_name: processedBy,
           lender_role: callerRole,
           book_title: book.title,
@@ -2407,7 +2532,8 @@ class DatabaseManager {
       const [rows] = await this.pool.query<any[]>(
         `SELECT br.*, 
                 b.title as book_title, b.barcode as book_barcode, b.author as book_author,
-                u.full_name as user_name, u.student_id as user_student_id, u.grade_section as user_grade
+                u.full_name as user_name, u.student_id as user_student_id, u.grade_section as user_grade,
+                u.role as user_role, u.is_teacher as user_is_teacher
          FROM borrow_records br
          JOIN books b ON br.book_id = b.id
          JOIN users u ON br.user_id = u.id
@@ -2416,8 +2542,11 @@ class DatabaseManager {
       );
       return rows.map((r) => {
         const isOverdue = r.due_date < todayStr;
+        const userIsTeacher = r.user_role === 'teacher' || Boolean(r.user_is_teacher);
         return {
           ...r,
+          user_is_teacher: userIsTeacher,
+          user_grade: userIsTeacher || r.user_role !== 'student' ? '' : (r.user_grade || ''),
           status: isOverdue ? 'overdue' : r.status
         };
       });
@@ -2427,8 +2556,14 @@ class DatabaseManager {
       .filter((l) => l.status === 'active' || l.status === 'renewed' || l.status === 'overdue')
       .map((l) => {
         const isOverdue = l.due_date < todayStr;
+        const user = this.localUsers.find((u) => u.id === l.user_id);
+        const userRole = user?.role || l.user_role;
+        const userIsTeacher = userRole === 'teacher' || Boolean(user?.is_teacher ?? l.user_is_teacher);
         return {
           ...l,
+          user_role: userRole,
+          user_is_teacher: userIsTeacher,
+          user_grade: userIsTeacher || (userRole && userRole !== 'student') ? '' : (user?.grade_section ?? l.user_grade ?? ''),
           status: isOverdue ? 'overdue' : l.status
         };
       });
@@ -2440,7 +2575,8 @@ class DatabaseManager {
       const [rows] = await this.pool.query<any[]>(
         `SELECT br.*, 
                 b.title as book_title, b.barcode as book_barcode, b.author as book_author,
-                u.full_name as user_name, u.student_id as user_student_id, u.grade_section as user_grade
+                u.full_name as user_name, u.student_id as user_student_id, u.grade_section as user_grade,
+                u.role as user_role, u.is_teacher as user_is_teacher
          FROM borrow_records br
          JOIN books b ON br.book_id = b.id
          JOIN users u ON br.user_id = u.id
@@ -2448,9 +2584,26 @@ class DatabaseManager {
          ORDER BY br.id DESC`,
         [userId]
       );
-      return rows;
+      return rows.map((r) => {
+        const userIsTeacher = r.user_role === 'teacher' || Boolean(r.user_is_teacher);
+        return {
+          ...r,
+          user_is_teacher: userIsTeacher,
+          user_grade: userIsTeacher || r.user_role !== 'student' ? '' : (r.user_grade || ''),
+        };
+      });
     }
-    return this.localLoans.filter((l) => l.user_id === userId);
+    const user = this.localUsers.find((u) => u.id === userId);
+    const userRole = user?.role;
+    const userIsTeacher = this.isTeacherAccount(user);
+    return this.localLoans
+      .filter((l) => l.user_id === userId)
+      .map((l) => ({
+        ...l,
+        user_role: userRole || l.user_role,
+        user_is_teacher: userIsTeacher || Boolean(l.user_is_teacher),
+        user_grade: userIsTeacher || (userRole && userRole !== 'student') ? '' : (user?.grade_section ?? l.user_grade ?? ''),
+      }));
   }
 
   async getAllLoansHistory(limit = 100): Promise<DBBorrowRecord[]> {
@@ -2463,7 +2616,9 @@ class DatabaseManager {
                 COALESCE(b.author, br.book_author, '') as book_author,
                 COALESCE(u.full_name, br.user_name, 'مستعير') as user_name, 
                 COALESCE(u.student_id, br.user_student_id, '') as user_student_id, 
-                COALESCE(u.grade_section, br.user_grade, '') as user_grade
+                COALESCE(u.grade_section, br.user_grade, '') as user_grade,
+                u.role as user_role,
+                u.is_teacher as user_is_teacher
          FROM borrow_records br
          LEFT JOIN books b ON br.book_id = b.id
          LEFT JOIN users u ON br.user_id = u.id
@@ -2471,16 +2626,27 @@ class DatabaseManager {
          LIMIT ?`,
         [limit]
       );
-      return rows;
+      return rows.map((r) => {
+        const userIsTeacher = r.user_role === 'teacher' || Boolean(r.user_is_teacher);
+        return {
+          ...r,
+          user_is_teacher: userIsTeacher,
+          user_grade: userIsTeacher || (r.user_role && r.user_role !== 'student') ? '' : (r.user_grade || ''),
+        };
+      });
     }
     return this.localLoans.slice(0, limit).map((loan) => {
       const user = this.localUsers.find((u) => u.id === loan.user_id || (u.student_id && u.student_id === loan.user_student_id));
       const book = this.localBooks.find((b) => b.id === loan.book_id || (b.barcode && b.barcode === loan.book_barcode));
+      const userRole = user?.role || loan.user_role;
+      const userIsTeacher = userRole === 'teacher' || Boolean(user?.is_teacher ?? loan.user_is_teacher);
       return {
         ...loan,
         user_name: loan.user_name || user?.full_name || 'مستعير',
         user_student_id: loan.user_student_id || user?.student_id || '',
-        user_grade: loan.user_grade || user?.grade_section || '',
+        user_role: userRole,
+        user_is_teacher: userIsTeacher,
+        user_grade: userIsTeacher || (userRole && userRole !== 'student') ? '' : (user?.grade_section || loan.user_grade || ''),
         user_phone: loan.user_phone || user?.phone || '',
         book_title: loan.book_title || book?.title || 'كتاب',
         book_barcode: loan.book_barcode || book?.barcode || '',
@@ -2499,22 +2665,35 @@ class DatabaseManager {
                 COALESCE(b.author, br.book_author, '') as book_author,
                 COALESCE(u.full_name, br.user_name, 'مستعير') as user_name, 
                 COALESCE(u.student_id, br.user_student_id, '') as user_student_id, 
-                COALESCE(u.grade_section, br.user_grade, '') as user_grade
+                COALESCE(u.grade_section, br.user_grade, '') as user_grade,
+                u.role as user_role,
+                u.is_teacher as user_is_teacher
          FROM borrow_records br
          LEFT JOIN books b ON br.book_id = b.id
          LEFT JOIN users u ON br.user_id = u.id
          ORDER BY br.id DESC`
       );
-      return rows;
+      return rows.map((r) => {
+        const userIsTeacher = r.user_role === 'teacher' || Boolean(r.user_is_teacher);
+        return {
+          ...r,
+          user_is_teacher: userIsTeacher,
+          user_grade: userIsTeacher || (r.user_role && r.user_role !== 'student') ? '' : (r.user_grade || ''),
+        };
+      });
     }
     return this.localLoans.map((loan) => {
       const user = this.localUsers.find((u) => u.id === loan.user_id || (u.student_id && u.student_id === loan.user_student_id));
       const book = this.localBooks.find((b) => b.id === loan.book_id || (b.barcode && b.barcode === loan.book_barcode));
+      const userRole = user?.role || loan.user_role;
+      const userIsTeacher = userRole === 'teacher' || Boolean(user?.is_teacher ?? loan.user_is_teacher);
       return {
         ...loan,
         user_name: loan.user_name || user?.full_name || 'مستعير',
         user_student_id: loan.user_student_id || user?.student_id || '',
-        user_grade: loan.user_grade || user?.grade_section || '',
+        user_role: userRole,
+        user_is_teacher: userIsTeacher,
+        user_grade: userIsTeacher || (userRole && userRole !== 'student') ? '' : (user?.grade_section || loan.user_grade || ''),
         user_phone: loan.user_phone || user?.phone || '',
         book_title: loan.book_title || book?.title || 'كتاب',
         book_barcode: loan.book_barcode || book?.barcode || '',
@@ -2617,6 +2796,10 @@ class DatabaseManager {
     }
 
     const finalLoanType = data.loan_type === 'internal' ? 'internal' : 'external';
+    const userIsTeacher = this.isTeacherAccount(user);
+    const cleanUserGrade = userIsTeacher || user.role !== 'student' ? '' : (user.grade_section || '');
+    const borrowerRoleLabel = this.getBorrowerRoleLabel(user);
+
     const newReq: DBBorrowRequest = {
       id: this.localRequests.length > 0 ? Math.max(...this.localRequests.map((r) => r.id)) + 1 : 1,
       book_id: book.id,
@@ -2631,7 +2814,9 @@ class DatabaseManager {
       user_id: user.id,
       user_name: user.full_name,
       user_student_id: user.student_id || providedCivil || '',
-      user_grade: user.grade_section || '',
+      user_grade: cleanUserGrade,
+      user_role: user.role,
+      user_is_teacher: userIsTeacher,
       user_phone: user.phone || providedPhone || '',
       request_date: new Date().toISOString(),
       status: 'pending',
@@ -2656,9 +2841,9 @@ class DatabaseManager {
         loan_type_label: finalLoanType === 'internal' ? 'استعارة داخلية (قاعة المكتبة)' : 'استعارة خارجية',
         borrower_name: user.full_name,
         borrower_id: user.student_id || user.id,
-        borrower_role: user.role === 'student' ? 'طالب' : user.role === 'teacher' ? 'معلم' : user.role,
+        borrower_role: borrowerRoleLabel,
         borrower_phone: providedPhone,
-        borrower_grade: user.grade_section,
+        borrower_grade: cleanUserGrade || undefined,
         book_title: book.title,
         book_barcode: book.barcode,
         book_shelf: book.shelf_location,
@@ -2679,8 +2864,14 @@ class DatabaseManager {
     }
     return list.map((r) => {
       const book = this.localBooks.find((b) => b.id === r.book_id || b.barcode === r.book_barcode);
+      const user = this.localUsers.find((u) => u.id === r.user_id);
+      const userRole = user?.role || r.user_role;
+      const userIsTeacher = userRole === 'teacher' || Boolean(user?.is_teacher ?? r.user_is_teacher);
       return {
         ...r,
+        user_role: userRole,
+        user_is_teacher: userIsTeacher,
+        user_grade: userIsTeacher || (userRole && userRole !== 'student') ? '' : (user?.grade_section ?? r.user_grade ?? ''),
         available_copies: book ? book.available_copies : (r.available_copies ?? 0),
         total_copies: book ? book.total_copies : (r.total_copies ?? 1),
         shelf_location: book ? book.shelf_location : r.shelf_location,
@@ -2690,12 +2881,18 @@ class DatabaseManager {
 
   async getStudentBorrowRequests(userId: number): Promise<DBBorrowRequest[]> {
     await this.init();
+    const user = this.localUsers.find((u) => u.id === userId);
+    const userRole = user?.role;
+    const userIsTeacher = this.isTeacherAccount(user);
     return this.localRequests
       .filter((r) => r.user_id === userId)
       .map((r) => {
         const book = this.localBooks.find((b) => b.id === r.book_id || b.barcode === r.book_barcode);
         return {
           ...r,
+          user_role: userRole || r.user_role,
+          user_is_teacher: userIsTeacher || Boolean(r.user_is_teacher),
+          user_grade: userIsTeacher || (userRole && userRole !== 'student') ? '' : (user?.grade_section ?? r.user_grade ?? ''),
           available_copies: book ? book.available_copies : (r.available_copies ?? 0),
           total_copies: book ? book.total_copies : (r.total_copies ?? 1),
           shelf_location: book ? book.shelf_location : r.shelf_location,
@@ -2748,8 +2945,12 @@ class DatabaseManager {
     req.processed_at = new Date().toISOString();
     this.saveLocalStore();
 
-    // Log request approval with full details requested by user:
-    // (من المستعير، من المعير، ايش الكتاب، متى انشئ طلب الاستعارة، متى تم قبول طلب الاستعارة)
+    const borrowerUser = await this.getUserById(req.user_id);
+    const borrowerRoleLabel = this.getBorrowerRoleLabel(borrowerUser);
+    const borrowerGrade = this.isTeacherAccount(borrowerUser) || (borrowerUser && borrowerUser.role !== 'student')
+      ? undefined
+      : (borrowerUser?.grade_section || req.user_grade || undefined);
+
     this.addLog({
       action_type: 'borrow_request_approved',
       actor_id: callerId,
@@ -2763,9 +2964,9 @@ class DatabaseManager {
         loan_type_label: finalLoanType === 'internal' ? 'استعارة داخلية (قاعة المكتبة)' : 'استعارة خارجية',
         borrower_name: req.user_name,
         borrower_id: req.user_student_id || req.user_id,
-        borrower_role: 'طالب',
+        borrower_role: borrowerRoleLabel,
         borrower_phone: req.user_phone,
-        borrower_grade: req.user_grade,
+        borrower_grade: borrowerGrade,
         lender_name: processedBy,
         lender_role: callerRole,
         book_title: book.title,
@@ -2776,7 +2977,7 @@ class DatabaseManager {
         request_approved_at: req.processed_at,
         loan_days: finalDays,
         due_date: loanResult.record?.due_date,
-        summary: `قام المعير (${processedBy}) باعتماد وقبول طلب ال${finalLoanType === 'internal' ? 'استعارة الداخلية (قاعة المكتبة)' : 'استعارة الخارجية'} لكتاب "${book.title}" للطالب "${req.user_name}". تاريخ إنشاء الطلب: ${req.request_date.split('T')[0]} وتاريخ الاعتماد: ${req.processed_at.split('T')[0]}.`
+        summary: `قام المعير (${processedBy}) باعتماد وقبول طلب ال${finalLoanType === 'internal' ? 'استعارة الداخلية (قاعة المكتبة)' : 'استعارة الخارجية'} لكتاب "${book.title}" للمستعير "${req.user_name}". تاريخ إنشاء الطلب: ${req.request_date.split('T')[0]} وتاريخ الاعتماد: ${req.processed_at.split('T')[0]}.`
       }
     }).catch(() => {});
 
@@ -2799,6 +3000,12 @@ class DatabaseManager {
     req.processed_at = new Date().toISOString();
     this.saveLocalStore();
 
+    const borrowerUser = await this.getUserById(req.user_id);
+    const borrowerRoleLabel = this.getBorrowerRoleLabel(borrowerUser);
+    const borrowerGrade = this.isTeacherAccount(borrowerUser) || (borrowerUser && borrowerUser.role !== 'student')
+      ? undefined
+      : (borrowerUser?.grade_section || req.user_grade || undefined);
+
     this.addLog({
       action_type: 'borrow_request_rejected',
       actor_id: callerId,
@@ -2810,9 +3017,9 @@ class DatabaseManager {
       details: {
         borrower_name: req.user_name,
         borrower_id: req.user_student_id || req.user_id,
-        borrower_role: 'طالب',
+        borrower_role: borrowerRoleLabel,
         borrower_phone: req.user_phone,
-        borrower_grade: req.user_grade,
+        borrower_grade: borrowerGrade,
         lender_name: processedBy,
         lender_role: callerRole,
         book_title: req.book_title,
@@ -2820,7 +3027,7 @@ class DatabaseManager {
         request_created_at: req.request_date,
         request_rejected_at: req.processed_at,
         rejection_reason: req.reject_reason,
-        summary: `رفض المعير (${processedBy}) طلب استعارة كتاب "${req.book_title}" للطالب "${req.user_name}". السبب: ${req.reject_reason}`
+        summary: `رفض المعير (${processedBy}) طلب استعارة كتاب "${req.book_title}" للمستعير "${req.user_name}". السبب: ${req.reject_reason}`
       }
     }).catch(() => {});
 
@@ -2830,7 +3037,7 @@ class DatabaseManager {
   // --- Supervisor Alerts (خانة تنبيهات المشرف للإشعارات المهمة) ---
   async getSupervisorAlerts() {
     await this.init();
-    const pendingRequests = this.localRequests.filter((r) => r.status === 'pending');
+    const pendingRequests = await this.getBorrowRequests('pending');
     const activeLoans = await this.getActiveLoans();
     const todayStr = new Date().toISOString().split('T')[0];
     const overdueLoans = activeLoans.filter((l) => l.due_date < todayStr || l.status === 'overdue');
@@ -2851,12 +3058,14 @@ class DatabaseManager {
 
     // 1. Pending Borrow Requests (عاجل للمشرف)
     for (const req of pendingRequests) {
+      const roleWord = req.user_is_teacher || req.user_role === 'teacher' ? 'المعلم' : req.user_role === 'manager' ? 'مسؤول المكتبة' : 'الطالب';
+      const gradePart = req.user_grade ? ` (${req.user_grade})` : '';
       alerts.push({
         id: `req-${req.id}`,
         type: 'borrow_request',
         severity: 'urgent',
         title: `طلب استعارة جديد ينتظر المراجعة والاعتماد (#${req.id})`,
-        message: `الطالب: ${req.user_name} (الصف: ${req.user_grade}) طلب استعارة كتاب: "${req.book_title}"`,
+        message: `${roleWord}: ${req.user_name}${gradePart} طلب استعارة كتاب: "${req.book_title}"`,
         timestamp: req.request_date,
         metadata: req
       });
@@ -2864,12 +3073,13 @@ class DatabaseManager {
 
     // 2. Overdue loans
     for (const loan of overdueLoans) {
+      const gradePart = loan.user_grade ? ` (${loan.user_grade})` : '';
       alerts.push({
         id: `overdue-${loan.id}`,
         type: 'overdue_loan',
         severity: 'urgent',
         title: `تأخير في إعادة كتاب (${loan.book_title})`,
-        message: `المستعير ${loan.user_name} (${loan.user_grade}) تجاوز موعد التسليم المحدد (${loan.due_date}). إعارة رقم: #${loan.id}`,
+        message: `المستعير ${loan.user_name}${gradePart} تجاوز موعد التسليم المحدد (${loan.due_date}). إعارة رقم: #${loan.id}`,
         timestamp: loan.due_date,
         metadata: loan
       });
@@ -2888,14 +3098,17 @@ class DatabaseManager {
       });
     }
 
-    // 4. Suspended student accounts
+    // 4. Suspended accounts
     for (const patron of suspendedStudents) {
+      const gradePart = (!this.isTeacherAccount(patron) && patron.role === 'student' && patron.grade_section)
+        ? ` - الصف والشعبة: ${patron.grade_section}`
+        : ` - ${this.getBorrowerRoleLabel(patron)}`;
       alerts.push({
         id: `patron-${patron.id}`,
         type: 'patron_issue',
         severity: 'warning',
         title: `تنبيه: حساب مستعير موقوف عن الاستعارة (${patron.full_name})`,
-        message: `اسم المستخدم: ${patron.username || patron.student_id} - الصف والشعبة: ${patron.grade_section}`,
+        message: `اسم المستخدم: ${patron.username || patron.student_id}${gradePart}`,
         timestamp: patron.created_at,
         metadata: patron
       });
@@ -2917,21 +3130,59 @@ class DatabaseManager {
   // --- Settings ---
   async getSettings() {
     await this.init();
-    return this.localSettings;
+    if (this.dbType === 'mysql' && this.pool) {
+      try {
+        const [rows] = await this.pool.query<any[]>('SELECT setting_key, setting_value FROM site_settings');
+        if (Array.isArray(rows) && rows.length > 0) {
+          const loaded: Record<string, string> = {};
+          for (const r of rows) {
+            if (r?.setting_key) {
+              loaded[String(r.setting_key)] = r.setting_value !== null && r.setting_value !== undefined ? String(r.setting_value) : '';
+            }
+          }
+          this.localSettings = { ...this.localSettings, ...loaded };
+        }
+      } catch (err: any) {
+        console.warn('[DB] Reading site_settings from MySQL failed:', err?.message);
+      }
+    } else {
+      this.reloadLocalStore();
+    }
+    return { ...this.localSettings };
   }
 
   async updateSettings(
     settings: Record<string, string>,
-    callerInfo?: { name?: string; role?: any; id?: number }
+    callerInfo?: { name?: string; role?: any; id?: number },
+    options?: { skipLog?: boolean }
   ) {
     await this.init();
     if (callerInfo && callerInfo.role !== 'admin' && callerInfo.role !== 'system') {
       throw new Error('غير مصرح: تعديل إعدادات النظام والمكتبة مقتصر حصرياً على المشرف العام فقط.');
     }
-    this.localSettings = { ...this.localSettings, ...settings };
+
+    const sanitizedEntries: Record<string, string> = {};
+    for (const [k, v] of Object.entries(settings || {})) {
+      if (typeof k !== 'string' || !k.trim() || k === 'silent_log') continue;
+      sanitizedEntries[k] = v === undefined || v === null ? '' : String(v);
+    }
+
+    this.localSettings = { ...this.localSettings, ...sanitizedEntries };
+
+    if (this.dbType === 'mysql' && this.pool) {
+      for (const [k, v] of Object.entries(sanitizedEntries)) {
+        await this.pool.query(
+          `INSERT INTO site_settings (setting_key, setting_value)
+           VALUES (?, ?)
+           ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)`,
+          [k, v]
+        );
+      }
+    }
+
     this.saveLocalStore();
 
-    if (callerInfo) {
+    if (callerInfo && !options?.skipLog) {
       this.addLog({
         action_type: 'settings_updated',
         actor_id: callerInfo.id,
@@ -2944,7 +3195,7 @@ class DatabaseManager {
       }).catch(() => {});
     }
 
-    return this.localSettings;
+    return { ...this.localSettings };
   }
 
   async restoreBackup(backupData: any, callerInfo?: { name?: string; role?: any; id?: number }) {

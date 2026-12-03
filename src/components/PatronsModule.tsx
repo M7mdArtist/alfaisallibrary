@@ -29,6 +29,7 @@ import {
 import { User as UserType, BorrowRecord, UserRole } from '../types';
 import { matchesArabic } from '../utils/arabicSearch';
 import { getStoredAuthHeaders } from '../utils/authInterceptor';
+import { isTeacherAccount, getUserRoleLabel } from '../utils/userRoles';
 
 interface PatronsModuleProps {
   patrons: any[];
@@ -90,6 +91,7 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
   const [newPhone, setNewPhone] = useState('');
   const [newEmail, setNewEmail] = useState('');
   const [newIsSearchOnly, setNewIsSearchOnly] = useState(false);
+  const [newIsTeacher, setNewIsTeacher] = useState(false);
   const [isSubmittingNewUser, setIsSubmittingNewUser] = useState(false);
   const [addUserError, setAddUserError] = useState<string | null>(null);
   const [addUserSuccess, setAddUserSuccess] = useState<string | null>(null);
@@ -109,6 +111,7 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
   const [editStatus, setEditStatus] = useState<'active' | 'suspended'>('active');
   const [editLoginEnabled, setEditLoginEnabled] = useState<boolean>(true);
   const [editIsSearchOnly, setEditIsSearchOnly] = useState<boolean>(false);
+  const [editIsTeacher, setEditIsTeacher] = useState<boolean>(false);
   const [editMaxBorrowLimit, setEditMaxBorrowLimit] = useState(3);
   const [isSubmittingEdit, setIsSubmittingEdit] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
@@ -222,8 +225,10 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
       if (!p.is_search_only && p.role !== 'search_only') return false;
     } else if (effectiveRoleFilter === 'staff') {
       if (p.role !== 'admin' && p.role !== 'manager' && p.role !== 'librarian') return false;
+    } else if (effectiveRoleFilter === 'teacher') {
+      if (!isTeacherAccount(p)) return false;
     } else if (effectiveRoleFilter === 'student') {
-      if (p.role !== 'student' || p.is_search_only) return false;
+      if (p.role !== 'student' || p.is_search_only || p.is_teacher) return false;
     } else if (effectiveRoleFilter !== 'all' && p.role !== effectiveRoleFilter) {
       return false;
     }
@@ -341,6 +346,7 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
     setNewPhone('');
     setNewEmail('');
     setNewIsSearchOnly(false);
+    setNewIsTeacher(false);
     setAddUserError(null);
     setAddUserSuccess(null);
     setIsAddModalOpen(true);
@@ -371,6 +377,13 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
 
     setIsSubmittingNewUser(true);
     try {
+      const effectiveIsTeacher = newRole === 'teacher' || ((newRole === 'manager' || newRole === 'librarian') && newIsTeacher);
+      const finalGradeSection = newRole === 'student'
+        ? `الصف ${newGrade} - شعبة ${newSection}`
+        : effectiveIsTeacher
+        ? ''
+        : (newGradeSection.trim() || (newRole === 'manager' ? 'مسؤولية المكتبة' : 'أمانة المكتبة'));
+
       const res = await fetch('/api/auth/register', {
         method: 'POST',
         headers: {
@@ -385,9 +398,10 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
           full_name: newFullName.trim(),
           username: newUsername.trim(),
           password: newPassword,
-          student_id: newIdOrBarcode.trim() || newUsername.trim(),
+          student_id: newIdOrBarcode.trim(),
           role: newRole,
-          grade_section: newRole === 'student' ? `الصف ${newGrade} - شعبة ${newSection}` : (newGradeSection.trim() || (newRole === 'manager' ? 'مسؤولية المكتبة' : newRole === 'librarian' ? 'أمانة المكتبة' : 'معلم')),
+          is_teacher: effectiveIsTeacher,
+          grade_section: finalGradeSection,
           phone: newPhone.trim(),
           email: newEmail.trim(),
           is_search_only: Boolean(newIsSearchOnly),
@@ -403,7 +417,8 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
         throw new Error(data.error || 'فشل إنشاء الحساب');
       }
 
-      setAddUserSuccess(`تم إنشاء الحساب بنجاح (${newFullName}) ${newIsSearchOnly ? 'كـ (حساب بحث فقط)' : `بصلاحية: ${newRole === 'admin' ? 'مشرف عام' : newRole === 'manager' ? 'مسؤول مكتبة' : newRole === 'librarian' ? 'أمين مكتبة' : newRole === 'teacher' ? 'معلم' : 'طالب'}`}`);
+      const createdRoleLabel = getUserRoleLabel({ role: newRole, is_teacher: effectiveIsTeacher, is_search_only: newIsSearchOnly });
+      setAddUserSuccess(`تم إنشاء الحساب بنجاح (${newFullName}) بصلاحية: ${createdRoleLabel}`);
 
       if (onRefreshPatrons) {
         await onRefreshPatrons();
@@ -421,13 +436,15 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
   };
 
   const handleOpenEditModal = (patron: any) => {
+    const patronIsTeacher = Boolean(patron.is_teacher || patron.role === 'teacher');
     setEditingPatron(patron);
     setEditFullName(patron.full_name || '');
     setEditUsername(patron.username || '');
     setEditPassword('');
-    setEditStudentId(patron.student_id || patron.barcode || '');
+    setEditStudentId(patron.student_id || '');
     setEditRole(patron.role || 'student');
-    setEditGradeSection(patron.grade_section || '');
+    setEditIsTeacher(patronIsTeacher);
+    setEditGradeSection(patronIsTeacher ? '' : (patron.grade_section || ''));
     setEditPhone(patron.phone || '');
     setEditEmail(patron.email || '');
     setEditStatus(patron.status || 'active');
@@ -478,15 +495,21 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
 
     setIsSubmittingEdit(true);
     try {
-      const finalGradeSection = editRole === 'student' ? `الصف ${editGrade} - شعبة ${editSection}` : editGradeSection.trim();
+      const effectiveIsTeacher = editRole === 'teacher' || (editRole !== 'student' && editIsTeacher);
+      const finalGradeSection = editRole === 'student'
+        ? `الصف ${editGrade} - شعبة ${editSection}`
+        : effectiveIsTeacher
+        ? ''
+        : editGradeSection.trim();
       const payload: any = {
         full_name: editFullName.trim(),
         username: editUsername.trim(),
-        student_id: editStudentId.trim() || editUsername.trim(),
+        student_id: editStudentId.trim(),
         grade_section: finalGradeSection,
         phone: editPhone.trim(),
         email: editEmail.trim(),
         role: editRole,
+        is_teacher: effectiveIsTeacher,
         status: editStatus,
         login_enabled: editLoginEnabled,
         max_borrow_limit: Number(editMaxBorrowLimit) || 3,
@@ -681,7 +704,7 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
             }`}
           >
             <Briefcase className="w-3.5 h-3.5" />
-            <span>المعلمون ({visiblePatrons.filter(p => p.role === 'teacher').length})</span>
+            <span>المعلمون ({visiblePatrons.filter(p => isTeacherAccount(p)).length})</span>
           </button>
           <button
             type="button"
@@ -999,12 +1022,13 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
                             <span>موظف إعارة</span>
                           </span>
                         )}
-                        {patron.role === 'teacher' && (
-                          <span className="text-[10px] bg-sky-100 dark:bg-sky-950/60 text-sky-800 dark:text-sky-300 font-bold px-1.5 py-0.2 rounded border border-sky-200 dark:border-sky-800">
-                            كادر تعليمي
+                        {(patron.role === 'teacher' || patron.is_teacher) && (
+                          <span className="text-[10px] bg-sky-100 dark:bg-sky-950/60 text-sky-800 dark:text-sky-300 font-bold px-1.5 py-0.2 rounded border border-sky-200 dark:border-sky-800 flex items-center gap-1">
+                            <Briefcase className="w-2.5 h-2.5" />
+                            <span>معلم</span>
                           </span>
                         )}
-                        {patron.role === 'student' && (
+                        {patron.role === 'student' && !patron.is_teacher && (
                           <span className="text-[10px] bg-blue-100 dark:bg-blue-950/60 text-blue-800 dark:text-blue-300 font-bold px-1.5 py-0.2 rounded border border-blue-200 dark:border-blue-800">
                             طالب
                           </span>
@@ -1018,7 +1042,7 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
                       </div>
                       <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
                         <span className="font-mono">{patron.username}</span>
-                        {patron.grade_section ? ` • ${patron.grade_section}` : ''}
+                        {patron.role === 'student' && !patron.is_teacher && patron.grade_section ? ` • ${patron.grade_section}` : ''}
                       </p>
                     </div>
                   </div>
@@ -1253,7 +1277,10 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
                       name="role"
                       value="student"
                       checked={newRole === 'student'}
-                      onChange={() => setNewRole('student')}
+                      onChange={() => {
+                        setNewRole('student');
+                        setNewIsTeacher(false);
+                      }}
                       className="text-blue-600"
                     />
                     <GraduationCap className="w-4 h-4 text-blue-600 dark:text-blue-400" />
@@ -1272,7 +1299,11 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
                       name="role"
                       value="teacher"
                       checked={newRole === 'teacher'}
-                      onChange={() => setNewRole('teacher')}
+                      onChange={() => {
+                        setNewRole('teacher');
+                        setNewIsTeacher(true);
+                        setNewGradeSection('');
+                      }}
                       className="text-amber-600"
                     />
                     <Briefcase className="w-4 h-4 text-amber-600 dark:text-amber-400" />
@@ -1333,6 +1364,35 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
                     حساب موظف الإعارة يملك صلاحيات الفهرسة، الإعارة، واعتماد الطلبات.
                   </p>
                 )}
+
+                {(newRole === 'manager' || newRole === 'librarian') && (isAdmin || isManager) && (
+                  <label
+                    className={`flex items-start gap-2.5 p-3 rounded-xl border cursor-pointer transition mt-2 ${
+                      newIsTeacher
+                        ? 'bg-sky-50 dark:bg-sky-950/40 border-sky-400 dark:border-sky-700 ring-1 ring-sky-400 dark:ring-sky-700'
+                        : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700'
+                    }`}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={newIsTeacher}
+                      onChange={(e) => {
+                        setNewIsTeacher(e.target.checked);
+                        if (e.target.checked) setNewGradeSection('');
+                      }}
+                      className="rounded text-sky-600 focus:ring-sky-500 w-4 h-4 cursor-pointer mt-0.5"
+                    />
+                    <div>
+                      <span className="font-bold text-xs text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
+                        <Briefcase className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
+                        <span>تعيين هذا الحساب كـ معلم أيضاً</span>
+                      </span>
+                      <span className="text-[10px] text-slate-500 dark:text-slate-400 block mt-0.5">
+                        يجمع بين صلاحيات {newRole === 'manager' ? 'مسؤول المكتبة' : 'موظف الإعارة'} وصفة المعلم ويظهر ضمن المعلمين بدون فصل أو شعبة.
+                      </span>
+                    </div>
+                  </label>
+                )}
               </div>
 
               {/* Name & Username */}
@@ -1390,7 +1450,7 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
                 </div>
               </div>
 
-              {/* Section / Dept */}
+              {/* Section / Dept (Students get grade & section, Teachers get none) */}
               {newRole === 'student' ? (
                 <div className="grid grid-cols-2 gap-2.5">
                   <div>
@@ -1421,16 +1481,20 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
                     </select>
                   </div>
                 </div>
+              ) : newRole === 'teacher' || newIsTeacher ? (
+                <div className="bg-sky-50/70 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800/60 rounded-xl px-3.5 py-2.5 text-[11px] font-bold text-sky-800 dark:text-sky-200">
+                  المعلم لا يرتبط بفصل أو شعبة دراسية.
+                </div>
               ) : (
                 <div>
                   <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    القسم / جهة العمل
+                    المسمى الإداري / القسم (اختياري)
                   </label>
                   <input
                     type="text"
                     value={newGradeSection}
                     onChange={(e) => setNewGradeSection(e.target.value)}
-                    placeholder="القسم أو جهة العمل"
+                    placeholder="المسمى الإداري أو القسم"
                     className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-base sm:text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 outline-none focus:bg-white dark:focus:bg-slate-800 focus:ring-2 focus:ring-emerald-500"
                   />
                 </div>
@@ -1733,7 +1797,10 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
                       name="edit_role"
                       value="student"
                       checked={editRole === 'student'}
-                      onChange={() => setEditRole('student')}
+                      onChange={() => {
+                        setEditRole('student');
+                        setEditIsTeacher(false);
+                      }}
                       className="text-blue-600"
                     />
                     <GraduationCap className="w-4 h-4 text-blue-600 dark:text-blue-400" />
@@ -1752,7 +1819,11 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
                       name="edit_role"
                       value="teacher"
                       checked={editRole === 'teacher'}
-                      onChange={() => setEditRole('teacher')}
+                      onChange={() => {
+                        setEditRole('teacher');
+                        setEditIsTeacher(true);
+                        setEditGradeSection('');
+                      }}
                       className="text-amber-600"
                     />
                     <Briefcase className="w-4 h-4 text-amber-600 dark:text-amber-400" />
@@ -1771,7 +1842,11 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
                       name="edit_role"
                       value="librarian"
                       checked={editRole === 'librarian'}
-                      onChange={() => setEditRole('librarian')}
+                      onChange={() => {
+                        if (editRole === 'student') setEditIsTeacher(false);
+                        if (/الصف|شعبة/.test(editGradeSection)) setEditGradeSection('');
+                        setEditRole('librarian');
+                      }}
                       className="text-teal-600"
                     />
                     <BookCheck className="w-4 h-4 text-teal-600 dark:text-teal-400" />
@@ -1791,7 +1866,11 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
                         name="edit_role"
                         value="manager"
                         checked={editRole === 'manager'}
-                        onChange={() => setEditRole('manager')}
+                        onChange={() => {
+                          if (editRole === 'student') setEditIsTeacher(false);
+                          if (/الصف|شعبة/.test(editGradeSection)) setEditGradeSection('');
+                          setEditRole('manager');
+                        }}
                         className="text-amber-600"
                       />
                       <ShieldCheck className="w-4 h-4 text-amber-600 dark:text-amber-400" />
@@ -1816,6 +1895,35 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
                     </label>
                   )}
                 </div>
+
+                {(editRole === 'manager' || editRole === 'librarian' || editRole === 'admin') && (isAdmin || isManager) && (
+                  <label
+                    className={`flex items-start gap-2.5 p-3 rounded-xl border cursor-pointer transition mt-2 ${
+                      editIsTeacher
+                        ? 'bg-sky-50 dark:bg-sky-950/40 border-sky-400 dark:border-sky-700 ring-1 ring-sky-400 dark:ring-sky-700'
+                        : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700'
+                    }`}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={editIsTeacher}
+                      onChange={(e) => {
+                        setEditIsTeacher(e.target.checked);
+                        if (e.target.checked) setEditGradeSection('');
+                      }}
+                      className="rounded text-sky-600 focus:ring-sky-500 w-4 h-4 cursor-pointer mt-0.5"
+                    />
+                    <div>
+                      <span className="font-bold text-xs text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
+                        <Briefcase className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
+                        <span>تعيين هذا الحساب كـ معلم أيضاً</span>
+                      </span>
+                      <span className="text-[10px] text-slate-500 dark:text-slate-400 block mt-0.5">
+                        يحتفظ الحساب بصلاحية {editRole === 'admin' ? 'المشرف العام' : editRole === 'manager' ? 'مسؤول المكتبة' : 'موظف الإعارة'} مع صفته كمعلم (بدون فصل وشعبة).
+                      </span>
+                    </div>
+                  </label>
+                )}
               </div>
 
               {/* Status & Max Borrow Limit */}
@@ -1903,7 +2011,7 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
                 </div>
               </div>
 
-              {/* Grade Section / Department */}
+              {/* Grade Section / Department (Hidden for teachers) */}
               {editRole === 'student' ? (
                 <div className="grid grid-cols-2 gap-2.5">
                   <div>
@@ -1934,16 +2042,20 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
                     </select>
                   </div>
                 </div>
+              ) : editRole === 'teacher' || editIsTeacher ? (
+                <div className="bg-sky-50/70 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800/60 rounded-xl px-3.5 py-2.5 text-[11px] font-bold text-sky-800 dark:text-sky-200">
+                  المعلم لا يرتبط بفصل أو شعبة دراسية.
+                </div>
               ) : (
                 <div>
                   <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    القسم / جهة العمل
+                    المسمى الإداري / القسم (اختياري)
                   </label>
                   <input
                     type="text"
                     value={editGradeSection}
                     onChange={(e) => setEditGradeSection(e.target.value)}
-                    placeholder={editRole === 'student' ? 'الصف والشعبة' : 'القسم أو جهة العمل'}
+                    placeholder="المسمى الإداري أو القسم"
                     className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-base sm:text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 outline-none focus:bg-white dark:focus:bg-slate-800 focus:ring-2 focus:ring-emerald-500"
                   />
                 </div>

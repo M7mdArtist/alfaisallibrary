@@ -27,6 +27,7 @@ import {
 import { Book, BorrowRecord, User as UserType } from '../types';
 import { matchesArabic, searchAndRankBooks } from '../utils/arabicSearch';
 import { getStoredAuthHeaders } from '../utils/authInterceptor';
+import { getUserRoleLabel, isTeacherAccount, isStudentAccount } from '../utils/userRoles';
 
 interface CirculationDeskProps {
   books: Book[];
@@ -246,7 +247,6 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
   const [newFullName, setNewFullName] = useState('');
   const [newGrade, setNewGrade] = useState<'1' | '2' | '3'>('1');
   const [newSection, setNewSection] = useState<'1' | '2' | '3' | '4' | '5' | '6'>('1');
-  const [newTeacherDept, setNewTeacherDept] = useState('قسم اللغة العربية');
   const [newCivilId, setNewCivilId] = useState('');
   const [newPhone, setNewPhone] = useState('');
   const [newRole, setNewRole] = useState<'student' | 'teacher'>('student');
@@ -438,7 +438,7 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
 
     const cleanCivil = newCivilId.trim();
     const cleanFull = newFullName.trim();
-    const cleanGrade = newRole === 'student' ? `الصف ${newGrade} - شعبة ${newSection}` : (newTeacherDept.trim() || 'معلم');
+    const cleanGrade = newRole === 'student' ? `الصف ${newGrade} - شعبة ${newSection}` : '';
     const hasCustomCredentials = Boolean(newUsername.trim() && newPassword.trim());
     const autoUsername = newUsername.trim() || cleanCivil || `std_${Date.now().toString().slice(-6)}`;
     const autoPassword = hasCustomCredentials ? newPassword.trim() : undefined;
@@ -460,6 +460,7 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
           login_enabled: hasCustomCredentials,
           student_id: cleanCivil || autoUsername,
           role: newRole,
+          is_teacher: newRole === 'teacher',
           grade_section: cleanGrade,
           phone: newPhone.trim() || undefined,
           caller_role: currentUser?.role || 'admin',
@@ -569,7 +570,7 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
 
         const cleanCivil = newCivilId.trim();
         const cleanFull = newFullName.trim();
-        const cleanGrade = newRole === 'student' ? `الصف ${newGrade} - شعبة ${newSection}` : (newTeacherDept.trim() || 'معلم');
+        const cleanGrade = newRole === 'student' ? `الصف ${newGrade} - شعبة ${newSection}` : '';
         const hasCustomCredentials = Boolean(newUsername.trim() && newPassword.trim());
         const autoUsername = newUsername.trim() || cleanCivil || `std_${Date.now().toString().slice(-6)}`;
         const autoPassword = hasCustomCredentials ? newPassword.trim() : undefined;
@@ -589,6 +590,7 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
             login_enabled: hasCustomCredentials,
             student_id: cleanCivil || autoUsername,
             role: newRole,
+            is_teacher: newRole === 'teacher',
             grade_section: cleanGrade,
             phone: newPhone.trim() || undefined,
             caller_role: currentUser?.role || 'admin',
@@ -1198,7 +1200,7 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
                                 </span>
                               ) : (
                                 <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
-                                  {selectedPatronObj.role === 'teacher' ? 'معلم' : 'طالب مدرسي'}
+                                  {getUserRoleLabel(selectedPatronObj)}
                                 </span>
                               )}
                             </div>
@@ -1208,7 +1210,7 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
                               </p>
                             )}
                             <div className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-3 flex-wrap mt-0.5">
-                              {selectedPatronObj.grade_section && (
+                              {isStudentAccount(selectedPatronObj) && selectedPatronObj.grade_section && (
                                 <span className="font-medium text-slate-700 dark:text-slate-300">الصف: {selectedPatronObj.grade_section}</span>
                               )}
                               {selectedPatronObj.student_id && (
@@ -1322,11 +1324,7 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
                                 matchingPatrons.map((p, idx) => {
                                   const isSelected = selectedPatronObj?.id === p.id;
                                   const isHighlighted = idx === patronHighlightedIndex;
-                                  const roleLabel =
-                                    p.role === 'student' ? 'طالب' :
-                                    p.role === 'teacher' ? 'معلم' :
-                                    p.role === 'supervisor' ? 'مشرف' :
-                                    p.role === 'admin' ? 'مدير' : 'مستعير';
+                                  const roleLabel = getUserRoleLabel(p);
 
                                   return (
                                     <div
@@ -1352,7 +1350,7 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
                                           <div className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-2 flex-wrap mt-0.5">
                                             {p.username && <span className="font-mono">@{p.username}</span>}
                                             {p.student_id && <span>السجل المدني: {p.student_id}</span>}
-                                            {p.grade_section && <span>الصف: {p.grade_section}</span>}
+                                            {isStudentAccount(p) && p.grade_section && <span>الصف: {p.grade_section}</span>}
                                             {p.phone && <span className="font-mono text-slate-600 dark:text-slate-300">📞 {p.phone}</span>}
                                           </div>
                                         </div>
@@ -1361,9 +1359,9 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
                                       <div className="text-left shrink-0">
                                         <span
                                           className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                                            p.role === 'student'
+                                            isStudentAccount(p)
                                               ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800'
-                                              : p.role === 'teacher'
+                                              : isTeacherAccount(p)
                                               ? 'bg-purple-50 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800'
                                               : 'bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800'
                                           }`}
@@ -1513,17 +1511,8 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
                           </div>
                         </div>
                       ) : (
-                        <div>
-                          <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                            التخصص / القسم *
-                          </label>
-                          <input
-                            type="text"
-                            value={newTeacherDept}
-                            onChange={(e) => setNewTeacherDept(e.target.value)}
-                            placeholder="مثال: قسم اللغة العربية"
-                            className="w-full bg-slate-50 dark:bg-slate-800 focus:bg-white dark:focus:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3.5 py-2 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:ring-2 focus:ring-blue-500 outline-none"
-                          />
+                        <div className="sm:col-span-2 bg-purple-50/70 dark:bg-purple-950/30 border border-purple-200 dark:border-purple-800/60 rounded-xl px-3.5 py-2.5 text-xs font-bold text-purple-800 dark:text-purple-200">
+                          حساب المعلم لا يرتبط بفصل أو شعبة دراسية.
                         </div>
                       )}
 
@@ -1980,8 +1969,8 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
                           {foundPatron.full_name || foundPatron.username}
                         </h5>
                         <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                          {foundPatron.role === 'teacher' ? 'معلم' : 'طالب مدرسي'}
-                          {foundPatron.grade_section && ` • ${foundPatron.grade_section}`}
+                          {getUserRoleLabel(foundPatron)}
+                          {isStudentAccount(foundPatron) && foundPatron.grade_section && ` • ${foundPatron.grade_section}`}
                         </p>
                         {foundPatron.student_id && (
                           <span className="text-[10px] font-mono text-slate-600 dark:text-slate-400 block mt-0.5">
@@ -2025,7 +2014,7 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
                         {newFullName.trim() || 'اسم المستعير الجديد...'}
                       </h5>
                       <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                        {newRole === 'teacher' ? 'معلم / موظف' : 'طالب مدرسي'} • {newRole === 'student' ? `الصف ${newGrade} - شعبة ${newSection}` : newTeacherDept}
+                        {newRole === 'teacher' ? 'معلم (بدون فصل وشعبة)' : `طالب مدرسي • الصف ${newGrade} - شعبة ${newSection}`}
                       </p>
                       <div className="flex items-center gap-2 mt-1">
                         {newCivilId.trim() && (
@@ -2361,7 +2350,13 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
                           <p className="font-medium text-slate-800 dark:text-slate-200">{loan.user_name}</p>
                           <div className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400 font-mono flex-wrap">
                             {loan.user_student_id && <span>السجل: {loan.user_student_id}</span>}
-                            {loan.user_grade && <span className="text-slate-400 dark:text-slate-500">({loan.user_grade})</span>}
+                            {(loan.user_is_teacher || loan.user_role === 'teacher' || (loan.user_role && loan.user_role !== 'student')) ? (
+                              <span className="font-sans text-sky-700 dark:text-sky-300 bg-sky-50 dark:bg-sky-950/50 px-1.5 py-0.2 rounded">
+                                {getUserRoleLabel({ role: loan.user_role, is_teacher: loan.user_is_teacher })}
+                              </span>
+                            ) : (
+                              loan.user_grade && <span className="text-slate-400 dark:text-slate-500">({loan.user_grade})</span>
+                            )}
                             {loan.user_phone && <span className="text-slate-500 dark:text-slate-400">📞 {loan.user_phone}</span>}
                           </div>
                         </td>

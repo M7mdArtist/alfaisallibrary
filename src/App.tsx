@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { StudentPortal } from './components/StudentPortal';
 import { SupervisorAlertsModule } from './components/SupervisorAlertsModule';
 import { BorrowRequestsReviewModule } from './components/BorrowRequestsReviewModule';
@@ -30,6 +30,7 @@ import {
 } from './utils/siteTypography';
 import { saveCatalogOffline, loadCatalogOffline, clearCatalogOffline } from './utils/offlineCatalogStorage';
 import { restoreKioskSession, saveKioskSessionLocally, clearKioskSessionLocally } from './utils/kioskPersistence';
+import { getUserRoleLabel } from './utils/userRoles';
 import {
   Book,
   Category,
@@ -173,6 +174,40 @@ export default function App() {
     }
   };
 
+  const lastSettingsSignatureRef = useRef<string>('');
+
+  const applySettingsFromServer = useCallback((settingsData: Record<string, any> | null) => {
+    if (!settingsData || typeof settingsData !== 'object') return;
+    const nextSignature = JSON.stringify({
+      l: settingsData.theme_colors_light || '',
+      d: settingsData.theme_colors_dark || '',
+      t: settingsData.site_typography_config || '',
+    });
+    if (nextSignature === lastSettingsSignatureRef.current) return;
+    lastSettingsSignatureRef.current = nextSignature;
+
+    const parsedColors = parseThemeConfigFromSettings(settingsData);
+    setThemeColorsConfig(parsedColors);
+    saveThemeConfigToCache(parsedColors);
+
+    const parsedTypography = parseTypographyConfigFromSettings(settingsData);
+    setSiteTypographyConfig(parsedTypography);
+    saveTypographyConfigToCache(parsedTypography);
+  }, []);
+
+  const syncSiteSettings = useCallback(async () => {
+    try {
+      const res = await fetch('/api/settings', { cache: 'no-store' });
+      if (!res.ok) return;
+      const contentType = res.headers.get('content-type') || '';
+      if (!contentType.includes('application/json')) return;
+      const settingsData = await res.json();
+      applySettingsFromServer(settingsData);
+    } catch {
+      // Ignore transient offline errors
+    }
+  }, [applySettingsFromServer]);
+
   // Fetch core system data (staff-only endpoints skipped for guests & students)
   const refreshData = async () => {
     const isStaff =
@@ -184,22 +219,14 @@ export default function App() {
       const [booksRes, catsRes, settingsRes] = await Promise.all([
         fetch('/api/books'),
         fetch('/api/categories'),
-        fetch('/api/settings'),
+        fetch('/api/settings', { cache: 'no-store' }),
       ]);
 
       const booksData = await safeJson(booksRes, []);
       const catsData = await safeJson(catsRes, []);
       const settingsData = await safeJson<Record<string, any> | null>(settingsRes, null);
 
-      if (settingsData && typeof settingsData === 'object') {
-        const parsedColors = parseThemeConfigFromSettings(settingsData);
-        setThemeColorsConfig(parsedColors);
-        saveThemeConfigToCache(parsedColors);
-
-        const parsedTypography = parseTypographyConfigFromSettings(settingsData);
-        setSiteTypographyConfig(parsedTypography);
-        saveTypographyConfigToCache(parsedTypography);
-      }
+      applySettingsFromServer(settingsData);
 
       if (booksRes.ok && Array.isArray(booksData)) {
         setBooks(booksData);
@@ -373,6 +400,13 @@ export default function App() {
       if (!res.ok) {
         alert(data.error || 'فشل إرسال طلب الاستعارة');
         return false;
+      }
+
+      if (data.user) {
+        setCurrentUser(data.user);
+        if (!data.user.is_search_only && data.user.role !== 'search_only') {
+          localStorage.setItem('faisal_library_user', JSON.stringify(data.user));
+        }
       }
 
       await Promise.all([refreshData(), refreshStudentData()]);
@@ -879,6 +913,34 @@ export default function App() {
     return () => window.removeEventListener(SITE_TYPOGRAPHY_EVENT, onTypographyChange);
   }, []);
 
+  // Keep typography & site colors synced for ALL users across focus, other tabs, and background polling
+  useEffect(() => {
+    const handleVisibility = () => {
+      if (!document.hidden) {
+        syncSiteSettings();
+      }
+    };
+    const handleStorageSync = (e: StorageEvent) => {
+      if (e.key === 'faisal_site_typography' && e.newValue) {
+        setSiteTypographyConfig(loadTypographyConfigFromCache());
+      } else if (e.key === 'faisal_site_colors' && e.newValue) {
+        setThemeColorsConfig(loadThemeConfigFromCache());
+      }
+    };
+
+    window.addEventListener('focus', syncSiteSettings);
+    document.addEventListener('visibilitychange', handleVisibility);
+    window.addEventListener('storage', handleStorageSync);
+    const intervalId = window.setInterval(syncSiteSettings, 15000);
+
+    return () => {
+      window.removeEventListener('focus', syncSiteSettings);
+      document.removeEventListener('visibilitychange', handleVisibility);
+      window.removeEventListener('storage', handleStorageSync);
+      window.clearInterval(intervalId);
+    };
+  }, [syncSiteSettings]);
+
   // Apply custom Light/Dark site colors globally whenever theme mode or palette changes
   useEffect(() => {
     const effectiveMode = isSupervisorUser && isDark ? 'dark' : 'light';
@@ -899,7 +961,7 @@ export default function App() {
             <div className="flex items-center gap-2 text-center sm:text-right">
               <span className="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>
               <span>
-                أنت مسجل كـ <strong>{currentUser.full_name}</strong> ({currentUser.role === 'admin' ? 'مشرف عام' : currentUser.role === 'manager' ? 'مسؤول المكتبة' : 'مسؤول الإعارة'}) وتستعرض واجهة الطالب حالياً.
+                أنت مسجل كـ <strong>{currentUser.full_name}</strong> ({getUserRoleLabel(currentUser)}) وتستعرض واجهة الطالب حالياً.
               </span>
             </div>
             <button
@@ -934,7 +996,7 @@ export default function App() {
                 <div>
                   <div className="flex items-center gap-2">
                     <h1 className="site-header-title text-base sm:text-lg font-bold text-white tracking-tight">مكتبة ثانوية الفيصل</h1>
-                    <span className="text-[10px] sm:text-[11px] bg-blue-500/20 text-blue-300 font-bold px-2 py-0.5 rounded-full border border-blue-400/30 whitespace-nowrap">
+                    <span className="site-header-role-badge text-[10px] sm:text-[11px] bg-blue-500/20 text-blue-300 font-bold px-2 py-0.5 rounded-full border border-blue-400/30 whitespace-nowrap">
                       {currentUser?.role === 'admin' ? 'لوحة تحكم المشرف' : currentUser?.role === 'manager' ? 'لوحة تحكم المسؤول' : 'لوحة أمانة المكتبة'}
                     </span>
                   </div>
@@ -954,9 +1016,9 @@ export default function App() {
                     onClick={toggleTheme}
                     title={isDark ? 'التبديل إلى الوضع الفاتح' : 'التبديل إلى الوضع الليلي'}
                     aria-label={isDark ? 'التبديل إلى الوضع الفاتح' : 'التبديل إلى الوضع الليلي'}
-                    className="bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white p-2 rounded-xl border border-slate-700 transition flex items-center justify-center cursor-pointer shadow-xs shrink-0"
+                    className="site-header-action-btn bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white p-2 rounded-xl border border-slate-700 transition flex items-center justify-center cursor-pointer shadow-xs shrink-0"
                   >
-                    {isDark ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-sky-300" />}
+                    {isDark ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-sky-300 site-header-moon-icon" />}
                   </button>
                 )}
 
@@ -964,22 +1026,22 @@ export default function App() {
                 <button
                   id="btn-switch-to-student"
                   onClick={() => setViewMode('student')}
-                  className="bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white px-2.5 sm:px-3.5 py-1.5 rounded-xl border border-slate-700 text-xs font-bold transition flex items-center gap-1.5 sm:gap-2 cursor-pointer shadow-xs whitespace-nowrap"
+                  className="site-header-action-btn bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white px-2.5 sm:px-3.5 py-1.5 rounded-xl border border-slate-700 text-xs font-bold transition flex items-center gap-1.5 sm:gap-2 cursor-pointer shadow-xs whitespace-nowrap"
                 >
-                  <Eye className="w-4 h-4 text-emerald-400" />
+                  <Eye className="w-4 h-4 text-emerald-400 site-header-eye-icon" />
                   <span className="hidden xs:inline">معاينة واجهة الطالب</span>
                   <span className="xs:hidden">واجهة الطالب</span>
                 </button>
 
                 {/* Supervisor User profile info */}
-                <div className="flex items-center gap-2 bg-slate-800/90 px-2.5 sm:px-3 py-1.5 rounded-xl border border-slate-700 text-xs">
-                  <div className="w-6 h-6 rounded-full bg-blue-600 flex items-center justify-center text-xs font-bold text-white shrink-0">
+                <div className="site-header-profile-chip flex items-center gap-2 bg-slate-800/90 px-2.5 sm:px-3 py-1.5 rounded-xl border border-slate-700 text-xs">
+                  <div className="site-header-avatar w-6 h-6 rounded-full bg-blue-600 flex items-center justify-center text-xs font-bold text-white shrink-0">
                     {currentUser?.full_name ? currentUser.full_name.charAt(0) : 'م'}
                   </div>
                   <div className="text-right">
-                    <p className="font-bold text-slate-200 text-xs truncate max-w-[100px] sm:max-w-none">{currentUser?.full_name || 'مشرف المكتبة'}</p>
-                    <p className="text-[10px] text-slate-400">
-                      {currentUser?.role === 'admin' ? 'مشرف عام' : currentUser?.role === 'manager' ? 'مسؤول المكتبة' : 'أمين المكتبة'}
+                    <p className="site-header-profile-name font-bold text-slate-200 text-xs truncate max-w-[100px] sm:max-w-none">{currentUser?.full_name || 'مشرف المكتبة'}</p>
+                    <p className="site-header-profile-role text-[10px] text-slate-400">
+                      {getUserRoleLabel(currentUser)}
                     </p>
                   </div>
                 </div>
@@ -987,7 +1049,7 @@ export default function App() {
                 <button
                   onClick={handleLogout}
                   title="تسجيل الخروج"
-                  className="text-slate-400 hover:text-rose-400 p-2 rounded-xl border border-slate-800 hover:border-slate-700 hover:bg-slate-800 transition cursor-pointer shrink-0"
+                  className="site-header-logout-btn text-slate-400 hover:text-rose-400 p-2 rounded-xl border border-slate-800 hover:border-slate-700 hover:bg-slate-800 transition cursor-pointer shrink-0"
                 >
                   <LogOut className="w-4 h-4" />
                 </button>
@@ -995,15 +1057,15 @@ export default function App() {
             </div>
 
             {/* Supervisor Navigation Tabs */}
-            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 border-t border-slate-800 flex items-center gap-1 overflow-x-auto py-1.5 scrollbar-none text-xs sm:text-sm font-semibold">
+            <div className="site-header-tabs-bar max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 border-t border-slate-800 flex items-center gap-1 overflow-x-auto py-1.5 scrollbar-none text-xs sm:text-sm font-semibold">
               {/* 1. Alerts */}
               <button
                 id="supervisor-tab-alerts"
                 onClick={() => setSupervisorTab('alerts')}
-                className={`flex items-center gap-2 px-3.5 py-2 rounded-xl transition whitespace-nowrap cursor-pointer ${
+                className={`site-header-tab flex items-center gap-2 px-3.5 py-2 rounded-xl transition whitespace-nowrap cursor-pointer ${
                   supervisorTab === 'alerts'
-                    ? 'bg-blue-600 text-white shadow-sm'
-                    : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                    ? 'site-header-tab-active bg-blue-600 text-white shadow-sm'
+                    : 'site-header-tab-inactive text-slate-300 hover:bg-slate-800 hover:text-white'
                 }`}
               >
                 <Bell className="w-4 h-4 text-amber-400" />
@@ -1019,10 +1081,10 @@ export default function App() {
               <button
                 id="supervisor-tab-requests"
                 onClick={() => setSupervisorTab('requests')}
-                className={`flex items-center gap-2 px-3.5 py-2 rounded-xl transition whitespace-nowrap cursor-pointer ${
+                className={`site-header-tab flex items-center gap-2 px-3.5 py-2 rounded-xl transition whitespace-nowrap cursor-pointer ${
                   supervisorTab === 'requests'
-                    ? 'bg-blue-600 text-white shadow-sm'
-                    : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                    ? 'site-header-tab-active bg-blue-600 text-white shadow-sm'
+                    : 'site-header-tab-inactive text-slate-300 hover:bg-slate-800 hover:text-white'
                 }`}
               >
                 <Inbox className="w-4 h-4 text-indigo-400" />
@@ -1038,10 +1100,10 @@ export default function App() {
               <button
                 id="supervisor-tab-patrons"
                 onClick={() => setSupervisorTab('patrons')}
-                className={`flex items-center gap-2 px-3.5 py-2 rounded-xl transition whitespace-nowrap cursor-pointer ${
+                className={`site-header-tab flex items-center gap-2 px-3.5 py-2 rounded-xl transition whitespace-nowrap cursor-pointer ${
                   supervisorTab === 'patrons'
-                    ? 'bg-blue-600 text-white shadow-sm'
-                    : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                    ? 'site-header-tab-active bg-blue-600 text-white shadow-sm'
+                    : 'site-header-tab-inactive text-slate-300 hover:bg-slate-800 hover:text-white'
                 }`}
               >
                 <Users className="w-4 h-4 text-emerald-400" />
@@ -1052,10 +1114,10 @@ export default function App() {
               <button
                 id="supervisor-tab-cataloging"
                 onClick={() => setSupervisorTab('cataloging')}
-                className={`flex items-center gap-2 px-3.5 py-2 rounded-xl transition whitespace-nowrap cursor-pointer ${
+                className={`site-header-tab flex items-center gap-2 px-3.5 py-2 rounded-xl transition whitespace-nowrap cursor-pointer ${
                   supervisorTab === 'cataloging'
-                    ? 'bg-blue-600 text-white shadow-sm'
-                    : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                    ? 'site-header-tab-active bg-blue-600 text-white shadow-sm'
+                    : 'site-header-tab-inactive text-slate-300 hover:bg-slate-800 hover:text-white'
                 }`}
               >
                 <PlusCircle className="w-4 h-4 text-sky-400" />
@@ -1066,10 +1128,10 @@ export default function App() {
               <button
                 id="supervisor-tab-circulation"
                 onClick={() => setSupervisorTab('circulation')}
-                className={`flex items-center gap-2 px-3.5 py-2 rounded-xl transition whitespace-nowrap cursor-pointer ${
+                className={`site-header-tab flex items-center gap-2 px-3.5 py-2 rounded-xl transition whitespace-nowrap cursor-pointer ${
                   supervisorTab === 'circulation'
-                    ? 'bg-blue-600 text-white shadow-sm'
-                    : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                    ? 'site-header-tab-active bg-blue-600 text-white shadow-sm'
+                    : 'site-header-tab-inactive text-slate-300 hover:bg-slate-800 hover:text-white'
                 }`}
               >
                 <ArrowLeftRight className="w-4 h-4 text-purple-400" />
@@ -1080,10 +1142,10 @@ export default function App() {
               <button
                 id="supervisor-tab-stats"
                 onClick={() => setSupervisorTab('stats')}
-                className={`flex items-center gap-2 px-3.5 py-2 rounded-xl transition whitespace-nowrap cursor-pointer ${
+                className={`site-header-tab flex items-center gap-2 px-3.5 py-2 rounded-xl transition whitespace-nowrap cursor-pointer ${
                   supervisorTab === 'stats'
-                    ? 'bg-blue-600 text-white shadow-sm'
-                    : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                    ? 'site-header-tab-active bg-blue-600 text-white shadow-sm'
+                    : 'site-header-tab-inactive text-slate-300 hover:bg-slate-800 hover:text-white'
                 }`}
               >
                 <BarChart3 className="w-4 h-4 text-teal-400" />
@@ -1095,10 +1157,10 @@ export default function App() {
                 <button
                   id="supervisor-tab-vps"
                   onClick={() => setSupervisorTab('vps')}
-                  className={`flex items-center gap-2 px-3.5 py-2 rounded-xl transition whitespace-nowrap cursor-pointer ${
+                  className={`site-header-tab flex items-center gap-2 px-3.5 py-2 rounded-xl transition whitespace-nowrap cursor-pointer ${
                     supervisorTab === 'vps'
-                      ? 'bg-blue-600 text-white shadow-sm'
-                      : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                      ? 'site-header-tab-active bg-blue-600 text-white shadow-sm'
+                      : 'site-header-tab-inactive text-slate-300 hover:bg-slate-800 hover:text-white'
                   }`}
                 >
                   <Server className="w-4 h-4 text-rose-400" />
@@ -1111,10 +1173,10 @@ export default function App() {
                 <button
                   id="supervisor-tab-logs"
                   onClick={() => setSupervisorTab('logs')}
-                  className={`flex items-center gap-2 px-3.5 py-2 rounded-xl transition whitespace-nowrap cursor-pointer ${
+                  className={`site-header-tab flex items-center gap-2 px-3.5 py-2 rounded-xl transition whitespace-nowrap cursor-pointer ${
                     supervisorTab === 'logs'
-                      ? 'bg-blue-600 text-white shadow-sm'
-                      : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                      ? 'site-header-tab-active bg-blue-600 text-white shadow-sm'
+                      : 'site-header-tab-inactive text-slate-300 hover:bg-slate-800 hover:text-white'
                   }`}
                 >
                   <ClipboardList className="w-4 h-4 text-amber-400" />
@@ -1127,13 +1189,13 @@ export default function App() {
                 <button
                   id="supervisor-tab-settings"
                   onClick={() => setSupervisorTab('settings')}
-                  className={`flex items-center gap-2 px-3.5 py-2 rounded-xl transition whitespace-nowrap cursor-pointer ${
+                  className={`site-header-tab flex items-center gap-2 px-3.5 py-2 rounded-xl transition whitespace-nowrap cursor-pointer ${
                     supervisorTab === 'settings'
-                      ? 'bg-blue-600 text-white shadow-sm'
-                      : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                      ? 'site-header-tab-active bg-blue-600 text-white shadow-sm'
+                      : 'site-header-tab-inactive text-slate-300 hover:bg-slate-800 hover:text-white'
                   }`}
                 >
-                  <Settings className="w-4 h-4 text-slate-300" />
+                  <Settings className="w-4 h-4 text-slate-300 site-header-settings-icon" />
                   <span>إعدادات النظام والمكتبة</span>
                 </button>
               )}

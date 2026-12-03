@@ -302,6 +302,36 @@ export function mixHex(colorA: string, colorB: string, weightA: number): string 
   return rgbToHex(r1 * w + r2 * (1 - w), g1 * w + g2 * (1 - w), b1 * w + b2 * (1 - w));
 }
 
+function getRelativeLuminance(hex: string): number {
+  const [r, g, b] = hexToRgb(hex).map((channel) => {
+    const s = channel / 255;
+    return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+function getContrastRatio(hexA: string, hexB: string): number {
+  const l1 = getRelativeLuminance(hexA);
+  const l2 = getRelativeLuminance(hexB);
+  const brightest = Math.max(l1, l2);
+  const darkest = Math.min(l1, l2);
+  return (brightest + 0.05) / (darkest + 0.05);
+}
+
+function pickContrastSafeAccent(accentHex: string, bgHex: string, isLightBg: boolean): string {
+  if (getContrastRatio(accentHex, bgHex) >= 4.2) {
+    return accentHex;
+  }
+  const target = isLightBg ? '#0f172a' : '#ffffff';
+  for (const weight of [0.7, 0.45, 0.25, 0.1]) {
+    const candidate = mixHex(accentHex, target, weight);
+    if (getContrastRatio(candidate, bgHex) >= 4.5) {
+      return candidate;
+    }
+  }
+  return target;
+}
+
 function setOrClearScale(root: HTMLElement, tokenName: 'blue' | 'indigo', baseHex: string, defaultHex: string, isDark: boolean) {
   const shades = ['50', '100', '200', '300', '400', '500', '600', '700', '800', '900', '950'] as const;
   if (baseHex.toLowerCase() === defaultHex.toLowerCase()) {
@@ -374,12 +404,58 @@ export function applyCustomSiteTheme(mode: 'light' | 'dark', config: SiteThemeCo
   setToggleAttr(root, 'data-theme-surface-alt-custom', isSurfaceAltCustom);
   root.style.setProperty('--site-surface-alt', palette.surfaceAlt);
 
-  // 6. Header
+  // 6. Header (with contrast-safe child tokens for light and dark headers)
   const isHeaderCustom =
     palette.headerBg !== defaults.headerBg || palette.headerText !== defaults.headerText;
   setToggleAttr(root, 'data-theme-header-custom', isHeaderCustom);
+
+  const isLightHeader = getRelativeLuminance(palette.headerBg) > 0.42;
+  const safeHeaderText =
+    getContrastRatio(palette.headerText, palette.headerBg) >= 3.2
+      ? palette.headerText
+      : isLightHeader
+      ? '#0f172a'
+      : '#f8fafc';
+  const headerToneAnchor = isLightHeader ? '#0f172a' : '#ffffff';
+  const headerMuted = mixHex(safeHeaderText, palette.headerBg, 0.72);
+  const headerBorder = isLightHeader
+    ? mixHex(palette.border, palette.headerBg, 0.85)
+    : mixHex(palette.headerBg, '#ffffff', 0.84);
+  const headerChipBg = mixHex(palette.headerBg, headerToneAnchor, isLightHeader ? 0.94 : 0.89);
+  const headerChipHoverBg = mixHex(palette.headerBg, headerToneAnchor, isLightHeader ? 0.88 : 0.82);
+  const headerChipBorder = mixHex(palette.headerBg, headerToneAnchor, isLightHeader ? 0.84 : 0.78);
+  const headerBadgeInk = pickContrastSafeAccent(palette.primary, palette.headerBg, isLightHeader);
+  const headerBadgeBg = mixHex(palette.headerBg, headerBadgeInk, isLightHeader ? 0.9 : 0.86);
+  const headerBadgeBorder = mixHex(palette.headerBg, headerBadgeInk, isLightHeader ? 0.76 : 0.72);
+  const headerTabText = mixHex(safeHeaderText, palette.headerBg, 0.84);
+  const headerActiveBg =
+    getContrastRatio(palette.buttonBg, palette.headerBg) >= 1.4
+      ? palette.buttonBg
+      : pickContrastSafeAccent(palette.primary, palette.headerBg, isLightHeader);
+  const headerActiveText =
+    getContrastRatio(palette.buttonText, headerActiveBg) >= 3.2
+      ? palette.buttonText
+      : getRelativeLuminance(headerActiveBg) > 0.42
+      ? '#0f172a'
+      : '#ffffff';
+
+  root.setAttribute('data-theme-header-tone', isLightHeader ? 'light' : 'dark');
   root.style.setProperty('--site-header-bg', palette.headerBg);
-  root.style.setProperty('--site-header-text', palette.headerText);
+  root.style.setProperty('--site-header-text', safeHeaderText);
+  root.style.setProperty('--site-header-muted', headerMuted);
+  root.style.setProperty('--site-header-border', headerBorder);
+  root.style.setProperty('--site-header-chip-bg', headerChipBg);
+  root.style.setProperty('--site-header-chip-hover-bg', headerChipHoverBg);
+  root.style.setProperty('--site-header-chip-border', headerChipBorder);
+  root.style.setProperty('--site-header-chip-text', safeHeaderText);
+  root.style.setProperty('--site-header-chip-muted', headerMuted);
+  root.style.setProperty('--site-header-badge-bg', headerBadgeBg);
+  root.style.setProperty('--site-header-badge-text', headerBadgeInk);
+  root.style.setProperty('--site-header-badge-border', headerBadgeBorder);
+  root.style.setProperty('--site-header-tab-text', headerTabText);
+  root.style.setProperty('--site-header-tab-hover-bg', headerChipBg);
+  root.style.setProperty('--site-header-active-bg', headerActiveBg);
+  root.style.setProperty('--site-header-active-text', headerActiveText);
 
   // 7. Text Colors
   const isTextPrimaryCustom = palette.textPrimary !== defaults.textPrimary;

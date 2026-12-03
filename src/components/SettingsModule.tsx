@@ -179,6 +179,8 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
   // 2c. Full Site Per-Element Typography (Super Admin Only)
   const [siteTypography, setSiteTypography] = useState<SiteTypographyConfig>(() => loadTypographyConfigFromCache());
   const [liveTypographyPreview, setLiveTypographyPreview] = useState(true);
+  const [typographyAutoSyncStatus, setTypographyAutoSyncStatus] = useState<'idle' | 'syncing' | 'synced' | 'error'>('idle');
+  const typographyAutoSaveTimerRef = useRef<number | null>(null);
 
   const broadcastLiveTypography = (next: SiteTypographyConfig) => {
     window.dispatchEvent(
@@ -188,10 +190,57 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
     );
   };
 
+  const persistTypographyGlobally = async (next: SiteTypographyConfig, silentLog = true) => {
+    if (currentUser?.role !== 'admin') return;
+    setTypographyAutoSyncStatus('syncing');
+    try {
+      const res = await fetch('/api/settings', {
+        method: 'PUT',
+        headers: {
+          ...getStoredAuthHeaders(),
+          'Content-Type': 'application/json',
+          'x-caller-name': encodeURIComponent(currentUser?.full_name || currentUser?.username || 'مشرف المكتبة'),
+          'x-caller-role': currentUser?.role || 'admin',
+          'x-caller-id': String(currentUser?.id || 0),
+        },
+        body: JSON.stringify({
+          site_typography_config: JSON.stringify(next),
+          silent_log: silentLog,
+        }),
+      });
+      if (!res.ok) {
+        setTypographyAutoSyncStatus('error');
+        return;
+      }
+      saveTypographyConfigToCache(next);
+      setTypographyAutoSyncStatus('synced');
+      if (onRefreshData) onRefreshData();
+    } catch {
+      setTypographyAutoSyncStatus('error');
+    }
+  };
+
+  useEffect(() => {
+    return () => {
+      if (typographyAutoSaveTimerRef.current) {
+        window.clearTimeout(typographyAutoSaveTimerRef.current);
+      }
+    };
+  }, []);
+
   const handleTypographyChange = (next: SiteTypographyConfig) => {
     setSiteTypography(next);
     if (liveTypographyPreview) {
       broadcastLiveTypography(next);
+      if (currentUser?.role === 'admin') {
+        setTypographyAutoSyncStatus('syncing');
+        if (typographyAutoSaveTimerRef.current) {
+          window.clearTimeout(typographyAutoSaveTimerRef.current);
+        }
+        typographyAutoSaveTimerRef.current = window.setTimeout(() => {
+          persistTypographyGlobally(next, true);
+        }, 500);
+      }
     }
   };
 
@@ -424,6 +473,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
     let isMounted = true;
     setLoading(true);
     fetch('/api/settings', {
+      cache: 'no-store',
       headers: {
         ...getStoredAuthHeaders(),
       },
@@ -461,7 +511,9 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
           setThemeColorsDark(parsePaletteSetting(data.theme_colors_dark, DEFAULT_DARK_PALETTE));
         }
         if (data.site_typography_config !== undefined) {
-          setSiteTypography(parseTypographyConfigFromSettings(data));
+          const parsedTypo = parseTypographyConfigFromSettings(data);
+          setSiteTypography(parsedTypo);
+          setTypographyAutoSyncStatus('synced');
         }
 
         if (data.portal_allow_card_print !== undefined) setPortalAllowCardPrint(String(data.portal_allow_card_print));
@@ -560,6 +612,10 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
 
   const handleSaveSettings = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
+    if (typographyAutoSaveTimerRef.current) {
+      window.clearTimeout(typographyAutoSaveTimerRef.current);
+      typographyAutoSaveTimerRef.current = null;
+    }
     setSaving(true);
     setSaveSuccess(false);
     setErrorMessage(null);
@@ -692,6 +748,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
       if (currentUser?.role === 'admin') {
         saveThemeConfigToCache({ light: themeColorsLight, dark: themeColorsDark });
         saveTypographyConfigToCache(siteTypography);
+        setTypographyAutoSyncStatus('synced');
         setTimeout(() => fetchDiscordGatewayStatus(), 1200);
       }
       setSaveSuccess(true);
@@ -1738,6 +1795,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
           onToggleLivePreview={handleToggleLiveTypographyPreview}
           onSaveAll={() => handleSaveSettings()}
           saving={saving}
+          autoSyncStatus={typographyAutoSyncStatus}
         />
       )}
 

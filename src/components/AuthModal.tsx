@@ -30,7 +30,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [regStudentId, setRegStudentId] = useState('');
   const [regCivilId, setRegCivilId] = useState('');
   const [regPassword, setRegPassword] = useState('');
-  const [regGrade, setRegGrade] = useState('أول ثانوي');
+  const [regGrade, setRegGrade] = useState('الصف 1 (الأول الثانوي)');
   const [regSection, setRegSection] = useState('1');
   const [regPhone, setRegPhone] = useState('');
   const [regRole, setRegRole] = useState<'student' | 'teacher'>('student');
@@ -127,7 +127,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     }
 
     try {
-      const gradeSectionStr = `${regGrade} - شعبة ${regSection}`;
+      const gradeSectionStr = regRole === 'teacher' ? '' : `${regGrade} - شعبة ${regSection}`;
       const res = await fetch('/api/auth/register', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -135,10 +135,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           username: regStudentId.trim(),
           password: regPassword,
           full_name: regFullName.trim(),
-          student_id: regCivilId.trim() || regStudentId.trim(),
+          student_id: regCivilId.trim(),
           grade_section: gradeSectionStr,
           phone: regPhone.trim(),
           role: regRole,
+          is_teacher: regRole === 'teacher',
         }),
       });
 
@@ -147,6 +148,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         throw new Error(data.error || 'فشل تسجيل حساب المستعير');
       }
 
+      if (data.token) {
+        localStorage.setItem('faisal_library_token', data.token);
+      }
       onLoginSuccess(data.user);
       onClose();
     } catch (err: any) {
@@ -176,7 +180,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           password: setupPassword,
           full_name: setupFullName.trim(),
           role: setupRole,
-          student_id: setupCivilId.trim() || setupUsername.trim(),
+          student_id: setupCivilId.trim(),
           phone: setupPhone.trim(),
           grade_section: setupRole === 'manager' ? 'مسؤولية المكتبة' : 'أمانة المكتبة',
         }),
@@ -187,6 +191,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         throw new Error(data.error || 'تعذر إنشاء الحساب الإداري');
       }
 
+      if (data.token) {
+        localStorage.setItem('faisal_library_token', data.token);
+      }
       onLoginSuccess(data.user);
       onClose();
     } catch (err: any) {
@@ -475,54 +482,76 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 </div>
               </div>
 
-              {/* Grade and Section selectors */}
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">الصف الدراسي (1 إلى 3) *</label>
-                  <select
-                    id="select-reg-grade"
-                    value={regGrade}
-                    onChange={(e) => setRegGrade(e.target.value)}
-                    className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2.5 sm:py-2 text-base sm:text-xs text-slate-900 dark:text-slate-100 outline-none focus:bg-white dark:focus:bg-slate-900 focus:ring-2 focus:ring-emerald-500 font-bold"
+              {/* Borrower Type Selector */}
+              <div>
+                <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">نوع المستعير *</label>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setRegRole('student')}
+                    className={`py-2 px-3 rounded-xl border text-center font-bold transition cursor-pointer ${
+                      regRole === 'student'
+                        ? 'border-emerald-600 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-200 ring-1 ring-emerald-500'
+                        : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'
+                    }`}
                   >
-                    <option value="الصف 1 (الأول الثانوي)">الصف 1 (الأول الثانوي)</option>
-                    <option value="الصف 2 (الثاني الثانوي)">الصف 2 (الثاني الثانوي)</option>
-                    <option value="الصف 3 (الثالث الثانوي)">الصف 3 (الثالث الثانوي)</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">الشعبة (1 إلى 6) *</label>
-                  <select
-                    id="select-reg-section"
-                    value={regSection}
-                    onChange={(e) => setRegSection(e.target.value)}
-                    className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2.5 sm:py-2 text-base sm:text-xs text-slate-900 dark:text-slate-100 outline-none focus:bg-white dark:focus:bg-slate-900 focus:ring-2 focus:ring-emerald-500 font-bold"
+                    طالب
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setRegRole('teacher')}
+                    className={`py-2 px-3 rounded-xl border text-center font-bold transition cursor-pointer ${
+                      regRole === 'teacher'
+                        ? 'border-amber-600 bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-200 ring-1 ring-amber-500'
+                        : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'
+                    }`}
                   >
-                    <option value="1">شعبة 1</option>
-                    <option value="2">شعبة 2</option>
-                    <option value="3">شعبة 3</option>
-                    <option value="4">شعبة 4</option>
-                    <option value="5">شعبة 5</option>
-                    <option value="6">شعبة 6</option>
-                  </select>
+                    معلم / كادر مدرسي
+                  </button>
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                <div>
-                  <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">نوع المستعير</label>
-                  <select
-                    id="select-reg-role"
-                    value={regRole}
-                    onChange={(e) => setRegRole(e.target.value as any)}
-                    className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2.5 sm:py-2 text-base sm:text-xs text-slate-900 dark:text-slate-100 outline-none focus:bg-white dark:focus:bg-slate-900 focus:ring-2 focus:ring-emerald-500 font-bold"
-                  >
-                    <option value="student">طالب</option>
-                    <option value="teacher">معلم / كادر مدرسي</option>
-                  </select>
-                </div>
+              {/* Grade and Section selectors (Students Only) */}
+              {regRole === 'student' ? (
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">الصف الدراسي (1 إلى 3) *</label>
+                    <select
+                      id="select-reg-grade"
+                      value={regGrade}
+                      onChange={(e) => setRegGrade(e.target.value)}
+                      className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2.5 sm:py-2 text-base sm:text-xs text-slate-900 dark:text-slate-100 outline-none focus:bg-white dark:focus:bg-slate-900 focus:ring-2 focus:ring-emerald-500 font-bold"
+                    >
+                      <option value="الصف 1 (الأول الثانوي)">الصف 1 (الأول الثانوي)</option>
+                      <option value="الصف 2 (الثاني الثانوي)">الصف 2 (الثاني الثانوي)</option>
+                      <option value="الصف 3 (الثالث الثانوي)">الصف 3 (الثالث الثانوي)</option>
+                    </select>
+                  </div>
 
+                  <div>
+                    <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">الشعبة (1 إلى 6) *</label>
+                    <select
+                      id="select-reg-section"
+                      value={regSection}
+                      onChange={(e) => setRegSection(e.target.value)}
+                      className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2.5 sm:py-2 text-base sm:text-xs text-slate-900 dark:text-slate-100 outline-none focus:bg-white dark:focus:bg-slate-900 focus:ring-2 focus:ring-emerald-500 font-bold"
+                    >
+                      <option value="1">شعبة 1</option>
+                      <option value="2">شعبة 2</option>
+                      <option value="3">شعبة 3</option>
+                      <option value="4">شعبة 4</option>
+                      <option value="5">شعبة 5</option>
+                      <option value="6">شعبة 6</option>
+                    </select>
+                  </div>
+                </div>
+              ) : (
+                <div className="bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 rounded-xl px-3 py-2 text-[11px] font-bold text-amber-800 dark:text-amber-200">
+                  حساب المعلم لا يرتبط بفصل أو شعبة دراسية.
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <div>
                   <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
                     السجل المدني (اختياري)

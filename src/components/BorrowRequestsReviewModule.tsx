@@ -22,6 +22,7 @@ import {
   MapPin
 } from 'lucide-react';
 import { Book as BookType, BorrowRequest, BorrowRequestStatus } from '../types';
+import { getUserRoleLabel } from '../utils/userRoles';
 
 interface BorrowRequestsReviewModuleProps {
   requests: BorrowRequest[];
@@ -382,11 +383,20 @@ export const BorrowRequestsReviewModule: React.FC<BorrowRequestsReviewModuleProp
                       <User className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
                       <span>{req.user_name}</span>
                     </div>
-                    {req.user_grade && (
+                    {(req.user_is_teacher || req.user_role === 'teacher' || (req.user_role && req.user_role !== 'student')) ? (
                       <>
                         <span className="text-slate-400 dark:text-slate-600">|</span>
-                        <span>الصف: <strong>{req.user_grade}</strong></span>
+                        <span className="bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800 px-2 py-0.5 rounded-full font-bold text-[11px]">
+                          {getUserRoleLabel({ role: req.user_role, is_teacher: req.user_is_teacher })}
+                        </span>
                       </>
+                    ) : (
+                      req.user_grade && (
+                        <>
+                          <span className="text-slate-400 dark:text-slate-600">|</span>
+                          <span>الصف: <strong>{req.user_grade}</strong></span>
+                        </>
+                      )
                     )}
                     {req.user_student_id && (
                       <>
@@ -483,7 +493,13 @@ export const BorrowRequestsReviewModule: React.FC<BorrowRequestsReviewModuleProp
               </div>
               <div className="bg-slate-50 dark:bg-slate-800/70 p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs flex flex-wrap items-center gap-3 text-slate-700 dark:text-slate-300">
                 <span className="font-bold text-blue-900 dark:text-blue-300">{loanDaysModal.user_name}</span>
-                {loanDaysModal.user_grade && <span>الصف: <strong>{loanDaysModal.user_grade}</strong></span>}
+                {(loanDaysModal.user_is_teacher || loanDaysModal.user_role === 'teacher' || (loanDaysModal.user_role && loanDaysModal.user_role !== 'student')) ? (
+                  <span className="bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800 px-2 py-0.5 rounded-full font-bold text-[11px]">
+                    {getUserRoleLabel({ role: loanDaysModal.user_role, is_teacher: loanDaysModal.user_is_teacher })}
+                  </span>
+                ) : (
+                  loanDaysModal.user_grade && <span>الصف: <strong>{loanDaysModal.user_grade}</strong></span>
+                )}
                 {loanDaysModal.user_student_id && (
                   <span className="font-mono">السجل المدني: <strong>{loanDaysModal.user_student_id}</strong></span>
                 )}

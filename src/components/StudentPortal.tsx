@@ -43,6 +43,7 @@ import {
   Heart,
   Bookmark
 } from 'lucide-react';
+import { getUserRoleLabel, isStudentAccount } from '../utils/userRoles';
 import { Book, Category, User as UserType, BorrowRequest, BorrowRecord, SavedBookItem, SavedBookListType } from '../types';
 import { matchesArabic, searchAndRankBooks, getBookStickerCode } from '../utils/arabicSearch';
 import { sortBooksByShelfLocation } from '../utils/shelfSorter';
@@ -53,6 +54,7 @@ import { saveCatalogOffline, getOfflineCatalogMeta } from '../utils/offlineCatal
 import { PWAInstallButton } from './PWAInstallButton';
 import { SupervisorKioskExitModal } from './SupervisorKioskExitModal';
 import { clearKioskSessionLocally } from '../utils/kioskPersistence';
+import { getStoredAuthHeaders } from '../utils/authInterceptor';
 
 interface StudentPortalProps {
   books: Book[];
@@ -234,7 +236,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
 
   // Load library settings on mount or when opening settings modal
   useEffect(() => {
-    fetch('/api/settings')
+    fetch('/api/settings', { cache: 'no-store' })
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (data) setLibrarySettings(data);
@@ -262,7 +264,10 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
     try {
       const res = await fetch('/api/auth/profile', {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          ...getStoredAuthHeaders(),
+          'Content-Type': 'application/json',
+        },
         body: JSON.stringify({
           userId: currentUser.id,
           phone: profilePhone.trim(),
@@ -351,7 +356,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
 
   useEffect(() => {
     if (currentUser) {
-      if (currentUser.student_id) setRequestCivilId(currentUser.student_id);
+      setRequestCivilId(currentUser.student_id || '');
       if (currentUser.phone) setRequestPhone(currentUser.phone);
     }
   }, [currentUser]);
@@ -601,7 +606,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                   <button
                     onClick={() => setIsKioskExitModalOpen(true)}
                     title="تسجيل خروج جهاز البحث (خاص بمسؤول المكتبة)"
-                    className="w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 flex items-center justify-center transition cursor-pointer border border-slate-200/80 dark:border-slate-700 shadow-2xs"
+                    className="site-header-action-btn w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 flex items-center justify-center transition cursor-pointer border border-slate-200/80 dark:border-slate-700 shadow-2xs"
                   >
                     <Lock className="w-3.5 h-3.5" />
                   </button>
@@ -614,9 +619,9 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                       id="btn-student-settings-nav"
                       onClick={() => setIsSettingsModalOpen(true)}
                       title="إعدادات وتفضيلات الطالب والبطاقة الرقمية"
-                      className="flex items-center gap-1.5 bg-slate-50 dark:bg-slate-800 hover:bg-blue-50 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 hover:border-blue-300 dark:hover:border-blue-500 text-slate-700 dark:text-slate-200 hover:text-blue-700 dark:hover:text-blue-300 px-3 py-1.5 rounded-full transition cursor-pointer text-xs font-bold shadow-2xs group"
+                      className="site-header-action-btn flex items-center gap-1.5 bg-slate-50 dark:bg-slate-800 hover:bg-blue-50 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 hover:border-blue-300 dark:hover:border-blue-500 text-slate-700 dark:text-slate-200 hover:text-blue-700 dark:hover:text-blue-300 px-3 py-1.5 rounded-full transition cursor-pointer text-xs font-bold shadow-2xs group"
                     >
-                      <Settings className="w-4 h-4 text-blue-600 dark:text-blue-400 group-hover:rotate-45 transition-transform" />
+                      <Settings className="w-4 h-4 text-blue-600 dark:text-blue-400 site-header-settings-gear-icon group-hover:rotate-45 transition-transform" />
                       <span className="hidden sm:inline">الإعدادات</span>
                     </button>
                   )}
@@ -626,24 +631,24 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                     id="btn-student-profile-avatar"
                     onClick={() => setIsAccountModalOpen(true)}
                     title="اضغط لعرض طلباتي واستعاراتي وبيانات الحساب"
-                    className="flex items-center gap-2.5 bg-slate-50 dark:bg-slate-800 hover:bg-blue-50 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 hover:border-blue-300 dark:hover:border-blue-500 px-2 sm:px-3 py-1.5 rounded-full transition cursor-pointer group shadow-2xs"
+                    className="site-header-profile-chip flex items-center gap-2.5 bg-slate-50 dark:bg-slate-800 hover:bg-blue-50 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 hover:border-blue-300 dark:hover:border-blue-500 px-2 sm:px-3 py-1.5 rounded-full transition cursor-pointer group shadow-2xs"
                   >
                     <div className="relative">
-                      <div className="w-8 h-8 rounded-full bg-blue-600 text-white font-bold text-xs flex items-center justify-center shadow-xs ring-2 ring-white dark:ring-slate-900">
+                      <div className="site-header-avatar w-8 h-8 rounded-full bg-blue-600 text-white font-bold text-xs flex items-center justify-center shadow-xs ring-2 ring-white dark:ring-slate-900">
                         {currentUser.full_name ? currentUser.full_name.charAt(0) : <User className="w-4 h-4" />}
                       </div>
                       {totalAccountBadge > 0 && (
-                        <span className="absolute -top-1 -right-1 bg-rose-500 text-white text-[9px] font-bold w-4 h-4 rounded-full flex items-center justify-center border-2 border-white dark:border-slate-900">
+                        <span className="site-header-avatar-badge absolute -top-1 -right-1 bg-rose-500 text-white text-[9px] font-bold w-4 h-4 rounded-full flex items-center justify-center border-2 border-white dark:border-slate-900">
                           {totalAccountBadge}
                         </span>
                       )}
                     </div>
                     <div className="text-right hidden sm:block">
-                      <span className="text-xs font-bold text-slate-800 dark:text-slate-100 block leading-tight max-w-[120px] truncate group-hover:text-blue-700 dark:group-hover:text-blue-300">
+                      <span className="site-header-profile-name text-xs font-bold text-slate-800 dark:text-slate-100 block leading-tight max-w-[120px] truncate group-hover:text-blue-700 dark:group-hover:text-blue-300">
                         {currentUser.full_name}
                       </span>
-                      <span className="text-[10px] text-slate-500 dark:text-slate-400 block">
-                        {currentUser.grade_section || 'حسابي واستعاراتي'}
+                      <span className="site-header-profile-role text-[10px] text-slate-500 dark:text-slate-400 block">
+                        {isStudentAccount(currentUser) ? (currentUser.grade_section || 'حسابي واستعاراتي') : getUserRoleLabel(currentUser)}
                       </span>
                     </div>
                   </button>
@@ -663,7 +668,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                 <button
                   id="btn-student-top-register"
                   onClick={onRegisterClick}
-                  className="bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs sm:text-sm font-bold px-3 sm:px-3.5 py-2 rounded-xl transition hidden xs:flex items-center gap-1.5 cursor-pointer border border-transparent dark:border-slate-700"
+                  className="site-header-action-btn bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs sm:text-sm font-bold px-3 sm:px-3.5 py-2 rounded-xl transition hidden xs:flex items-center gap-1.5 cursor-pointer border border-transparent dark:border-slate-700"
                 >
                   <UserPlus className="w-4 h-4" />
                   <span>حساب جديد</span>
@@ -1354,7 +1359,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                     )}
                   </div>
                   <div className="flex items-center gap-2 text-xs text-slate-400 mt-0.5 flex-wrap">
-                    <span>{currentUser.grade_section || 'طالب'}</span>
+                    <span>{isStudentAccount(currentUser) ? (currentUser.grade_section || 'طالب') : getUserRoleLabel(currentUser)}</span>
                     <span>•</span>
                     <span>اسم المستخدم: {currentUser.username}</span>
                     {currentUser.student_id && (
@@ -2050,7 +2055,9 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                   </div>
                 ) : (
                   <div className="bg-blue-50/70 dark:bg-blue-950/30 p-3.5 sm:p-4 rounded-2xl border border-blue-200/70 dark:border-blue-800/60 space-y-3">
-                    <h4 className="text-xs font-bold text-blue-900 dark:text-blue-200">طلب استعارة هذا الكتاب للطالب: {currentUser.full_name}</h4>
+                    <h4 className="text-xs font-bold text-blue-900 dark:text-blue-200">
+                      طلب استعارة هذا الكتاب {isStudentAccount(currentUser) ? 'للطالب' : 'للمستفيد'}: {currentUser.full_name}
+                    </h4>
                   
                   {/* Select loan type */}
                   <div>

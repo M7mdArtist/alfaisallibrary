@@ -35,7 +35,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'h
             ? 'px-2.5 py-1.5 text-xs bg-blue-600 hover:bg-blue-700 text-white'
             : variant === 'full'
             ? 'w-full justify-center px-4 py-2.5 text-xs bg-blue-600 hover:bg-blue-700 text-white'
-            : 'px-3 py-1.5 text-xs bg-slate-800 hover:bg-slate-700 text-white border border-slate-700 hover:border-slate-600'
+            : 'site-header-action-btn px-3 py-1.5 text-xs bg-slate-800 hover:bg-slate-700 text-white border border-slate-700 hover:border-slate-600'
         }`}
       >
         <Download className="w-3.5 h-3.5 text-blue-400" />
@@ -56,7 +56,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'h
               ? 'px-2.5 py-1.5 text-xs bg-slate-800 text-slate-200 hover:bg-slate-700 border border-slate-700'
               : variant === 'full'
               ? 'w-full justify-center px-4 py-2.5 text-xs bg-slate-800 text-slate-200 hover:bg-slate-700 border border-slate-700'
-              : 'px-3 py-1.5 text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700'
+              : 'site-header-action-btn px-3 py-1.5 text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700'
           }`}
         >
           <Smartphone className="w-3.5 h-3.5 text-blue-400" />

@@ -16,6 +16,7 @@ export interface User {
   status: UserStatus;
   login_enabled?: boolean;
   is_search_only?: boolean;
+  is_teacher?: boolean;
   created_at: string;
 }
 
@@ -62,6 +63,8 @@ export interface BorrowRecord {
   user_student_id?: string;
   user_phone?: string;
   user_grade?: string;
+  user_role?: UserRole;
+  user_is_teacher?: boolean;
   borrow_date: string;
   due_date: string;
   return_date?: string | null;
@@ -138,6 +141,8 @@ export interface BorrowRequest {
   user_name: string;
   user_student_id: string;
   user_grade: string;
+  user_role?: UserRole;
+  user_is_teacher?: boolean;
   user_phone?: string;
   request_date: string;
   status: BorrowRequestStatus;

@@ -228,7 +228,7 @@ async function startServer() {
         target_id: user.id,
         target_title: user.full_name,
         details: {
-          summary: `تسجيل دخول ناجح إلى النظام: ${user.full_name} (${user.role === 'admin' ? 'مشرف عام' : user.role === 'manager' ? 'مسؤول مكتبة' : user.role === 'librarian' ? 'موظف إعارة' : user.role === 'teacher' ? 'معلم' : 'طالب'}).`
+          summary: `تسجيل دخول ناجح إلى النظام: ${user.full_name} (${user.role === 'admin' ? (user.is_teacher ? 'مشرف عام · معلم' : 'مشرف عام') : user.role === 'manager' ? (user.is_teacher ? 'مسؤول مكتبة · معلم' : 'مسؤول مكتبة') : user.role === 'librarian' ? (user.is_teacher ? 'موظف إعارة · معلم' : 'موظف إعارة') : user.role === 'teacher' ? 'معلم' : 'طالب'}).`
         }
       }).catch(() => {});
 
@@ -260,8 +260,9 @@ async function startServer() {
   // Auth: Register / Add User (Strict RBAC)
   app.post('/api/auth/register', async (req, res) => {
     try {
-      let { username, password, full_name, student_id, grade_section, phone, email, role, login_enabled, is_search_only } = req.body;
-      const callerRole = (req.headers['x-caller-role'] as string) || (req.body.caller_role as string);
+      let { username, password, full_name, student_id, grade_section, phone, email, role, login_enabled, is_search_only, is_teacher } = req.body;
+      const caller = getCaller(req);
+      const callerRole = caller.role;
 
       if (!full_name || !String(full_name).trim()) {
         return res.status(400).json({ error: 'الاسم الكامل للمستعير مطلوب' });
@@ -284,11 +285,13 @@ async function startServer() {
         }
       }
 
-      // Generate identifier and username if missing
-      const baseNum = (phone || student_id || '').trim().replace(/[^0-9]/g, '');
+      // Keep username and Civil ID (student_id) strictly separate so username NEVER overwrites student_id!
+      const explicitUsername = typeof username === 'string' ? username.trim() : '';
+      const explicitStudentId = typeof student_id === 'string' ? student_id.trim() : '';
+      const baseNum = (phone ? String(phone) : explicitStudentId).trim().replace(/[^0-9]/g, '');
       const defaultId = baseNum ? (baseNum.startsWith('1') || baseNum.startsWith('2') ? baseNum : `std_${baseNum}`) : `std_${Date.now().toString().slice(-6)}`;
-      const identifier = (username || student_id || defaultId).trim();
-      username = (username || identifier).trim();
+      const finalUsername = (explicitUsername || explicitStudentId || defaultId).trim();
+      const finalStudentId = explicitStudentId;
 
       // Check if there is any active staff in the system
       const allPatrons = await db.getPatrons(undefined, 'admin');
@@ -322,9 +325,15 @@ async function startServer() {
         userRole = 'student';
       }
 
-      const existing = (await db.getUserByUsername(username)) || (await db.getUserByBarcodeOrStudentId(identifier));
-      if (existing) {
+      const existingByUsername = await db.getUserByUsername(finalUsername);
+      if (existingByUsername) {
         return res.status(400).json({ error: 'اسم المستخدم مسجل مسبقاً في النظام' });
+      }
+      if (finalStudentId) {
+        const existingByStudentId = await db.getUserByExactStudentId(finalStudentId);
+        if (existingByStudentId) {
+          return res.status(400).json({ error: 'السجل المدني / الرقم الأكاديمي مسجل مسبقاً لحساب آخر' });
+        }
       }
 
       let passwordHash: string;
@@ -335,27 +344,39 @@ async function startServer() {
         passwordHash = `LOCKED_NO_LOGIN_${Math.random().toString(36)}_${Date.now()}`;
       }
 
-      const caller = getCaller(req);
-
       const isStaffRole = userRole === 'manager' || userRole === 'librarian';
+      const canAssignTeacherToStaff = !hasAnyStaff || callerRole === 'admin' || callerRole === 'manager';
+      const finalIsTeacher = userRole === 'teacher'
+        ? true
+        : isStaffRole && canAssignTeacherToStaff
+        ? Boolean(is_teacher)
+        : false;
+      const finalGradeSection = (userRole === 'teacher' || finalIsTeacher)
+        ? ''
+        : (grade_section || (userRole === 'manager' ? 'إدارة ومسؤولية المكتبة' : userRole === 'librarian' ? 'أمانة المكتبة' : 'الصف الأول - شعبة 1'));
+
       const newUser = await db.createUser({
-        username,
+        username: finalUsername,
         password_hash: passwordHash,
         full_name: full_name.trim(),
-        student_id: identifier,
-        barcode: isStaffRole ? identifier : undefined,
-        grade_section: grade_section || (userRole === 'manager' ? 'إدارة ومسؤولية المكتبة' : userRole === 'librarian' ? 'أمانة المكتبة' : 'الصف الأول - شعبة 1'),
+        student_id: finalStudentId || undefined,
+        barcode: isStaffRole ? (finalStudentId || `STAFF-${Date.now().toString().slice(-6)}`) : undefined,
+        grade_section: finalGradeSection,
         phone,
         email,
         role: userRole,
         max_borrow_limit: isStaffRole ? 20 : 50,
         status: 'active',
         login_enabled: isLoginEnabled,
-        is_search_only: Boolean(is_search_only)
+        is_search_only: Boolean(is_search_only),
+        is_teacher: finalIsTeacher
       }, caller);
 
       const { password_hash, ...safeUser } = newUser;
-      res.json({ success: true, user: safeUser, message: 'تم إنشاء الحساب بنجاح!' });
+      const token = (!isStaffCaller && isLoginEnabled)
+        ? createSecureAuthToken(newUser.id, newUser.role, newUser.username)
+        : undefined;
+      res.json({ success: true, user: safeUser, token, message: 'تم إنشاء الحساب بنجاح!' });
     } catch (err: any) {
       res.status(500).json({ error: err.message });
     }
@@ -637,7 +658,13 @@ async function startServer() {
       if (!result.success) {
         return res.status(400).json({ error: result.error });
       }
-      res.json({ success: true, request: result.request, message: 'تم إرسال طلب الاستعارة بنجاح بانتظار مراجعة المشرف' });
+      const updatedUser = await db.getUserById(Number(userId));
+      let safeUser: any = undefined;
+      if (updatedUser) {
+        const { password_hash, ...rest } = updatedUser;
+        safeUser = rest;
+      }
+      res.json({ success: true, request: result.request, user: safeUser, message: 'تم إرسال طلب الاستعارة بنجاح بانتظار مراجعة المشرف' });
     } catch (err: any) {
       res.status(500).json({ error: err.message });
     }
@@ -879,6 +906,7 @@ async function startServer() {
         password,
         login_enabled,
         is_search_only,
+        is_teacher,
         max_borrow_limit,
       } = req.body;
 
@@ -893,6 +921,11 @@ async function startServer() {
       if (status !== undefined) updateData.status = status;
       if (max_borrow_limit !== undefined) updateData.max_borrow_limit = Number(max_borrow_limit);
       if (is_search_only !== undefined) updateData.is_search_only = Boolean(is_search_only);
+      if (is_teacher !== undefined) {
+        if (caller.role === 'admin' || caller.role === 'manager' || role === 'teacher' || role === 'student') {
+          updateData.is_teacher = Boolean(is_teacher);
+        }
+      }
 
       if (login_enabled !== undefined) {
         updateData.login_enabled = Boolean(login_enabled);
@@ -1238,6 +1271,9 @@ async function startServer() {
   // System Settings
   app.get('/api/settings', async (req, res) => {
     try {
+      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+      res.setHeader('Pragma', 'no-cache');
+      res.setHeader('Expires', '0');
       const caller = getCaller(req);
       const settings = await db.getSettings();
       if (caller.role !== 'admin') {
@@ -1257,6 +1293,9 @@ async function startServer() {
         return res.status(403).json({ error: 'عذراً، صلاحيات تعديل إعدادات النظام والمكتبة مقصورة حصرياً على المشرف العام فقط.' });
       }
       const payload = { ...(req.body || {}) };
+      const silentLog = payload.silent_log === true || payload.silent_log === 'true';
+      delete payload.silent_log;
+
       if ('site_typography_config' in payload && typeof payload.site_typography_config === 'string' && payload.site_typography_config.trim()) {
         try {
           const parsed = JSON.parse(payload.site_typography_config);
@@ -1281,6 +1320,7 @@ async function startServer() {
           });
           payload.site_typography_config = JSON.stringify({
             body: cleanTarget(parsed?.body, true),
+            brandTitle: cleanTarget(parsed?.brandTitle, false),
             header: cleanTarget(parsed?.header, false),
             bookTitle: cleanTarget(parsed?.bookTitle, false),
             heading: cleanTarget(parsed?.heading, false),
@@ -1293,7 +1333,7 @@ async function startServer() {
           return res.status(400).json({ error: 'تنسيق إعدادات الخطوط غير صالح.' });
         }
       }
-      const updated = await db.updateSettings(payload, caller);
+      const updated = await db.updateSettings(payload, caller, { skipLog: silentLog });
       if ('discord_bot_token' in payload) {
         syncDiscordGateway(updated.discord_bot_token);
       }
@@ -1692,29 +1732,52 @@ async function startServer() {
     }
   });
 
-  // Auth: Student / User Update Profile (Phone, Email)
+  // Auth: Student / User Update Profile (Phone, Email, Civil ID)
   app.put('/api/auth/profile', async (req, res) => {
     try {
-      const { userId, phone, email } = req.body;
+      const { userId, phone, email, student_id } = req.body;
       if (!userId) {
         return res.status(400).json({ error: 'معرف المستخدم غير محدد' });
       }
-      const user = await db.getUserById(Number(userId));
+      const targetId = Number(userId);
+      const authHeader = req.headers['authorization'] as string;
+      const tokenFromHeader = (authHeader && authHeader.startsWith('Bearer '))
+        ? authHeader.substring(7)
+        : (req.headers['x-auth-token'] as string);
+      const verifiedToken = verifySecureAuthToken(tokenFromHeader);
+      if (verifiedToken && verifiedToken.userId !== targetId && verifiedToken.role !== 'admin') {
+        return res.status(403).json({ error: 'غير مصرح بتعديل بيانات حساب مستخدم آخر' });
+      }
+
+      const user = await db.getUserById(targetId);
       if (!user) {
         return res.status(404).json({ error: 'المستخدم غير موجود' });
       }
 
-      const updateResult = await db.updatePatron(Number(userId), {
+      const updatePayload: Record<string, any> = {
         phone: phone !== undefined ? String(phone).trim() : user.phone,
         email: email !== undefined ? String(email).trim() : user.email,
+      };
+      if (student_id !== undefined) {
+        updatePayload.student_id = String(student_id).trim();
+      }
+
+      const updateResult = await db.updatePatron(targetId, updatePayload, user.role, {
+        id: user.id,
+        name: user.full_name,
+        role: user.role,
       });
 
       if (!updateResult.success) {
         return res.status(400).json({ error: updateResult.error || 'فشل تحديث البيانات' });
       }
 
-      const updatedUser = await db.getUserById(Number(userId));
-      res.json({ success: true, message: 'تم تحديث بياناتك بنجاح!', user: updatedUser });
+      const updatedUser = await db.getUserById(targetId);
+      if (!updatedUser) {
+        return res.status(404).json({ error: 'المستخدم غير موجود' });
+      }
+      const { password_hash, ...safeUser } = updatedUser;
+      res.json({ success: true, message: 'تم تحديث بياناتك بنجاح!', user: safeUser });
     } catch (err: any) {
       res.status(500).json({ error: err.message });
     }

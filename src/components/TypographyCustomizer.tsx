@@ -40,6 +40,7 @@ interface TypographyCustomizerProps {
   onToggleLivePreview: (enabled: boolean) => void;
   onSaveAll: () => void;
   saving: boolean;
+  autoSyncStatus?: 'idle' | 'syncing' | 'synced' | 'error';
 }
 
 interface TargetMeta {
@@ -52,10 +53,17 @@ interface TargetMeta {
 
 const TARGET_ITEMS: TargetMeta[] = [
   {
+    key: 'brandTitle',
+    title: 'خط نص «مكتبة ثانوية الفيصل» لحاله',
+    subtitle: 'يغيّر خط وحجم وسُمك اسم المكتبة «مكتبة ثانوية الفيصل» في الشريط العلوي فقط دون التأثير على باقي الهيدر',
+    sample: 'مكتبة ثانوية الفيصل',
+    icon: Sparkles,
+  },
+  {
     key: 'header',
     title: 'خط الهيدر والشريط العلوي',
-    subtitle: 'اسم المكتبة والوصف وأزرار التبويبات في الشريط العلوي',
-    sample: 'مكتبة ثانوية الفيصل الرقمية',
+    subtitle: 'الوصف الفرعي وأزرار التبويبات ومعلومات الحساب في الشريط العلوي',
+    sample: 'إدارة الفهرسة، مراجعة طلبات الاستعارة',
     icon: Layout,
   },
   {
@@ -121,8 +129,9 @@ export const TypographyCustomizer: React.FC<TypographyCustomizerProps> = ({
   onToggleLivePreview,
   onSaveAll,
   saving,
+  autoSyncStatus = 'idle',
 }) => {
-  const [selectedTarget, setSelectedTarget] = useState<FontTargetKey>('bookTitle');
+  const [selectedTarget, setSelectedTarget] = useState<FontTargetKey>('brandTitle');
   const [categoryFilter, setCategoryFilter] = useState<'all' | 'modern' | 'editorial' | 'display'>('all');
   const [customFontInput, setCustomFontInput] = useState(config.customFontName || '');
   const [customUrlInput, setCustomUrlInput] = useState(config.customFontCssUrl || '');
@@ -151,6 +160,16 @@ export const TypographyCustomizer: React.FC<TypographyCustomizerProps> = ({
     el.style.setProperty('--typo-preview-header-font', getTargetDisplayFontStack(config, 'header'));
     el.style.setProperty('--typo-preview-header-weight', resolveWeight(config.header.weight, '700'));
     el.style.setProperty('--typo-preview-header-scale', String(config.header.scale));
+
+    el.style.setProperty('--typo-preview-brand-font', getTargetDisplayFontStack(config, 'brandTitle'));
+    el.style.setProperty(
+      '--typo-preview-brand-weight',
+      resolveWeight(config.brandTitle.weight, resolveWeight(config.header.weight, '700'))
+    );
+    el.style.setProperty(
+      '--typo-preview-brand-scale',
+      String(Math.abs(config.brandTitle.scale - 1) > 0.001 ? config.brandTitle.scale : config.header.scale)
+    );
 
     el.style.setProperty('--typo-preview-book-font', getTargetDisplayFontStack(config, 'bookTitle'));
     el.style.setProperty('--typo-preview-book-weight', resolveWeight(config.bookTitle.weight, '700'));
@@ -193,6 +212,7 @@ export const TypographyCustomizer: React.FC<TypographyCustomizerProps> = ({
     onChange({
       ...config,
       body: presetConfig.body ? { ...presetConfig.body } : { ...DEFAULT_FONT_TARGET_BODY },
+      brandTitle: presetConfig.brandTitle ? { ...presetConfig.brandTitle } : { ...DEFAULT_FONT_TARGET_INHERIT },
       header: presetConfig.header ? { ...presetConfig.header } : { ...DEFAULT_FONT_TARGET_INHERIT },
       bookTitle: presetConfig.bookTitle ? { ...presetConfig.bookTitle } : { ...DEFAULT_FONT_TARGET_INHERIT },
       heading: presetConfig.heading ? { ...presetConfig.heading } : { ...DEFAULT_FONT_TARGET_INHERIT },
@@ -237,6 +257,9 @@ export const TypographyCustomizer: React.FC<TypographyCustomizerProps> = ({
   const getTargetDisplayLabel = (key: FontTargetKey): string => {
     const fam = config[key].fontFamily;
     if (fam === 'inherit') {
+      if (key === 'brandTitle' && config.header.fontFamily !== 'inherit') {
+        return `يتبع خط الهيدر (${config.header.fontFamily})`;
+      }
       return `يتبع الخط الأساسي (${config.body.fontFamily})`;
     }
     return fam;
@@ -280,11 +303,27 @@ export const TypographyCustomizer: React.FC<TypographyCustomizerProps> = ({
 
       {/* Live preview bar + scope notice */}
       <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-xs text-slate-700 dark:text-slate-300 flex items-start sm:items-center justify-between gap-3 flex-wrap">
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
           <Shield className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
           <span>
-            تُطبَّق الخطوط المحفوظة على بوابة الطلاب ولوحة المشرفين، بينما تبقى أرقام التصنيف والباركود بالخط الرقمي الأحادي للحفاظ على وضوحها.
+            تُطبَّق الخطوط على جميع المستخدمين (الزوار والطلاب والمشرفين)، بينما تبقى أرقام التصنيف والباركود بالخط الرقمي الأحادي للحفاظ على وضوحها.
           </span>
+          {autoSyncStatus === 'syncing' && (
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 font-bold text-[11px]">
+              جارٍ التعميم لجميع المستخدمين...
+            </span>
+          )}
+          {autoSyncStatus === 'synced' && (
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 font-bold text-[11px]">
+              <Check className="w-3 h-3" />
+              مُعمَّم ومُحفوظ للجميع
+            </span>
+          )}
+          {autoSyncStatus === 'error' && (
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-rose-100 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300 font-bold text-[11px]">
+              تعذر الحفظ التلقائي — اضغط «حفظ وتطبيق الخطوط»
+            </span>
+          )}
         </div>
 
         <label className="flex items-center gap-2 cursor-pointer select-none font-bold text-slate-800 dark:text-slate-100 shrink-0">
@@ -592,10 +631,14 @@ export const TypographyCustomizer: React.FC<TypographyCustomizerProps> = ({
               >
                 <div>
                   <strong className="text-xs font-bold text-slate-900 dark:text-slate-100 block">
-                    اتباع الخط الأساسي للموقع ({config.body.fontFamily})
+                    {selectedTarget === 'brandTitle' && config.header.fontFamily !== 'inherit'
+                      ? `اتباع خط الهيدر (${config.header.fontFamily})`
+                      : `اتباع الخط الأساسي للموقع (${config.body.fontFamily})`}
                   </strong>
                   <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                    يرث هذا العنصر الخط الأساسي تلقائياً مع الحفاظ على وزنه وحجمه
+                    {selectedTarget === 'brandTitle'
+                      ? 'يرث اسم المكتبة خط الهيدر تلقائياً أو الخط الأساسي، ما لم تختر له خطاً مستقلاً'
+                      : 'يرث هذا العنصر الخط الأساسي تلقائياً مع الحفاظ على وزنه وحجمه'}
                   </span>
                 </div>
                 {activeTargetSetting.fontFamily === 'inherit' && (

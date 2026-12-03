@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { ShieldAlert, AlertTriangle, Printer, Phone, Calendar, ArrowLeftRight, Clock, CheckCircle } from 'lucide-react';
 import { BorrowRecord } from '../types';
+import { getUserRoleLabel } from '../utils/userRoles';
 
 interface OverdueAlertsModuleProps {
   activeLoans: BorrowRecord[];
@@ -107,7 +108,11 @@ export const OverdueAlertsModule: React.FC<OverdueAlertsModuleProps> = ({
                     <strong className="text-slate-800">{loan.user_name}</strong>
                     <div className="text-slate-500 flex flex-wrap gap-1 items-center">
                       {loan.user_student_id && <span>السجل: {loan.user_student_id}</span>}
-                      {loan.user_grade && <span>• {loan.user_grade}</span>}
+                      {(loan.user_is_teacher || loan.user_role === 'teacher' || (loan.user_role && loan.user_role !== 'student')) ? (
+                        <span className="text-sky-700 font-semibold">• {getUserRoleLabel({ role: loan.user_role, is_teacher: loan.user_is_teacher })}</span>
+                      ) : (
+                        loan.user_grade && <span>• {loan.user_grade}</span>
+                      )}
                       {loan.user_phone && <span className="text-slate-600">📞 {loan.user_phone}</span>}
                     </div>
                   </div>
@@ -171,7 +176,11 @@ export const OverdueAlertsModule: React.FC<OverdueAlertsModuleProps> = ({
                       <strong className="text-slate-900 block">{loan.user_name}</strong>
                       <div className="text-[11px] text-slate-500 flex items-center gap-1.5 flex-wrap">
                         {loan.user_student_id && <span>السجل: {loan.user_student_id}</span>}
-                        {loan.user_grade && <span>• {loan.user_grade}</span>}
+                        {(loan.user_is_teacher || loan.user_role === 'teacher' || (loan.user_role && loan.user_role !== 'student')) ? (
+                          <span className="text-sky-700 font-semibold">• {getUserRoleLabel({ role: loan.user_role, is_teacher: loan.user_is_teacher })}</span>
+                        ) : (
+                          loan.user_grade && <span>• {loan.user_grade}</span>
+                        )}
                         {loan.user_phone && <span className="text-slate-600 font-mono">📞 {loan.user_phone}</span>}
                       </div>
                     </td>
@@ -252,19 +261,35 @@ export const OverdueAlertsModule: React.FC<OverdueAlertsModuleProps> = ({
               </div>
 
               <div>
-                <p className="font-bold mb-1">
-                  المكرم ولي أمر الطالب / <span className="underline">{selectedNoticeLoan.user_name}</span> المحترم
-                </p>
-                <p className="text-slate-600 text-[11px]">
-                  الصف والشعبة: {selectedNoticeLoan.user_grade || 'المرحلة الثانوية'} | السجل المدني: {selectedNoticeLoan.user_student_id}
-                  {selectedNoticeLoan.user_phone ? ` | رقم الجوال: ${selectedNoticeLoan.user_phone}` : ''}
-                </p>
+                {(selectedNoticeLoan.user_is_teacher || selectedNoticeLoan.user_role === 'teacher' || (selectedNoticeLoan.user_role && selectedNoticeLoan.user_role !== 'student')) ? (
+                  <>
+                    <p className="font-bold mb-1">
+                      المكرم / <span className="underline">{selectedNoticeLoan.user_name}</span> ({getUserRoleLabel({ role: selectedNoticeLoan.user_role, is_teacher: selectedNoticeLoan.user_is_teacher })}) المحترم
+                    </p>
+                    <p className="text-slate-600 text-[11px]">
+                      السجل المدني: {selectedNoticeLoan.user_student_id || '-'}
+                      {selectedNoticeLoan.user_phone ? ` | رقم الجوال: ${selectedNoticeLoan.user_phone}` : ''}
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <p className="font-bold mb-1">
+                      المكرم ولي أمر الطالب / <span className="underline">{selectedNoticeLoan.user_name}</span> المحترم
+                    </p>
+                    <p className="text-slate-600 text-[11px]">
+                      الصف والشعبة: {selectedNoticeLoan.user_grade || 'المرحلة الثانوية'} | السجل المدني: {selectedNoticeLoan.user_student_id}
+                      {selectedNoticeLoan.user_phone ? ` | رقم الجوال: ${selectedNoticeLoan.user_phone}` : ''}
+                    </p>
+                  </>
+                )}
               </div>
 
               <div className="space-y-2 text-justify">
                 <p>السلام عليكم ورحمة الله وبركاته،،،</p>
                 <p>
-                  نحيطكم علماً بأن الطالب المذكور أعلاه قد قام باستعارة الكتاب التالي من مقتنيات مكتبة المدرسة:
+                  {(selectedNoticeLoan.user_is_teacher || selectedNoticeLoan.user_role === 'teacher' || (selectedNoticeLoan.user_role && selectedNoticeLoan.user_role !== 'student'))
+                    ? 'نحيطكم علماً بأن الكتاب التالي لا يزال مسجلاً بعهدتكم من مقتنيات مكتبة المدرسة:'
+                    : 'نحيطكم علماً بأن الطالب المذكور أعلاه قد قام باستعارة الكتاب التالي من مقتنيات مكتبة المدرسة:'}
                 </p>
                 
                 <div className="bg-slate-50 p-3 rounded-lg border border-slate-200 space-y-1">
@@ -275,7 +300,9 @@ export const OverdueAlertsModule: React.FC<OverdueAlertsModuleProps> = ({
                 </div>
 
                 <p>
-                  وحيث أن موعد التسليم قد انقضى، نأمل التكرم بحث ابنكم على إعادة الكتاب في أقرب وقت لإتاحته لزملائه الطلاب وفق لائحة الإعارة المدرسية المعتمدة.
+                  {(selectedNoticeLoan.user_is_teacher || selectedNoticeLoan.user_role === 'teacher' || (selectedNoticeLoan.user_role && selectedNoticeLoan.user_role !== 'student'))
+                    ? 'وحيث أن موعد التسليم المحدد قد انقضى، نأمل التكرم بإعادة الكتاب في أقرب وقت ممكن وفق لائحة الإعارة المدرسية المعتمدة.'
+                    : 'وحيث أن موعد التسليم قد انقضى، نأمل التكرم بحث ابنكم على إعادة الكتاب في أقرب وقت لإتاحته لزملائه الطلاب وفق لائحة الإعارة المدرسية المعتمدة.'}
                 </p>
               </div>
 

@@ -43,7 +43,9 @@ import {
   CheckSquare,
   Square
 } from 'lucide-react';
+import { getUserRoleLabel, isStudentAccount } from '../utils/userRoles';
 import { User as UserType, Book, BorrowRecord, BorrowRequest } from '../types';
+import { getStoredAuthHeaders } from '../utils/authInterceptor';
 
 export interface StudentPreferences {
   defaultLoanType: 'external' | 'internal';
@@ -131,6 +133,7 @@ export const StudentSettingsModal: React.FC<StudentSettingsModalProps> = ({
   }, [availableTabs, activeTab]);
 
   // Profile Form State
+  const [civilId, setCivilId] = useState(currentUser?.student_id || '');
   const [phone, setPhone] = useState(currentUser?.phone || '');
   const [email, setEmail] = useState(currentUser?.email || '');
   const [isSavingProfile, setIsSavingProfile] = useState(false);
@@ -200,6 +203,7 @@ export const StudentSettingsModal: React.FC<StudentSettingsModalProps> = ({
 
   useEffect(() => {
     if (currentUser) {
+      setCivilId(currentUser.student_id || '');
       setPhone(currentUser.phone || '');
       setEmail(currentUser.email || '');
     }
@@ -216,9 +220,13 @@ export const StudentSettingsModal: React.FC<StudentSettingsModalProps> = ({
     try {
       const res = await fetch('/api/auth/profile', {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          ...getStoredAuthHeaders(),
+          'Content-Type': 'application/json',
+        },
         body: JSON.stringify({
           userId: currentUser.id,
+          student_id: civilId.trim(),
           phone: phone.trim(),
           email: email.trim(),
         }),
@@ -229,7 +237,7 @@ export const StudentSettingsModal: React.FC<StudentSettingsModalProps> = ({
         throw new Error(data.error || 'تعذر تحديث البيانات');
       }
 
-      setProfileMessage({ type: 'success', text: 'تم حفظ رقم الجوال والبيانات بنجاح!' });
+      setProfileMessage({ type: 'success', text: 'تم حفظ السجل المدني وبيانات التواصل بنجاح!' });
       if (data.user && onUpdateUser) {
         onUpdateUser(data.user);
       }
@@ -433,13 +441,15 @@ export const StudentSettingsModal: React.FC<StudentSettingsModalProps> = ({
                         <span>حساب بحث واستعلام فقط</span>
                       </span>
                     ) : (
-                      <strong className="text-slate-900 dark:text-slate-100 text-xs">حساب طالب مستعير</strong>
+                      <strong className="text-slate-900 dark:text-slate-100 text-xs">{getUserRoleLabel(currentUser)}</strong>
                     )}
                   </div>
-                  <div>
-                    <span className="text-slate-400 dark:text-slate-400 block text-[10px]">الصف والشعبة</span>
-                    <strong className="text-slate-900 dark:text-slate-100 text-xs">{currentUser.grade_section || 'طالب بالمرحلة الثانوية'}</strong>
-                  </div>
+                  {isStudentAccount(currentUser) && (
+                    <div>
+                      <span className="text-slate-400 dark:text-slate-400 block text-[10px]">الصف والشعبة</span>
+                      <strong className="text-slate-900 dark:text-slate-100 text-xs">{currentUser.grade_section || 'طالب بالمرحلة الثانوية'}</strong>
+                    </div>
+                  )}
                   <div>
                     <span className="text-slate-400 dark:text-slate-400 block text-[10px]">السجل المدني (الهوية)</span>
                     <strong className="font-mono text-slate-900 dark:text-slate-100 text-xs">{currentUser.student_id || '-'}</strong>
@@ -483,6 +493,21 @@ export const StudentSettingsModal: React.FC<StudentSettingsModalProps> = ({
                 )}
 
                 <div className="space-y-3">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                      السجل المدني / الهوية الوطنية
+                    </label>
+                    <input
+                      type="text"
+                      value={civilId}
+                      disabled={!allowProfileEdit}
+                      onChange={(e) => setCivilId(e.target.value)}
+                      placeholder="10xxxxxxxx"
+                      className="w-full bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-800 dark:text-slate-100 placeholder:text-slate-400 outline-none focus:ring-2 focus:ring-blue-500 font-mono disabled:bg-slate-100 dark:disabled:bg-slate-800/60 disabled:text-slate-500 dark:disabled:text-slate-400 disabled:cursor-not-allowed"
+                      dir="ltr"
+                    />
+                  </div>
+
                   <div>
                     <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
                       رقم الجوال لتلقي إشعارات الإرجاع والواتساب
@@ -1149,7 +1174,11 @@ export const StudentSettingsModal: React.FC<StudentSettingsModalProps> = ({
                   <div className="space-y-1 flex-1">
                     <h3 className="text-base font-bold text-white">{currentUser.full_name}</h3>
                     <div className="text-xs text-blue-200 space-y-0.5">
-                      <div>الصف: <strong>{currentUser.grade_section || 'طالب ثانوي'}</strong></div>
+                      {isStudentAccount(currentUser) ? (
+                        <div>الصف: <strong>{currentUser.grade_section || 'طالب ثانوي'}</strong></div>
+                      ) : (
+                        <div>الصفة: <strong>{getUserRoleLabel(currentUser)}</strong></div>
+                      )}
                       <div>السجل المدني: <strong className="font-mono text-white">{currentUser.student_id || '-'}</strong></div>
                       {prefs.showPhoneOnCard && currentUser.phone && (
                         <div>الجوال: <strong className="font-mono text-white">{currentUser.phone}</strong></div>
@@ -1431,7 +1460,11 @@ export const StudentSettingsModal: React.FC<StudentSettingsModalProps> = ({
                 <h1 className="text-2xl font-black text-amber-900 dark:text-amber-300 print:text-amber-900 tracking-wide">
                   شهـادة شكر وتقدير وإنجاز قراءة
                 </h1>
-                <p className="text-xs text-slate-600 dark:text-slate-300 print:text-slate-600 mt-2">يسر مركز مصادر التعلم أن يشهد بأن الطالب المتميز:</p>
+                <p className="text-xs text-slate-600 dark:text-slate-300 print:text-slate-600 mt-2">
+                  {isStudentAccount(currentUser)
+                    ? 'يسر مركز مصادر التعلم أن يشهد بأن الطالب المتميز:'
+                    : 'يسر مركز مصادر التعلم أن يشهد بتكريم وتميز:'}
+                </p>
                 <div className="text-lg font-black text-blue-900 dark:text-blue-300 print:text-blue-900 my-2 underline decoration-amber-400 underline-offset-8">
                   {currentUser.full_name}
                 </div>

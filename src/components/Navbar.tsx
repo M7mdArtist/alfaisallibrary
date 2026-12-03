@@ -2,6 +2,7 @@ import React from 'react';
 import { BookOpen, User, LogIn, LogOut, Server, BookCheck, Users, ShieldAlert, BarChart3, PlusCircle, ClipboardList } from 'lucide-react';
 import { User as UserType, DatabaseStatus } from '../types';
 import { PWAInstallButton } from './PWAInstallButton';
+import { getUserRoleLabel } from '../utils/userRoles';
 
 interface NavbarProps {
   activeTab: string;
@@ -124,15 +125,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   <p className="text-[10px] text-slate-400">
                     {currentUser.is_search_only || currentUser.role === 'search_only'
                       ? '🔍 حساب بحث فقط'
-                      : currentUser.role === 'admin'
-                      ? 'مشرف عام'
-                      : currentUser.role === 'manager'
-                      ? 'مسؤول المكتبة'
-                      : currentUser.role === 'librarian'
-                      ? 'مسؤول الإعارة'
-                      : currentUser.role === 'teacher'
-                      ? 'معلم'
-                      : 'طالب مستعير'}
+                      : getUserRoleLabel(currentUser)}
                   </p>
                 </div>
               </div>

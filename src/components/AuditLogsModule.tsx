@@ -971,7 +971,10 @@ export const AuditLogsModule: React.FC<AuditLogsModuleProps> = ({ currentUser })
                   <div className="font-black text-slate-800 dark:text-white text-sm">
                     {selectedLog.details.borrower_name || 'غير محدد في هذه العملية'}
                   </div>
-                  {selectedLog.details.borrower_grade && (
+                  {selectedLog.details.borrower_role && (
+                    <div className="text-xs text-sky-700 dark:text-sky-300 font-semibold">الصفة: {selectedLog.details.borrower_role}</div>
+                  )}
+                  {selectedLog.details.borrower_grade && (!selectedLog.details.borrower_role || selectedLog.details.borrower_role === 'طالب') && (
                     <div className="text-xs text-slate-600 dark:text-slate-300">الصف: {selectedLog.details.borrower_grade}</div>
                   )}
                   {selectedLog.details.borrower_id && (

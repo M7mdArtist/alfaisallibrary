@@ -77,6 +77,7 @@ html.dark[data-theme-surface-alt-custom="true"] .dark\:bg-slate-800\/60:not(#boo
 html[data-theme-header-custom="true"] header.site-header {
   background-color: var(--site-header-bg) !important;
   color: var(--site-header-text) !important;
+  border-bottom-color: var(--site-header-border) !important;
 }
 
 html[data-theme-header-custom="true"] header.site-header .site-header-title {
@@ -84,8 +85,102 @@ html[data-theme-header-custom="true"] header.site-header .site-header-title {
 }
 
 html[data-theme-header-custom="true"] header.site-header .site-header-subtitle {
+  color: var(--site-header-muted, var(--site-header-text)) !important;
+  opacity: 1 !important;
+}
+
+html[data-theme-header-custom="true"] header.site-header .site-header-tabs-bar {
+  border-top-color: var(--site-header-border) !important;
+}
+
+html[data-theme-header-custom="true"] header.site-header .site-header-role-badge {
+  background-color: var(--site-header-badge-bg) !important;
+  color: var(--site-header-badge-text) !important;
+  border-color: var(--site-header-badge-border) !important;
+}
+
+html[data-theme-header-custom="true"] header.site-header .site-header-action-btn,
+html[data-theme-header-custom="true"] header.site-header .site-header-profile-chip {
+  background-color: var(--site-header-chip-bg) !important;
+  color: var(--site-header-chip-text) !important;
+  border-color: var(--site-header-chip-border) !important;
+}
+
+html[data-theme-header-custom="true"] header.site-header .site-header-action-btn:hover,
+html[data-theme-header-custom="true"] header.site-header .site-header-profile-chip:hover {
+  background-color: var(--site-header-chip-hover-bg) !important;
+  color: var(--site-header-chip-text) !important;
+}
+
+html[data-theme-header-custom="true"] header.site-header .site-header-profile-name {
+  color: var(--site-header-chip-text) !important;
+}
+
+html[data-theme-header-custom="true"] header.site-header .site-header-profile-role {
+  color: var(--site-header-chip-muted) !important;
+}
+
+html[data-theme-header-custom="true"] header.site-header .site-header-avatar {
+  background-color: var(--site-header-active-bg) !important;
+  color: var(--site-header-active-text) !important;
+}
+
+html[data-theme-header-custom="true"] header.site-header .site-header-avatar-badge {
+  border-color: var(--site-header-bg) !important;
+}
+
+html[data-theme-header-custom="true"] header.site-header .site-header-logout-btn {
+  color: var(--site-header-muted) !important;
+  border-color: var(--site-header-chip-border) !important;
+  background-color: transparent !important;
+}
+
+html[data-theme-header-custom="true"] header.site-header .site-header-logout-btn:hover {
+  background-color: var(--site-header-chip-bg) !important;
+  color: #e11d48 !important;
+}
+
+html[data-theme-header-custom="true"] header.site-header .site-header-tab-inactive {
+  color: var(--site-header-tab-text) !important;
+  background-color: transparent !important;
+}
+
+html[data-theme-header-custom="true"] header.site-header .site-header-tab-inactive:hover {
+  background-color: var(--site-header-tab-hover-bg) !important;
   color: var(--site-header-text) !important;
-  opacity: 0.78;
+}
+
+html[data-theme-header-custom="true"] header.site-header .site-header-tab-active {
+  background-color: var(--site-header-active-bg) !important;
+  color: var(--site-header-active-text) !important;
+}
+
+html[data-theme-header-custom="true"] header.site-header .site-header-tab-inactive .site-header-settings-icon {
+  color: var(--site-header-tab-text) !important;
+}
+
+html[data-theme-header-custom="true"] header.site-header .site-header-tab-active .site-header-settings-icon {
+  color: var(--site-header-active-text) !important;
+}
+
+html[data-theme-header-custom="true"][data-theme-header-tone="light"] header.site-header .site-header-tab-inactive svg:not(.site-header-settings-icon) {
+  filter: brightness(0.76) saturate(1.15);
+}
+
+html[data-theme-header-custom="true"][data-theme-header-tone="light"] header.site-header .site-header-moon-icon {
+  color: #4f46e5 !important;
+}
+
+html[data-theme-header-custom="true"][data-theme-header-tone="light"] header.site-header .site-header-eye-icon {
+  color: #059669 !important;
+}
+
+html[data-theme-header-custom="true"][data-theme-header-tone="light"] header.site-header .site-header-settings-gear-icon {
+  color: var(--site-header-badge-text) !important;
+}
+
+html[data-theme-header-custom="true"][data-theme-header-tone="dark"] header.site-header .site-header-settings-gear-icon {
+  color: var(--site-header-text) !important;
 }
 
 /* Primary & Secondary Texts */
@@ -195,11 +290,15 @@ html.dark[data-theme-border-custom="true"] .dark\:border-slate-700:not(.print-pr
 .typo-preview-shell {
   font-family: var(--typo-preview-body-font, 'Cairo', sans-serif);
 }
-.typo-preview-header,
-.typo-preview-header-title {
+.typo-preview-header {
   font-family: var(--typo-preview-header-font, 'Cairo', sans-serif);
   font-weight: var(--typo-preview-header-weight, 700);
   font-size: calc(0.875rem * var(--typo-preview-header-scale, 1));
+}
+.typo-preview-header-title {
+  font-family: var(--typo-preview-brand-font, var(--typo-preview-header-font, 'Cairo', sans-serif));
+  font-weight: var(--typo-preview-brand-weight, var(--typo-preview-header-weight, 700));
+  font-size: calc(0.95rem * var(--typo-preview-brand-scale, var(--typo-preview-header-scale, 1)));
 }
 .typo-preview-book-title {
   font-family: var(--typo-preview-book-font, 'Cairo', sans-serif);
@@ -236,6 +335,9 @@ html[data-font-body-custom="true"] body,
 html[data-font-body-custom="true"] .font-sans {
   font-family: var(--site-font-body) !important;
 }
+html[data-font-body-weight-custom="true"] body {
+  font-weight: var(--site-weight-body);
+}
 
 /* Preserve Monospace on Call Numbers, Spine Stickers, and Barcodes */
 .font-mono {
@@ -255,6 +357,19 @@ html[data-font-header-scale-custom="true"] header.site-header .site-header-title
 }
 html[data-font-header-scale-custom="true"] header.site-header .site-header-subtitle {
   font-size: calc(0.7rem * var(--site-scale-header, 1)) !important;
+}
+
+/* 2b. Brand Title ("مكتبة ثانوية الفيصل" Only) */
+html[data-font-brand-title-custom="true"] header.site-header h1.site-header-title:not(.font-mono),
+html[data-font-brand-title-custom="true"] header.site-header .site-header-title:not(.font-mono),
+html[data-font-brand-title-custom="true"] .site-brand-title:not(.font-mono) {
+  font-family: var(--site-font-brand-title) !important;
+  font-weight: var(--site-weight-brand-title, var(--site-weight-header, 700)) !important;
+}
+html[data-font-brand-title-scale-custom="true"] header.site-header h1.site-header-title:not(.font-mono),
+html[data-font-brand-title-scale-custom="true"] header.site-header .site-header-title:not(.font-mono),
+html[data-font-brand-title-scale-custom="true"] .site-brand-title:not(.font-mono) {
+  font-size: calc(1.125rem * var(--site-scale-brand-title, 1)) !important;
 }
 
 /* 3. Book Titles */
