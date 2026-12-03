@@ -202,9 +202,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         {/* Modal Top Header */}
         <div className="bg-slate-900 dark:bg-slate-950 text-white p-4 sm:p-5 flex items-center justify-between shrink-0 border-b border-slate-800">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center text-white shrink-0">
-              <BookOpen className="w-4 h-4" />
-            </div>
+            <img
+              src="/logo.png"
+              alt="شعار مكتبة الفيصل"
+              className="w-9 h-9 object-contain rounded-lg bg-white p-0.5 shrink-0 shadow-xs"
+            />
             <div>
               <h3 className="text-sm font-bold text-white">نظام إدارة المكتبة المدرسية</h3>
               <p className="text-[11px] text-slate-400">

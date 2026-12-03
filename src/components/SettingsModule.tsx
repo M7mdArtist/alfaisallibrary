@@ -59,6 +59,18 @@ import {
   ExternalLink
 } from 'lucide-react';
 import { User as UserType } from '../types';
+import { getStoredAuthHeaders } from '../utils/authInterceptor';
+import { ThemeColorsCustomizer } from './ThemeColorsCustomizer';
+import {
+  ThemeColorPalette,
+  DEFAULT_LIGHT_PALETTE,
+  DEFAULT_DARK_PALETTE,
+  parsePaletteSetting,
+  saveThemeConfigToCache,
+  loadThemeConfigFromCache,
+  SITE_COLORS_EVENT,
+  SiteThemeColorsConfig,
+} from '../utils/themeColors';
 
 interface SettingsModuleProps {
   currentUser: UserType | null;
@@ -67,7 +79,7 @@ interface SettingsModuleProps {
 
 export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onRefreshData }) => {
   const [activeSubTab, setActiveSubTab] = useState<
-    'circulation' | 'branding' | 'portal_control' | 'student_settings' | 'registration' | 'schedule' | 'overdue' | 'templates' | 'labels' | 'backup'
+    'circulation' | 'branding' | 'colors' | 'portal_control' | 'student_settings' | 'registration' | 'schedule' | 'overdue' | 'templates' | 'labels' | 'backup'
   >('circulation');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -117,6 +129,43 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
   const [libraryWhatsappContact, setLibraryWhatsappContact] = useState('');
   const [libraryEmailContact, setLibraryEmailContact] = useState('');
   const [borrowingTermsPledge, setBorrowingTermsPledge] = useState('أتعهد بالمحافظة على سلامة الكتاب المعار وإعادته للمكتبة قبل انتهاء موعد الاستحقاق.');
+
+  // 2b. Full Site Light & Dark Theme Colors (Super Admin Only)
+  const [themeColorsLight, setThemeColorsLight] = useState<ThemeColorPalette>(() => loadThemeConfigFromCache().light);
+  const [themeColorsDark, setThemeColorsDark] = useState<ThemeColorPalette>(() => loadThemeConfigFromCache().dark);
+  const [liveColorPreview, setLiveColorPreview] = useState(true);
+
+  const broadcastLiveColors = (light: ThemeColorPalette, dark: ThemeColorPalette) => {
+    window.dispatchEvent(
+      new CustomEvent<SiteThemeColorsConfig>(SITE_COLORS_EVENT, {
+        detail: { light, dark },
+      })
+    );
+  };
+
+  const handleLightPaletteChange = (next: ThemeColorPalette) => {
+    setThemeColorsLight(next);
+    if (liveColorPreview) {
+      broadcastLiveColors(next, themeColorsDark);
+    }
+  };
+
+  const handleDarkPaletteChange = (next: ThemeColorPalette) => {
+    setThemeColorsDark(next);
+    if (liveColorPreview) {
+      broadcastLiveColors(themeColorsLight, next);
+    }
+  };
+
+  const handleToggleLiveColorPreview = (enabled: boolean) => {
+    setLiveColorPreview(enabled);
+    if (enabled) {
+      broadcastLiveColors(themeColorsLight, themeColorsDark);
+    } else {
+      const saved = loadThemeConfigFromCache();
+      broadcastLiveColors(saved.light, saved.dark);
+    }
+  };
 
   // 3. Portal Control & Student Feature Permissions Freedom (NEW!)
   const [portalAllowCardPrint, setPortalAllowCardPrint] = useState('true');
@@ -268,8 +317,13 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
   const [showBotToken, setShowBotToken] = useState(false);
   const [discordCategoryId, setDiscordCategoryId] = useState('');
   const [discordChannelLoans, setDiscordChannelLoans] = useState('');
+  const [discordChannelRequests, setDiscordChannelRequests] = useState('');
+  const [discordChannelReturns, setDiscordChannelReturns] = useState('');
   const [discordChannelBooks, setDiscordChannelBooks] = useState('');
+  const [discordChannelCategories, setDiscordChannelCategories] = useState('');
   const [discordChannelPatrons, setDiscordChannelPatrons] = useState('');
+  const [discordChannelSecurity, setDiscordChannelSecurity] = useState('');
+  const [discordChannelSystem, setDiscordChannelSystem] = useState('');
   const [discordChannelBackups, setDiscordChannelBackups] = useState('');
   const [discordWebhookUrl, setDiscordWebhookUrl] = useState('');
   const [discordDailyBackupEnabled, setDiscordDailyBackupEnabled] = useState('false');
@@ -278,16 +332,65 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
   const [discordSetupResult, setDiscordSetupResult] = useState<any | null>(null);
   const [isSendingDiscordBackup, setIsSendingDiscordBackup] = useState(false);
   const [discordDispatchMessage, setDiscordDispatchMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [discordGatewayStatus, setDiscordGatewayStatus] = useState<{
+    state: 'disconnected' | 'connecting' | 'online' | 'reconnecting' | 'error';
+    connected: boolean;
+    botTag: string | null;
+    latencyMs: number | null;
+    connectedSince: string | null;
+    lastError: string | null;
+  } | null>(null);
+  const [isRefreshingDiscordStatus, setIsRefreshingDiscordStatus] = useState(false);
 
   // System Health Check state
   const [isCheckingHealth, setIsCheckingHealth] = useState(false);
   const [healthCheckData, setHealthCheckData] = useState<any | null>(null);
 
+  const fetchDiscordGatewayStatus = async () => {
+    if (currentUser?.role !== 'admin') return;
+    setIsRefreshingDiscordStatus(true);
+    try {
+      const res = await fetch('/api/settings/discord/status', {
+        headers: {
+          ...getStoredAuthHeaders(),
+          'x-caller-role': currentUser?.role || 'admin',
+          'x-caller-id': String(currentUser?.id || 0),
+        },
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (data.gateway) {
+          setDiscordGatewayStatus(data.gateway);
+        }
+        if (data.channels) {
+          if (data.channels.categoryId !== undefined) setDiscordCategoryId(data.channels.categoryId || '');
+          if (data.channels.loans !== undefined) setDiscordChannelLoans(data.channels.loans || '');
+          if (data.channels.requests !== undefined) setDiscordChannelRequests(data.channels.requests || '');
+          if (data.channels.returns !== undefined) setDiscordChannelReturns(data.channels.returns || '');
+          if (data.channels.books !== undefined) setDiscordChannelBooks(data.channels.books || '');
+          if (data.channels.categories !== undefined) setDiscordChannelCategories(data.channels.categories || '');
+          if (data.channels.patrons !== undefined) setDiscordChannelPatrons(data.channels.patrons || '');
+          if (data.channels.security !== undefined) setDiscordChannelSecurity(data.channels.security || '');
+          if (data.channels.system !== undefined) setDiscordChannelSystem(data.channels.system || '');
+          if (data.channels.backups !== undefined) setDiscordChannelBackups(data.channels.backups || '');
+        }
+      }
+    } catch {
+      // ignore silent poll failure
+    } finally {
+      setIsRefreshingDiscordStatus(false);
+    }
+  };
+
   // Load settings on mount
   useEffect(() => {
     let isMounted = true;
     setLoading(true);
-    fetch('/api/settings')
+    fetch('/api/settings', {
+      headers: {
+        ...getStoredAuthHeaders(),
+      },
+    })
       .then((res) => (res.ok ? res.json() : {}))
       .then((data: Record<string, any>) => {
         if (!isMounted) return;
@@ -314,6 +417,12 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
         if (data.library_whatsapp_contact !== undefined) setLibraryWhatsappContact(data.library_whatsapp_contact);
         if (data.library_email_contact !== undefined) setLibraryEmailContact(data.library_email_contact);
         if (data.borrowing_terms_pledge) setBorrowingTermsPledge(data.borrowing_terms_pledge);
+        if (data.theme_colors_light !== undefined) {
+          setThemeColorsLight(parsePaletteSetting(data.theme_colors_light, DEFAULT_LIGHT_PALETTE));
+        }
+        if (data.theme_colors_dark !== undefined) {
+          setThemeColorsDark(parsePaletteSetting(data.theme_colors_dark, DEFAULT_DARK_PALETTE));
+        }
 
         if (data.portal_allow_card_print !== undefined) setPortalAllowCardPrint(String(data.portal_allow_card_print));
         if (data.portal_allow_ratings !== undefined) setPortalAllowRatings(String(data.portal_allow_ratings));
@@ -375,8 +484,13 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
         if (data.discord_guild_id !== undefined) setDiscordGuildId(data.discord_guild_id);
         if (data.discord_category_id !== undefined) setDiscordCategoryId(data.discord_category_id);
         if (data.discord_channel_loans !== undefined) setDiscordChannelLoans(data.discord_channel_loans);
+        if (data.discord_channel_requests !== undefined) setDiscordChannelRequests(data.discord_channel_requests);
+        if (data.discord_channel_returns !== undefined) setDiscordChannelReturns(data.discord_channel_returns);
         if (data.discord_channel_books !== undefined) setDiscordChannelBooks(data.discord_channel_books);
+        if (data.discord_channel_categories !== undefined) setDiscordChannelCategories(data.discord_channel_categories);
         if (data.discord_channel_patrons !== undefined) setDiscordChannelPatrons(data.discord_channel_patrons);
+        if (data.discord_channel_security !== undefined) setDiscordChannelSecurity(data.discord_channel_security);
+        if (data.discord_channel_system !== undefined) setDiscordChannelSystem(data.discord_channel_system);
         if (data.discord_channel_backups !== undefined) setDiscordChannelBackups(data.discord_channel_backups);
         if (data.discord_webhook_url !== undefined) setDiscordWebhookUrl(data.discord_webhook_url);
         if (data.discord_daily_backup_enabled !== undefined) setDiscordDailyBackupEnabled(String(data.discord_daily_backup_enabled));
@@ -389,10 +503,20 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
         if (isMounted) setLoading(false);
       });
 
+    if (currentUser?.role === 'admin') {
+      fetchDiscordGatewayStatus();
+    }
+
     return () => {
       isMounted = false;
     };
   }, []);
+
+  useEffect(() => {
+    if (activeSubTab === 'backup' && currentUser?.role === 'admin') {
+      fetchDiscordGatewayStatus();
+    }
+  }, [activeSubTab]);
 
   const handleSaveSettings = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
@@ -487,18 +611,30 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
       discord_guild_id: discordGuildId.trim(),
       discord_category_id: discordCategoryId,
       discord_channel_loans: discordChannelLoans,
+      discord_channel_requests: discordChannelRequests,
+      discord_channel_returns: discordChannelReturns,
       discord_channel_books: discordChannelBooks,
+      discord_channel_categories: discordChannelCategories,
       discord_channel_patrons: discordChannelPatrons,
+      discord_channel_security: discordChannelSecurity,
+      discord_channel_system: discordChannelSystem,
       discord_channel_backups: discordChannelBackups,
       discord_webhook_url: discordWebhookUrl.trim(),
       discord_daily_backup_enabled: discordDailyBackupEnabled,
       discord_send_logs: discordSendLogs,
+      ...(currentUser?.role === 'admin'
+        ? {
+            theme_colors_light: JSON.stringify(themeColorsLight),
+            theme_colors_dark: JSON.stringify(themeColorsDark),
+          }
+        : {}),
     };
 
     try {
       const res = await fetch('/api/settings', {
         method: 'PUT',
         headers: {
+          ...getStoredAuthHeaders(),
           'Content-Type': 'application/json',
           'x-caller-name': encodeURIComponent(currentUser?.full_name || currentUser?.username || 'مشرف المكتبة'),
           'x-caller-role': currentUser?.role || 'admin',
@@ -512,6 +648,10 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
         throw new Error(err.error || 'فشل حفظ الإعدادات');
       }
 
+      if (currentUser?.role === 'admin') {
+        saveThemeConfigToCache({ light: themeColorsLight, dark: themeColorsDark });
+        setTimeout(() => fetchDiscordGatewayStatus(), 1200);
+      }
       setSaveSuccess(true);
       if (onRefreshData) onRefreshData();
       setTimeout(() => setSaveSuccess(false), 4000);
@@ -531,6 +671,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
       `/api/settings/backup?caller_role=${callerRole}&caller_name=${encodeURIComponent(callerName)}`,
       {
         headers: {
+          ...getStoredAuthHeaders(),
           'x-caller-name': encodeURIComponent(callerName),
           'x-caller-role': callerRole,
           'x-caller-id': callerId,
@@ -675,6 +816,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
         const res = await fetch('/api/settings/restore', {
           method: 'POST',
           headers: {
+            ...getStoredAuthHeaders(),
             'Content-Type': 'application/json',
             'x-caller-name': encodeURIComponent(currentUser?.full_name || currentUser?.username || 'مشرف المكتبة'),
             'x-caller-role': currentUser?.role || 'admin',
@@ -726,6 +868,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
       const res = await fetch('/api/settings/discord/setup', {
         method: 'POST',
         headers: {
+          ...getStoredAuthHeaders(),
           'Content-Type': 'application/json',
           'x-caller-role': currentUser?.role || 'admin',
           'x-caller-name': encodeURIComponent(currentUser?.full_name || currentUser?.username || 'المشرف العام'),
@@ -746,14 +889,23 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
       if (data.channels) {
         setDiscordCategoryId(data.channels.categoryId || '');
         setDiscordChannelLoans(data.channels.loans || '');
+        setDiscordChannelRequests(data.channels.requests || '');
+        setDiscordChannelReturns(data.channels.returns || '');
         setDiscordChannelBooks(data.channels.books || '');
+        setDiscordChannelCategories(data.channels.categories || '');
         setDiscordChannelPatrons(data.channels.patrons || '');
+        setDiscordChannelSecurity(data.channels.security || '');
+        setDiscordChannelSystem(data.channels.system || '');
         setDiscordChannelBackups(data.channels.backups || '');
       }
+      if (data.gateway) {
+        setDiscordGatewayStatus(data.gateway);
+      }
+      setTimeout(() => fetchDiscordGatewayStatus(), 2000);
 
       setDiscordDispatchMessage({
         type: 'success',
-        text: '✓ تم التحقق بنجاح! تم اعتماد تصنيف "📁 مكتبة الفيصل" وتجهيز قنوات السجلات بدون تكرار.',
+        text: '✓ تم التحقق بنجاح! تم اعتماد تصنيف "📁 مكتبة الفيصل" وتجهيز جميع قنوات السجلات وتفعيل اتصال البوت المستمر.',
       });
     } catch (err: any) {
       setDiscordDispatchMessage({
@@ -780,6 +932,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
       const res = await fetch('/api/settings/backup/discord', {
         method: 'POST',
         headers: {
+          ...getStoredAuthHeaders(),
           'Content-Type': 'application/json',
           'x-caller-name': encodeURIComponent(currentUser?.full_name || currentUser?.username || 'المشرف العام'),
           'x-caller-role': currentUser?.role || 'admin',
@@ -815,6 +968,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
     try {
       const res = await fetch('/api/system/health-check', {
         headers: {
+          ...getStoredAuthHeaders(),
           'x-caller-name': encodeURIComponent(currentUser?.full_name || currentUser?.username || 'مشرف المكتبة'),
           'x-caller-role': currentUser?.role || 'admin',
           'x-caller-id': String(currentUser?.id || 0),
@@ -888,6 +1042,16 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
     setDeweyStickerSize('standard');
     setDeweyStickerBarcode('true');
     setDeweyStickerAuthorLetters('true');
+
+    if (currentUser?.role === 'admin') {
+      const defLight = { ...DEFAULT_LIGHT_PALETTE };
+      const defDark = { ...DEFAULT_DARK_PALETTE };
+      setThemeColorsLight(defLight);
+      setThemeColorsDark(defDark);
+      if (liveColorPreview) {
+        broadcastLiveColors(defLight, defDark);
+      }
+    }
   };
 
   const copySampleWhatsapp = () => {
@@ -901,6 +1065,20 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
     setCopiedTemplate(true);
     setTimeout(() => setCopiedTemplate(false), 2500);
   };
+
+  if (currentUser?.role !== 'admin') {
+    return (
+      <div className="bg-white dark:bg-slate-900 rounded-3xl p-8 border border-rose-200 dark:border-rose-900/60 shadow-sm text-center space-y-3 max-w-lg mx-auto my-8">
+        <div className="w-12 h-12 rounded-2xl bg-rose-100 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 flex items-center justify-center mx-auto">
+          <Lock className="w-6 h-6" />
+        </div>
+        <h3 className="text-base font-black text-slate-900 dark:text-slate-100">صلاحية مقيدة بالمشرف العام</h3>
+        <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+          عذراً، إعدادات النظام والمكتبة متاحة حصرياً لحساب المشرف العام فقط.
+        </p>
+      </div>
+    );
+  }
 
   if (loading) {
     return (
@@ -1016,6 +1194,24 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
           <Palette className="w-4 h-4" />
           <span>الهوية والمظهر والتصميم</span>
         </button>
+
+        {currentUser?.role === 'admin' && (
+          <button
+            id="settings-subtab-colors"
+            onClick={() => setActiveSubTab('colors')}
+            className={`flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-bold transition whitespace-nowrap cursor-pointer ${
+              activeSubTab === 'colors'
+                ? 'bg-blue-600 text-white shadow-xs'
+                : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
+            }`}
+          >
+            <Sparkles className="w-4 h-4" />
+            <span>ألوان الموقع (فاتح/داكن)</span>
+            <span className="text-[10px] bg-indigo-500 text-white px-1.5 py-0.5 rounded-full font-black">
+              المشرف العام
+            </span>
+          </button>
+        )}
 
         <button
           onClick={() => setActiveSubTab('portal_control')}
@@ -1455,6 +1651,20 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
             </div>
           </div>
         </div>
+      )}
+
+      {/* SUB-TAB 2B: Full Light & Dark Color Customizer (Super Admin Only) */}
+      {activeSubTab === 'colors' && currentUser?.role === 'admin' && (
+        <ThemeColorsCustomizer
+          lightPalette={themeColorsLight}
+          darkPalette={themeColorsDark}
+          onChangeLight={handleLightPaletteChange}
+          onChangeDark={handleDarkPaletteChange}
+          livePreviewEnabled={liveColorPreview}
+          onToggleLivePreview={handleToggleLiveColorPreview}
+          onSaveAll={() => handleSaveSettings()}
+          saving={saving}
+        />
       )}
 
       {/* SUB-TAB 3: Student Portal Control & Permissions Freedom (NEW!) */}
@@ -2600,14 +2810,14 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
                   )}
                   <span>{isExportingBackup ? 'جارٍ التصدير...' : 'تنزيل ملف JSON'}</span>
                 </button>
-                <a
-                  href="/api/settings/backup?download=1"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="block text-center text-[10px] text-emerald-700 dark:text-emerald-400 hover:text-emerald-900 dark:hover:text-emerald-200 underline font-medium py-0.5"
+                <button
+                  type="button"
+                  disabled={isExportingBackup}
+                  onClick={handleOpenBackupInspector}
+                  className="w-full text-center text-[10px] text-emerald-700 dark:text-emerald-400 hover:text-emerald-900 dark:hover:text-emerald-200 underline font-medium py-0.5 cursor-pointer disabled:opacity-50"
                 >
-                  أو فتح رابط التحميل المباشر ↗
-                </a>
+                  أو عرض ونسخ محتوى النسخة مباشرة ↗
+                </button>
               </div>
             </div>
 
@@ -2711,12 +2921,42 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
                       </span>
                     </h4>
                     <p className="text-xs text-indigo-800/80 dark:text-indigo-300/80 mt-0.5">
-                      ربط البوت لإنشاء تصنيف «📁 مكتبة الفيصل» تلقائياً مع 4 قنوات مخصصة للسجلات وتوجيه كل حركة لقناتها بدون تكرار.
+                      ربط البوت مع بقائه متصلاً (Online) بشكل دائم لإنشاء تصنيف «📁 مكتبة الفيصل» مع 9 قنوات متخصصة وتوجيه كل حركة لقناتها تلقائياً.
                     </p>
                   </div>
                 </div>
 
                 <div className="flex items-center gap-2 flex-wrap">
+                  <span
+                    className={`inline-flex items-center gap-1.5 text-[11px] font-bold px-3 py-1 rounded-full border ${
+                      discordGatewayStatus?.connected
+                        ? 'bg-emerald-100/90 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800'
+                        : discordGatewayStatus?.state === 'connecting' || discordGatewayStatus?.state === 'reconnecting'
+                        ? 'bg-blue-100/90 dark:bg-blue-950/60 text-blue-800 dark:text-blue-300 border-blue-300 dark:border-blue-800'
+                        : discordGatewayStatus?.state === 'error'
+                        ? 'bg-rose-100/90 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300 border-rose-300 dark:border-rose-800'
+                        : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-700'
+                    }`}
+                  >
+                    <span
+                      className={`w-2 h-2 rounded-full ${
+                        discordGatewayStatus?.connected
+                          ? 'bg-emerald-500 animate-pulse'
+                          : discordGatewayStatus?.state === 'connecting' || discordGatewayStatus?.state === 'reconnecting'
+                          ? 'bg-blue-500 animate-pulse'
+                          : discordGatewayStatus?.state === 'error'
+                          ? 'bg-rose-500'
+                          : 'bg-slate-400'
+                      }`}
+                    />
+                    {discordGatewayStatus?.connected
+                      ? `متصل الآن (Online)${discordGatewayStatus.latencyMs ? ` • ${discordGatewayStatus.latencyMs}ms` : ''}`
+                      : discordGatewayStatus?.state === 'connecting' || discordGatewayStatus?.state === 'reconnecting'
+                      ? 'جارٍ الاتصال بديسكورد...'
+                      : discordGatewayStatus?.state === 'error'
+                      ? 'خطأ في اتصال البوت'
+                      : 'غير متصل بالبوابة'}
+                  </span>
                   <span
                     className={`text-[11px] font-bold px-3 py-1 rounded-full border ${
                       discordCategoryId && discordChannelLoans
@@ -2725,11 +2965,18 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
                     }`}
                   >
                     {discordCategoryId && discordChannelLoans
-                      ? '✓ البوت مهيأ وقنوات السجلات جاهزة'
-                      : 'بانتظار إدخال التوكن والتهيئة'}
+                      ? '✓ القنوات مهيأة'
+                      : 'بانتظار التهيئة'}
                   </span>
                 </div>
               </div>
+
+              {discordGatewayStatus?.state === 'error' && discordGatewayStatus?.lastError && (
+                <div className="p-3 rounded-2xl text-xs font-bold border bg-rose-50 dark:bg-rose-950/50 text-rose-900 dark:text-rose-200 border-rose-300 dark:border-rose-800 flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
+                  <span>{discordGatewayStatus.lastError}</span>
+                </div>
+              )}
 
               {discordDispatchMessage && (
                 <div
@@ -2840,6 +3087,15 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
                 >
                   حفظ البيانات
                 </button>
+                <button
+                  type="button"
+                  onClick={fetchDiscordGatewayStatus}
+                  disabled={isRefreshingDiscordStatus}
+                  className="bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700 text-xs font-bold px-3.5 py-2.5 rounded-xl transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                >
+                  <Repeat className={`w-3.5 h-3.5 ${isRefreshingDiscordStatus ? 'animate-spin' : ''}`} />
+                  <span>تحديث حالة الاتصال</span>
+                </button>
               </div>
 
               {/* Channels Status Grid under 'مكتبة الفيصل' Category */}
@@ -2847,7 +3103,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
                 <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2">
                   <span className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
                     <FolderTree className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
-                    <span>حالة تصنيف «📁 مكتبة الفيصل» وقنوات السجلات في السيرفر:</span>
+                    <span>حالة تصنيف «📁 مكتبة الفيصل» وقنوات السجلات في السيرفر (9 قنوات متخصصة):</span>
                   </span>
                   {discordCategoryId && (
                     <span className="text-[10px] font-mono text-slate-400 dark:text-slate-500">
@@ -2856,74 +3112,40 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
                   )}
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-                  {/* Channel 1: Loans */}
-                  <div className="p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-800/60 flex items-center justify-between text-xs">
-                    <div className="flex items-center gap-1.5 truncate">
-                      <Hash className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 shrink-0" />
-                      <span className="font-bold text-slate-800 dark:text-slate-200 truncate">سجلات-الإعارة</span>
-                    </div>
-                    <span
-                      className={`text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ${
-                        discordChannelLoans
-                          ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300'
-                          : 'bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300'
-                      }`}
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                  {[
+                    { name: 'سجلات-الإعارة', val: discordChannelLoans, desc: 'الإعارة الفورية والتداول' },
+                    { name: 'طلبات-الاستعارة', val: discordChannelRequests, desc: 'طلبات الطلاب والاعتماد/الرفض' },
+                    { name: 'الإرجاع-والتمديد', val: discordChannelReturns, desc: 'الإرجاع والتمديد والتأخير' },
+                    { name: 'سجلات-الكتب', val: discordChannelBooks, desc: 'إضافة وتعديل وحذف واستيراد الكتب' },
+                    { name: 'الأقسام-والتصنيفات', val: discordChannelCategories, desc: 'إدارة التصنيفات والأقسام' },
+                    { name: 'سجلات-المستعيرين', val: discordChannelPatrons, desc: 'حسابات الطلاب والمعلمين والإداريين' },
+                    { name: 'الأمان-وتسجيل-الدخول', val: discordChannelSecurity, desc: 'تسجيل الدخول وكلمات المرور والكيوسك' },
+                    { name: 'إعدادات-النظام', val: discordChannelSystem, desc: 'الإعدادات والقواعد واستعادة النسخ' },
+                    { name: 'النسخ-الاحتياطي', val: discordChannelBackups, desc: 'ملفات النسخ الاحتياطي وتقاريرها' },
+                  ].map((ch) => (
+                    <div
+                      key={ch.name}
+                      className="p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-800/60 flex items-center justify-between gap-2 text-xs"
                     >
-                      {discordChannelLoans ? '✓ متصلة' : 'بانتظار الربط'}
-                    </span>
-                  </div>
-
-                  {/* Channel 2: Books */}
-                  <div className="p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-800/60 flex items-center justify-between text-xs">
-                    <div className="flex items-center gap-1.5 truncate">
-                      <Hash className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 shrink-0" />
-                      <span className="font-bold text-slate-800 dark:text-slate-200 truncate">سجلات-الكتب</span>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <Hash className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 shrink-0" />
+                          <span className="font-bold text-slate-800 dark:text-slate-200 truncate">{ch.name}</span>
+                        </div>
+                        <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate mt-0.5">{ch.desc}</p>
+                      </div>
+                      <span
+                        className={`text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ${
+                          ch.val
+                            ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300'
+                            : 'bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300'
+                        }`}
+                      >
+                        {ch.val ? '✓ متصلة' : 'بانتظار الربط'}
+                      </span>
                     </div>
-                    <span
-                      className={`text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ${
-                        discordChannelBooks
-                          ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300'
-                          : 'bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300'
-                      }`}
-                    >
-                      {discordChannelBooks ? '✓ متصلة' : 'بانتظار الربط'}
-                    </span>
-                  </div>
-
-                  {/* Channel 3: Patrons */}
-                  <div className="p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-800/60 flex items-center justify-between text-xs">
-                    <div className="flex items-center gap-1.5 truncate">
-                      <Hash className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 shrink-0" />
-                      <span className="font-bold text-slate-800 dark:text-slate-200 truncate">سجلات-المستعيرين</span>
-                    </div>
-                    <span
-                      className={`text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ${
-                        discordChannelPatrons
-                          ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300'
-                          : 'bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300'
-                      }`}
-                    >
-                      {discordChannelPatrons ? '✓ متصلة' : 'بانتظار الربط'}
-                    </span>
-                  </div>
-
-                  {/* Channel 4: Backups */}
-                  <div className="p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-800/60 flex items-center justify-between text-xs">
-                    <div className="flex items-center gap-1.5 truncate">
-                      <Hash className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 shrink-0" />
-                      <span className="font-bold text-slate-800 dark:text-slate-200 truncate">النسخ-الاحتياطي</span>
-                    </div>
-                    <span
-                      className={`text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ${
-                        discordChannelBackups
-                          ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300'
-                          : 'bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300'
-                      }`}
-                    >
-                      {discordChannelBackups ? '✓ متصلة' : 'بانتظار الربط'}
-                    </span>
-                  </div>
+                  ))}
                 </div>
               </div>
 
@@ -2955,7 +3177,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
                     />
                   </div>
                   <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug">
-                    إرسال حركات الإعارة لقناة #سجلات-الإعارة، والكتب لقناة #سجلات-الكتب، وحسابات الطلاب لقناة #سجلات-المستعيرين فور حدوثها.
+                    توجيه فوري لكل عملية (إعارات، طلبات، إرجاع، كتب، تصنيفات، مستعيرين، أمان، إعدادات) إلى قناتها المخصصة في ديسكورد.
                   </p>
                 </div>
               </div>

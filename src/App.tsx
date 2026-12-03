@@ -12,6 +12,14 @@ import { SettingsModule } from './components/SettingsModule';
 import { AuthModal } from './components/AuthModal';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { useDarkMode } from './hooks/useDarkMode';
+import {
+  applyCustomSiteTheme,
+  loadThemeConfigFromCache,
+  parseThemeConfigFromSettings,
+  saveThemeConfigToCache,
+  SITE_COLORS_EVENT,
+  SiteThemeColorsConfig,
+} from './utils/themeColors';
 import { saveCatalogOffline, loadCatalogOffline, clearCatalogOffline } from './utils/offlineCatalogStorage';
 import { restoreKioskSession, saveKioskSessionLocally, clearKioskSessionLocally } from './utils/kioskPersistence';
 import {
@@ -50,7 +58,8 @@ import {
 } from 'lucide-react';
 
 export default function App() {
-  const { isDark, toggleTheme } = useDarkMode();
+  const { isDark, toggleTheme, setTheme } = useDarkMode();
+  const [themeColorsConfig, setThemeColorsConfig] = useState<SiteThemeColorsConfig>(loadThemeConfigFromCache);
   // View mode: student is primary and default
   const [viewMode, setViewMode] = useState<'student' | 'supervisor'>('student');
   const [supervisorTab, setSupervisorTab] = useState<
@@ -163,13 +172,21 @@ export default function App() {
       currentUser?.role === 'librarian';
 
     try {
-      const [booksRes, catsRes] = await Promise.all([
+      const [booksRes, catsRes, settingsRes] = await Promise.all([
         fetch('/api/books'),
         fetch('/api/categories'),
+        fetch('/api/settings'),
       ]);
 
       const booksData = await safeJson(booksRes, []);
       const catsData = await safeJson(catsRes, []);
+      const settingsData = await safeJson<Record<string, any> | null>(settingsRes, null);
+
+      if (settingsData && typeof settingsData === 'object') {
+        const parsedColors = parseThemeConfigFromSettings(settingsData);
+        setThemeColorsConfig(parsedColors);
+        saveThemeConfigToCache(parsedColors);
+      }
 
       if (booksRes.ok && Array.isArray(booksData)) {
         setBooks(booksData);
@@ -281,13 +298,19 @@ export default function App() {
     setCurrentUser(user);
     if (user.is_search_only || user.role === 'search_only') {
       await saveKioskSessionLocally(user);
+      setTheme('light');
       setViewMode('student');
     } else {
       localStorage.setItem('faisal_library_user', JSON.stringify(user));
       if (user.role === 'admin' || user.role === 'manager' || user.role === 'librarian') {
+        if (user.role !== 'admin' && (supervisorTab === 'settings' || supervisorTab === 'vps')) {
+          setSupervisorTab('alerts');
+        }
         setViewMode('supervisor');
       } else {
+        setTheme('light');
         setViewMode('student');
+        setSupervisorTab('alerts');
       }
     }
   };
@@ -297,7 +320,9 @@ export default function App() {
     setCurrentUser(null);
     localStorage.removeItem('faisal_library_user');
     localStorage.removeItem('faisal_library_token');
+    setTheme('light');
     setViewMode('student');
+    setSupervisorTab('alerts');
     setStudentRequests([]);
     setStudentLoans([]);
     setSavedBooks([]);
@@ -805,10 +830,38 @@ export default function App() {
 
   const pendingRequestsCount = borrowRequests.filter((r) => r.status === 'pending').length;
   const urgentAlertsCount = supervisorAlerts?.counts?.urgent || 0;
-  const isSupervisorUser = currentUser && (currentUser.role === 'admin' || currentUser.role === 'manager' || currentUser.role === 'librarian');
+  const isSupervisorUser = Boolean(
+    currentUser &&
+      (currentUser.role === 'admin' || currentUser.role === 'manager' || currentUser.role === 'librarian')
+  );
+
+  // Enforce: Dark Mode is strictly limited to supervisors only
+  useEffect(() => {
+    if (!isSupervisorUser && isDark) {
+      setTheme('light');
+    }
+  }, [isSupervisorUser, isDark, setTheme]);
+
+  // Listen for live custom site color changes from Super Admin Settings
+  useEffect(() => {
+    const onColorsChange = (e: Event) => {
+      const custom = e as CustomEvent<SiteThemeColorsConfig>;
+      if (custom.detail) {
+        setThemeColorsConfig(custom.detail);
+      }
+    };
+    window.addEventListener(SITE_COLORS_EVENT, onColorsChange);
+    return () => window.removeEventListener(SITE_COLORS_EVENT, onColorsChange);
+  }, []);
+
+  // Apply custom Light/Dark site colors globally whenever theme mode or palette changes
+  useEffect(() => {
+    const effectiveMode = isSupervisorUser && isDark ? 'dark' : 'light';
+    applyCustomSiteTheme(effectiveMode, themeColorsConfig);
+  }, [isSupervisorUser, isDark, themeColorsConfig]);
 
   return (
-    <div className="min-h-screen bg-slate-100 dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-sans flex flex-col selection:bg-blue-100 dark:selection:bg-blue-900/50 selection:text-blue-900 dark:selection:text-blue-100 transition-colors duration-200" dir="rtl">
+    <div className="app-page-bg min-h-screen bg-slate-100 dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-sans flex flex-col selection:bg-blue-100 dark:selection:bg-blue-900/50 selection:text-blue-900 dark:selection:text-blue-100 transition-colors duration-200" dir="rtl">
       {/* 1. If currently in Student View AND logged in as supervisor: Show Quick Banner to return */}
       {viewMode === 'student' && isSupervisorUser && (
         <div className="bg-slate-900 text-slate-200 px-3 sm:px-4 py-2 border-b border-slate-800 text-xs z-50">
@@ -839,21 +892,23 @@ export default function App() {
       {viewMode === 'supervisor' ? (
         <div className="flex-1 flex flex-col">
           {/* Top Supervisor Header */}
-          <header className="bg-slate-900 text-white border-b border-slate-800 sticky top-0 z-40 shadow-lg">
+          <header className="site-header bg-slate-900 text-white border-b border-slate-800 sticky top-0 z-40 shadow-lg">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 sm:gap-4">
               {/* Brand */}
               <div className="flex items-center gap-3">
-                <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-md shrink-0">
-                  <Shield className="w-5 h-5 sm:w-6 sm:h-6" />
-                </div>
+                <img
+                  src="/logo.png"
+                  alt="شعار مكتبة ثانوية الفيصل"
+                  className="w-10 h-10 object-contain rounded-xl bg-white p-0.5 shadow-md shrink-0"
+                />
                 <div>
                   <div className="flex items-center gap-2">
-                    <h1 className="text-base sm:text-lg font-bold text-white tracking-tight">مكتبة ثانوية الفيصل</h1>
+                    <h1 className="site-header-title text-base sm:text-lg font-bold text-white tracking-tight">مكتبة ثانوية الفيصل</h1>
                     <span className="text-[10px] sm:text-[11px] bg-blue-500/20 text-blue-300 font-bold px-2 py-0.5 rounded-full border border-blue-400/30 whitespace-nowrap">
                       {currentUser?.role === 'admin' ? 'لوحة تحكم المشرف' : currentUser?.role === 'manager' ? 'لوحة تحكم المسؤول' : 'لوحة أمانة المكتبة'}
                     </span>
                   </div>
-                  <p className="text-[11px] sm:text-xs text-slate-400 truncate">
+                  <p className="site-header-subtitle text-[11px] sm:text-xs text-slate-400 truncate">
                     إدارة الفهرسة، مراجعة طلبات الاستعارة، والتنبيهات المدرسية
                   </p>
                 </div>
@@ -861,17 +916,19 @@ export default function App() {
 
               {/* Header Actions */}
               <div className="flex items-center justify-between sm:justify-end gap-2 sm:gap-3">
-                {/* Dark Mode Toggle */}
-                <button
-                  id="btn-theme-toggle-supervisor"
-                  type="button"
-                  onClick={toggleTheme}
-                  title={isDark ? 'التبديل إلى الوضع الفاتح' : 'التبديل إلى الوضع الليلي'}
-                  aria-label={isDark ? 'التبديل إلى الوضع الفاتح' : 'التبديل إلى الوضع الليلي'}
-                  className="bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white p-2 rounded-xl border border-slate-700 transition flex items-center justify-center cursor-pointer shadow-xs shrink-0"
-                >
-                  {isDark ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-sky-300" />}
-                </button>
+                {/* Dark Mode Toggle (Supervisors Only) */}
+                {isSupervisorUser && (
+                  <button
+                    id="btn-theme-toggle-supervisor"
+                    type="button"
+                    onClick={toggleTheme}
+                    title={isDark ? 'التبديل إلى الوضع الفاتح' : 'التبديل إلى الوضع الليلي'}
+                    aria-label={isDark ? 'التبديل إلى الوضع الفاتح' : 'التبديل إلى الوضع الليلي'}
+                    className="bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white p-2 rounded-xl border border-slate-700 transition flex items-center justify-center cursor-pointer shadow-xs shrink-0"
+                  >
+                    {isDark ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-sky-300" />}
+                  </button>
+                )}
 
                 {/* Switch to student view */}
                 <button
@@ -1035,8 +1092,8 @@ export default function App() {
                 </button>
               )}
 
-              {/* 9. System & Library Settings (Restricted to Admin and Manager; excluded for Librarian) */}
-              {(currentUser?.role === 'admin' || currentUser?.role === 'manager') && (
+              {/* 9. System & Library Settings (Strictly restricted to Super Admin only) */}
+              {currentUser?.role === 'admin' && (
                 <button
                   id="supervisor-tab-settings"
                   onClick={() => setSupervisorTab('settings')}
@@ -1070,7 +1127,7 @@ export default function App() {
                     onApproveRequest={(id) => handleApproveBorrowRequest(id, 14)}
                     onRejectRequest={(id, reason) => handleRejectBorrowRequest(id, reason)}
                     onNavigateToTab={(tab: string) => {
-                      if (tab === 'settings' && currentUser?.role === 'librarian') {
+                      if ((tab === 'settings' || tab === 'vps') && currentUser?.role !== 'admin') {
                         return;
                       }
                       if (['alerts', 'requests', 'patrons', 'cataloging', 'circulation', 'stats', 'vps', 'settings'].includes(tab)) {
@@ -1151,8 +1208,8 @@ export default function App() {
                   <AuditLogsModule currentUser={currentUser} />
                 )}
 
-                {/* 9. System & Library Settings (Full freedom and access for all library staff & administrators) */}
-                {supervisorTab === 'settings' && (
+                {/* 9. System & Library Settings (Strictly Super Admin only) */}
+                {supervisorTab === 'settings' && currentUser?.role === 'admin' && (
                   <SettingsModule currentUser={currentUser} onRefreshData={refreshData} />
                 )}
               </>
@@ -1197,7 +1254,11 @@ export default function App() {
       <footer className="bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 py-6 text-xs text-slate-500 dark:text-slate-400 transition-colors duration-200">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-center text-center">
           <div className="flex items-center gap-2">
-            <span className="w-2.5 h-2.5 rounded-full bg-blue-600"></span>
+            <img
+              src="/logo.png"
+              alt="شعار مكتبة الفيصل"
+              className="w-6 h-6 object-contain rounded-md bg-white p-0.5 border border-slate-200 dark:border-slate-700 shrink-0"
+            />
             <span className="font-bold text-slate-700 dark:text-slate-200">مكتبة ثانوية الفيصل</span>
             <span>-</span>
             <span>بوابة الفهرسة والبحث والاستعارة المدرسية المباشرة</span>

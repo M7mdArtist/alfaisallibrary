@@ -28,6 +28,7 @@ import {
 } from 'lucide-react';
 import { User as UserType, BorrowRecord, UserRole } from '../types';
 import { matchesArabic } from '../utils/arabicSearch';
+import { getStoredAuthHeaders } from '../utils/authInterceptor';
 
 interface PatronsModuleProps {
   patrons: any[];
@@ -157,6 +158,7 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
       const res = await fetch(`/api/patrons/${patronId}/search-only`, {
         method: 'PUT',
         headers: {
+          ...getStoredAuthHeaders(),
           'Content-Type': 'application/json',
           'x-caller-role': currentUser?.role || 'admin',
           'x-caller-name': encodeURIComponent(currentUser?.full_name || currentUser?.username || 'الإدارة'),
@@ -372,6 +374,7 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
       const res = await fetch('/api/auth/register', {
         method: 'POST',
         headers: {
+          ...getStoredAuthHeaders(),
           'Content-Type': 'application/json',
           'x-caller-role': currentUser?.role || '',
           'x-caller-name': encodeURIComponent(currentUser?.full_name || currentUser?.username || ''),
@@ -505,6 +508,7 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
       const res = await fetch(`/api/patrons/${editingPatron.id}`, {
         method: 'PUT',
         headers: {
+          ...getStoredAuthHeaders(),
           'Content-Type': 'application/json',
           'x-caller-role': currentUser?.role || '',
           'x-caller-name': encodeURIComponent(currentUser?.full_name || currentUser?.username || ''),

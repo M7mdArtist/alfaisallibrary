@@ -228,9 +228,16 @@ class DatabaseManager {
     discord_guild_id: '',
     discord_category_id: '',
     discord_channel_loans: '',
+    discord_channel_requests: '',
+    discord_channel_returns: '',
     discord_channel_books: '',
+    discord_channel_categories: '',
     discord_channel_patrons: '',
-    discord_channel_backups: ''
+    discord_channel_security: '',
+    discord_channel_system: '',
+    discord_channel_backups: '',
+    theme_colors_light: '',
+    theme_colors_dark: ''
   };
 
   private storageFile = path.join(process.cwd(), 'local-library-db.json');
@@ -450,16 +457,52 @@ class DatabaseManager {
     }
     this.saveLocalStore();
 
-    // Background asynchronous dispatch to Discord Bot channel if configured
+    // Also persist to MySQL audit_logs when MySQL is active
+    if (this.dbType === 'mysql' && this.pool) {
+      this.pool
+        .query(
+          `INSERT INTO audit_logs (id, timestamp, action_type, actor_id, actor_name, actor_role, actor_identifier, target_type, target_id, target_title, details)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+           ON DUPLICATE KEY UPDATE details = VALUES(details)`,
+          [
+            newLog.id,
+            newLog.timestamp,
+            newLog.action_type,
+            newLog.actor_id ?? null,
+            newLog.actor_name,
+            newLog.actor_role,
+            newLog.actor_identifier ?? null,
+            newLog.target_type ?? null,
+            newLog.target_id !== undefined ? String(newLog.target_id) : null,
+            newLog.target_title ?? null,
+            JSON.stringify(newLog.details || {}),
+          ]
+        )
+        .catch((err) => {
+          console.warn('[DB] Failed to persist log to MySQL audit_logs:', err?.message || err);
+        });
+    }
+
+    // Background asynchronous dispatch to Discord Bot channel if enabled and configured
     try {
       const botToken = this.localSettings.discord_bot_token;
-      if (botToken) {
-        routeLogToBotChannel(botToken, {
-          loans: this.localSettings.discord_channel_loans,
-          books: this.localSettings.discord_channel_books,
-          patrons: this.localSettings.discord_channel_patrons,
-          backups: this.localSettings.discord_channel_backups,
-        }, newLog).catch(() => {});
+      const sendLogsEnabled = this.localSettings.discord_send_logs !== 'false';
+      if (botToken && sendLogsEnabled) {
+        routeLogToBotChannel(
+          botToken,
+          {
+            loans: this.localSettings.discord_channel_loans,
+            requests: this.localSettings.discord_channel_requests,
+            returns: this.localSettings.discord_channel_returns,
+            books: this.localSettings.discord_channel_books,
+            categories: this.localSettings.discord_channel_categories,
+            patrons: this.localSettings.discord_channel_patrons,
+            security: this.localSettings.discord_channel_security,
+            system: this.localSettings.discord_channel_system,
+            backups: this.localSettings.discord_channel_backups,
+          },
+          newLog
+        ).catch(() => {});
       }
     } catch {}
 
@@ -474,10 +517,48 @@ class DatabaseManager {
       return [];
     }
 
+    let list: DBLog[] = this.localLogs;
+
+    if (this.dbType === 'mysql' && this.pool) {
+      try {
+        const [rows] = await this.pool.query<any[]>(
+          'SELECT id, timestamp, action_type, actor_id, actor_name, actor_role, actor_identifier, target_type, target_id, target_title, details FROM audit_logs ORDER BY timestamp DESC LIMIT 2000'
+        );
+        if (Array.isArray(rows) && rows.length > 0) {
+          const mysqlLogs: DBLog[] = rows.map((r) => {
+            let parsedDetails: any = { summary: r.action_type };
+            try {
+              parsedDetails = typeof r.details === 'string' ? JSON.parse(r.details) : (r.details || parsedDetails);
+            } catch {}
+            return {
+              id: r.id,
+              timestamp: r.timestamp,
+              action_type: r.action_type,
+              actor_id: r.actor_id ?? undefined,
+              actor_name: r.actor_name,
+              actor_role: r.actor_role,
+              actor_identifier: r.actor_identifier ?? undefined,
+              target_type: r.target_type ?? undefined,
+              target_id: r.target_id ?? undefined,
+              target_title: r.target_title ?? undefined,
+              details: parsedDetails,
+            };
+          });
+          // Merge any newer in-memory localLogs not yet flushed
+          const seenIds = new Set(mysqlLogs.map((l) => l.id));
+          const unsyncedLocal = this.localLogs.filter((l) => !seenIds.has(l.id));
+          list = [...unsyncedLocal, ...mysqlLogs].sort(
+            (a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
+          );
+        }
+      } catch (err: any) {
+        console.warn('[DB] Reading audit_logs from MySQL failed, using localLogs:', err?.message);
+      }
+    }
+
     // 2. Strict stealth isolation for logs:
     // Only callers with role 'admin' can view logs performed by or referencing 'admin'.
     // Managers, librarians, and all other users see logs without any admin footprint.
-    let list = this.localLogs;
     if (callerRole !== 'admin') {
       list = list.filter((log) => {
         if (log.actor_role === 'admin') return false;
@@ -491,11 +572,11 @@ class DatabaseManager {
     if (options?.search && options.search.trim()) {
       const q = options.search.trim().toLowerCase();
       list = list.filter((log) => {
-        const s = (log.details.summary || '').toLowerCase();
-        const b = (log.details.book_title || '').toLowerCase();
-        const bc = (log.details.book_barcode || '').toLowerCase();
-        const bn = (log.details.borrower_name || '').toLowerCase();
-        const ln = (log.details.lender_name || '').toLowerCase();
+        const s = (log.details?.summary || '').toLowerCase();
+        const b = (log.details?.book_title || '').toLowerCase();
+        const bc = (log.details?.book_barcode || '').toLowerCase();
+        const bn = (log.details?.borrower_name || '').toLowerCase();
+        const ln = (log.details?.lender_name || '').toLowerCase();
         const an = (log.actor_name || '').toLowerCase();
         return s.includes(q) || b.includes(q) || bc.includes(q) || bn.includes(q) || ln.includes(q) || an.includes(q);
       });
@@ -579,6 +660,29 @@ class DatabaseManager {
             list_type ENUM('favorite', 'read_later') NOT NULL,
             created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
             UNIQUE KEY uq_user_book_list (user_id, book_id, list_type)
+          ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+        `);
+      } catch (_) {}
+
+      // Ensure audit_logs table exists
+      try {
+        await this.pool.query(`
+          CREATE TABLE IF NOT EXISTS audit_logs (
+            id VARCHAR(64) PRIMARY KEY,
+            timestamp VARCHAR(40) NOT NULL,
+            action_type VARCHAR(60) NOT NULL,
+            actor_id INT NULL,
+            actor_name VARCHAR(150) NOT NULL,
+            actor_role VARCHAR(40) NOT NULL,
+            actor_identifier VARCHAR(120) NULL,
+            target_type VARCHAR(40) NULL,
+            target_id VARCHAR(120) NULL,
+            target_title VARCHAR(255) NULL,
+            details LONGTEXT NOT NULL,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            INDEX idx_logs_ts (timestamp),
+            INDEX idx_logs_action (action_type),
+            INDEX idx_logs_role (actor_role)
           ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
         `);
       } catch (_) {}
@@ -2210,7 +2314,14 @@ class DatabaseManager {
     const maxRenewals = Number(this.localSettings.max_renewals) || 2;
 
     if (this.dbType === 'mysql' && this.pool) {
-      const [rows] = await this.pool.query<any[]>('SELECT * FROM borrow_records WHERE id = ? LIMIT 1', [recordId]);
+      const [rows] = await this.pool.query<any[]>(
+        `SELECT br.*, b.title as book_title, b.barcode as book_barcode, u.full_name as user_name, u.student_id as user_student_id
+         FROM borrow_records br
+         JOIN books b ON br.book_id = b.id
+         JOIN users u ON br.user_id = u.id
+         WHERE br.id = ? LIMIT 1`,
+        [recordId]
+      );
       if (rows.length === 0) return { success: false, message: 'سجل الإعارة غير موجود.' };
       const loan = rows[0];
       const isStaff = callerRole === 'admin' || callerRole === 'manager' || callerRole === 'librarian';
@@ -2813,8 +2924,8 @@ class DatabaseManager {
     callerInfo?: { name?: string; role?: any; id?: number }
   ) {
     await this.init();
-    if (callerInfo && (callerInfo.role === 'librarian' || (callerInfo.role !== 'admin' && callerInfo.role !== 'manager' && callerInfo.role !== 'system'))) {
-      throw new Error('غير مصرح لأمين المكتبة بتعديل إعدادات النظام والمكتبة. الصلاحية للمشرف العام ومدير المكتبة فقط.');
+    if (callerInfo && callerInfo.role !== 'admin' && callerInfo.role !== 'system') {
+      throw new Error('غير مصرح: تعديل إعدادات النظام والمكتبة مقتصر حصرياً على المشرف العام فقط.');
     }
     this.localSettings = { ...this.localSettings, ...settings };
     this.saveLocalStore();

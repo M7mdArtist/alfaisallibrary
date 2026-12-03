@@ -26,6 +26,7 @@ import {
 } from 'lucide-react';
 import { Book, BorrowRecord, User as UserType } from '../types';
 import { matchesArabic, searchAndRankBooks } from '../utils/arabicSearch';
+import { getStoredAuthHeaders } from '../utils/authInterceptor';
 
 interface CirculationDeskProps {
   books: Book[];
@@ -262,7 +263,10 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
       setInternalPatrons(patrons);
     } else {
       fetch('/api/patrons', {
-        headers: { 'x-caller-role': currentUser?.role || '' },
+        headers: {
+          ...getStoredAuthHeaders(),
+          'x-caller-role': currentUser?.role || '',
+        },
       })
         .then((res) => res.json())
         .then((data) => {
@@ -445,6 +449,7 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
       const res = await fetch('/api/auth/register', {
         method: 'POST',
         headers: {
+          ...getStoredAuthHeaders(),
           'Content-Type': 'application/json',
           'x-caller-role': currentUser?.role || 'admin',
         },
@@ -573,6 +578,7 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
         const regRes = await fetch('/api/auth/register', {
           method: 'POST',
           headers: {
+            ...getStoredAuthHeaders(),
             'Content-Type': 'application/json',
             'x-caller-role': currentUser?.role || 'admin',
           },

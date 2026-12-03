@@ -40,8 +40,6 @@ import {
   CloudDownload,
   RefreshCw,
   HardDrive,
-  Sun,
-  Moon,
   Heart,
   Bookmark
 } from 'lucide-react';
@@ -97,7 +95,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
   onRefreshStudentData,
   onUpdateUser,
 }) => {
-  const { isDark, toggleTheme, setTheme } = useDarkMode();
+  const { isDark } = useDarkMode();
   // Search & Filter State
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategories, setSelectedCategories] = useState<number[]>([]);
@@ -522,7 +520,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
       className={`min-h-screen pb-16 flex flex-col transition-colors duration-200 ${
         !isDark && studentPrefs.colorTheme === 'warm'
           ? 'bg-amber-50/40 text-stone-900'
-          : 'bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100'
+          : 'app-page-bg bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100'
       }`}
     >
       {/* Top Success Notification Toast */}
@@ -570,33 +568,23 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
       )}
 
       {/* Clean, Simple Top Navigation Header */}
-      <header className="bg-white dark:bg-slate-900 border-b border-slate-200/80 dark:border-slate-800 sticky top-0 z-40 shadow-xs transition-colors duration-200">
+      <header className="site-header bg-white dark:bg-slate-900 border-b border-slate-200/80 dark:border-slate-800 sticky top-0 z-40 shadow-xs transition-colors duration-200">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-4">
-          {/* Right: School Name & Minimal Logo */}
+          {/* Right: School Name & Official Logo */}
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-xs shrink-0">
-              <BookOpen className="w-5 h-5" />
-            </div>
+            <img
+              src="/logo.png"
+              alt="شعار مكتبة ثانوية الفيصل"
+              className="w-10 h-10 object-contain rounded-xl bg-white p-0.5 border border-slate-200/80 shadow-xs shrink-0"
+            />
             <div>
-              <h1 className="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100 leading-tight">مكتبة ثانوية الفيصل</h1>
-              <p className="text-[10px] text-slate-500 dark:text-slate-400 hidden sm:block">البوابة المدرسية الرقمية للبحث والاستعارة</p>
+              <h1 className="site-header-title text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100 leading-tight">مكتبة ثانوية الفيصل</h1>
+              <p className="site-header-subtitle text-[10px] text-slate-500 dark:text-slate-400 hidden sm:block">البوابة المدرسية الرقمية للبحث والاستعارة</p>
             </div>
           </div>
 
-          {/* Left: Theme Toggle + Login / Profile Button */}
+          {/* Left: PWA Install + Login / Profile Button */}
           <div className="flex items-center gap-2">
-            {/* Dark Mode Toggle */}
-            <button
-              id="btn-theme-toggle-student"
-              type="button"
-              onClick={toggleTheme}
-              title={isDark ? 'التبديل إلى الوضع الفاتح' : 'التبديل إلى الوضع الليلي'}
-              aria-label={isDark ? 'التبديل إلى الوضع الفاتح' : 'التبديل إلى الوضع الليلي'}
-              className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-amber-400 border border-slate-200/80 dark:border-slate-700 flex items-center justify-center transition cursor-pointer shadow-2xs shrink-0"
-            >
-              {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4 text-slate-700" />}
-            </button>
-
             {/* PWA Install Button (Compact in Header) */}
             <PWAInstallButton variant="header" />
 
@@ -689,7 +677,14 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
       {/* Main Content Area */}
       <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6">
         {/* CENTERED LARGE SEARCH ENGINE ("محرك البحث في المنتصف وكبير") */}
-        <section className="pt-8 sm:pt-14 pb-6 sm:pb-8 text-center max-w-3xl mx-auto">
+        <section className="pt-8 sm:pt-12 pb-6 sm:pb-8 text-center max-w-3xl mx-auto">
+          <div className="mb-3 flex justify-center">
+            <img
+              src="/logo.png"
+              alt="شعار مكتبة ثانوية الفيصل"
+              className="w-20 h-20 sm:w-24 sm:h-24 object-contain rounded-2xl bg-white p-1.5 shadow-sm border border-slate-200/80"
+            />
+          </div>
           <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-slate-50 tracking-tight mb-2">
             ابحث في مكتبة ثانوية الفيصل
           </h2>
@@ -2241,7 +2236,6 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
         onUpdateUser={onUpdateUser}
         onPreferencesChange={(newPrefs) => {
           setStudentPrefs(newPrefs);
-          setTheme(newPrefs.colorTheme === 'dark' ? 'dark' : 'light');
         }}
         librarySettings={librarySettings}
       />

@@ -11,7 +11,9 @@ import { sendDiscordNotification } from './server/discordService.ts';
 import {
   validateBotAccess,
   setupGuildChannels,
-  sendBotChannelMessage
+  sendBotChannelMessage,
+  syncDiscordGateway,
+  getDiscordGatewayStatus
 } from './server/discordBotService.ts';
 dotenv.config();
 
@@ -132,10 +134,11 @@ async function startServer() {
     if (verifiedToken) {
       id = verifiedToken.userId;
       rawRole = verifiedToken.role;
+      if (!name) name = verifiedToken.username;
     }
 
     // Anti-Spoofing & Stealth Guard:
-    // If a request claims to be 'admin', we MUST verify against database records
+    // Verify against local user cache if available
     let userFromDb: any = null;
     if (id || usernameHeader || (verifiedToken && verifiedToken.userId)) {
       userFromDb = db.getUserSync(id || usernameHeader || (verifiedToken && verifiedToken.userId));
@@ -147,8 +150,8 @@ async function startServer() {
       }
     }
 
-    // If caller claims role === 'admin' but no valid verified admin user is found, downgrade immediately to 'student'
-    if (rawRole === 'admin') {
+    // If caller claims role === 'admin' WITHOUT a verified HMAC token and no matching DB admin is found, downgrade to 'student'
+    if (rawRole === 'admin' && !verifiedToken) {
       if (!userFromDb || userFromDb.role !== 'admin') {
         rawRole = 'student';
       }
@@ -1024,7 +1027,10 @@ async function startServer() {
         target_type: 'user',
         target_id: user.id,
         target_title: user.full_name,
-        details: { summary: `قام الطالب/المستعير "${user.full_name}" بتغيير كلمة مرور حسابه بنجاح.` },
+        details: {
+          summary: `قام الطالب/المستعير "${user.full_name}" بتغيير كلمة مرور حسابه بنجاح.`,
+          extra: { securityEvent: 'password_changed' }
+        },
       }).catch(() => {});
 
       res.json({ success: true, message: 'تم تغيير كلمة المرور بنجاح!' });
@@ -1140,8 +1146,10 @@ async function startServer() {
         actor_name: supervisor.full_name,
         actor_role: supervisor.role,
         target_type: 'system',
+        target_title: 'Kiosk Unlock',
         details: {
           summary: `قام (${supervisor.full_name}) بفك قفل وتسجيل الخروج من جهاز البحث الآلي (Device ID: ${deviceId || 'N/A'}, IP: ${clientIp}).`,
+          extra: { securityEvent: 'kiosk_unlocked' }
         },
       }).catch(() => {});
 
@@ -1230,7 +1238,12 @@ async function startServer() {
   // System Settings
   app.get('/api/settings', async (req, res) => {
     try {
+      const caller = getCaller(req);
       const settings = await db.getSettings();
+      if (caller.role !== 'admin') {
+        const { discord_bot_token, discord_webhook_url, ...safeSettings } = settings;
+        return res.json(safeSettings);
+      }
       res.json(settings);
     } catch (err: any) {
       res.status(500).json({ error: err.message });
@@ -1240,26 +1253,28 @@ async function startServer() {
   app.put('/api/settings', async (req, res) => {
     try {
       const caller = getCaller(req);
-      if (caller.role !== 'admin' && caller.role !== 'manager' && caller.role !== 'librarian' && caller.role !== 'system') {
-        return res.status(403).json({ error: 'عذراً، صلاحيات تعديل إعدادات النظام والمكتبة مقصورة على منسوبي وإدارة المكتبة فقط.' });
+      if (caller.role !== 'admin') {
+        return res.status(403).json({ error: 'عذراً، صلاحيات تعديل إعدادات النظام والمكتبة مقصورة حصرياً على المشرف العام فقط.' });
       }
-      const updated = await db.updateSettings(req.body, caller);
+      const payload = { ...(req.body || {}) };
+      const updated = await db.updateSettings(payload, caller);
+      if ('discord_bot_token' in payload) {
+        syncDiscordGateway(updated.discord_bot_token);
+      }
       res.json({ success: true, settings: updated });
     } catch (err: any) {
       res.status(500).json({ error: err.message });
     }
   });
 
-  // System Backup (Download complete database dump for admin/manager/librarian)
+  // System Backup (Strictly restricted to authenticated Super Admin)
   app.get('/api/settings/backup', async (req, res) => {
     try {
       const caller = getCaller(req);
-      const queryRole = (req.query.role as string) || (req.query.caller_role as string);
-      const effectiveRole = (caller.role && caller.role !== 'system') ? caller.role : (queryRole || 'admin');
-      
-      if (effectiveRole === 'student' || (effectiveRole !== 'admin' && effectiveRole !== 'manager' && effectiveRole !== 'librarian')) {
-        return res.status(403).json({ error: 'عذراً، تصدير النسخ الاحتياطية وإعدادات النظام متاح فقط لمنسوبي وإدارة المكتبة.' });
+      if (caller.role !== 'admin') {
+        return res.status(403).json({ error: 'عذراً، تصدير النسخ الاحتياطية وإعدادات النظام مقتصر حصرياً على المشرف العام فقط.' });
       }
+      const effectiveRole = 'admin';
 
       const books = await db.getBooks();
       const categories = await db.getCategories();
@@ -1307,12 +1322,12 @@ async function startServer() {
     }
   });
 
-  // Restore Database from JSON Backup (admin/manager only)
+  // Restore Database from JSON Backup (Super Admin only)
   app.post('/api/settings/restore', async (req, res) => {
     try {
       const caller = getCaller(req);
-      if (caller.role !== 'admin' && caller.role !== 'manager' && caller.role !== 'librarian') {
-        return res.status(403).json({ error: 'عذراً، استعادة النسخ الاحتياطية مقتصرة على الكادر الإداري والمشرفين.' });
+      if (caller.role !== 'admin') {
+        return res.status(403).json({ error: 'عذراً، استعادة النسخ الاحتياطية مقتصرة حصرياً على المشرف العام فقط.' });
       }
 
       const { backupData } = req.body;
@@ -1352,16 +1367,24 @@ async function startServer() {
         return res.status(400).json({ error: setupResult.error });
       }
 
-      // Save credentials and channel IDs in system settings
+      // Save credentials and all specialized channel IDs in system settings
       await db.updateSettings({
         discord_bot_token: cleanToken,
         discord_guild_id: cleanGuildId,
         discord_category_id: setupResult.category?.id || '',
         discord_channel_loans: setupResult.channels?.loans || '',
+        discord_channel_requests: setupResult.channels?.requests || '',
+        discord_channel_returns: setupResult.channels?.returns || '',
         discord_channel_books: setupResult.channels?.books || '',
+        discord_channel_categories: setupResult.channels?.categories || '',
         discord_channel_patrons: setupResult.channels?.patrons || '',
+        discord_channel_security: setupResult.channels?.security || '',
+        discord_channel_system: setupResult.channels?.system || '',
         discord_channel_backups: setupResult.channels?.backups || '',
       }, caller);
+
+      // Ensure Gateway bot stays online immediately
+      syncDiscordGateway(cleanToken);
 
       // Log setup in audit logs
       db.addLog({
@@ -1372,7 +1395,7 @@ async function startServer() {
         target_type: 'system',
         target_title: 'Discord Bot Setup',
         details: {
-          summary: `تمت تهيئة وربط بوت ديسكورد بنجاح في سيرفر ${setupResult.category?.guild_id || cleanGuildId} وإنشاء قنوات السجلات تحت تصنيف "مكتبة الفيصل".`,
+          summary: `تمت تهيئة وربط بوت ديسكورد بنجاح في سيرفر ${setupResult.category?.guild_id || cleanGuildId} وتجهيز قنوات السجلات تحت تصنيف "مكتبة الفيصل".`,
           extra: {
             categoryId: setupResult.category?.id,
             channels: setupResult.channels,
@@ -1384,11 +1407,12 @@ async function startServer() {
 
       res.json({
         success: true,
-        message: 'تم التحقق من البوت وتهيئة تصنيف "مكتبة الفيصل" وقنوات السجلات بنجاح!',
+        message: 'تم التحقق من البوت وتهيئة تصنيف "مكتبة الفيصل" وجميع قنوات السجلات بنجاح!',
         category: setupResult.category,
         channels: setupResult.channels,
         createdChannels: setupResult.createdChannels,
         existingChannels: setupResult.existingChannels,
+        gateway: getDiscordGatewayStatus(),
       });
     } catch (err: any) {
       res.status(500).json({ error: err.message || 'حدث خطأ أثناء تهيئة بوت ديسكورد' });
@@ -1406,24 +1430,36 @@ async function startServer() {
       const settings = await db.getSettings();
       const botToken = settings.discord_bot_token || '';
       const guildId = settings.discord_guild_id || '';
+      const gateway = getDiscordGatewayStatus();
 
       if (!botToken || !guildId) {
         return res.json({
           configured: false,
+          gateway,
           message: 'بوت ديسكورد غير مهيأ بعد. يرجى إدخال التوكن ومعرف السيرفر.'
         });
       }
 
       const access = await validateBotAccess(botToken, guildId);
+      if (access.success && !gateway.connected && gateway.state === 'disconnected') {
+        syncDiscordGateway(botToken);
+      }
+
       res.json({
         configured: access.success,
         botUser: access.botUser,
         guild: access.guild,
+        gateway: getDiscordGatewayStatus(),
         channels: {
           categoryId: settings.discord_category_id,
           loans: settings.discord_channel_loans,
+          requests: settings.discord_channel_requests,
+          returns: settings.discord_channel_returns,
           books: settings.discord_channel_books,
+          categories: settings.discord_channel_categories,
           patrons: settings.discord_channel_patrons,
+          security: settings.discord_channel_security,
+          system: settings.discord_channel_system,
           backups: settings.discord_channel_backups,
         },
         error: access.error,
@@ -1663,8 +1699,18 @@ async function startServer() {
     });
   }
 
-  app.listen(PORT, '0.0.0.0', () => {
+  app.listen(PORT, '0.0.0.0', async () => {
     console.log(`[SERVER] School Library Server running on port ${PORT}`);
+
+    // Connect Discord Bot Gateway immediately on boot if token is saved (keeps bot Always Online)
+    try {
+      const bootSettings = await db.getSettings();
+      if (bootSettings?.discord_bot_token) {
+        syncDiscordGateway(bootSettings.discord_bot_token);
+      }
+    } catch (err: any) {
+      console.warn('[DISCORD_GATEWAY] Boot sync skipped:', err?.message);
+    }
 
     // Automated Daily Backup Cron / Interval (Runs every 24 hours, plus 30s after boot check)
     const runAutoDiscordBackup = async () => {

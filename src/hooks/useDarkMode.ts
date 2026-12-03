@@ -5,14 +5,30 @@ export type ThemeMode = 'light' | 'dark';
 const STORAGE_KEY = 'faisal_theme_mode';
 const THEME_EVENT = 'faisal-theme-change';
 
+export function isSupervisorUserStored(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    const rawUser = localStorage.getItem('faisal_library_user');
+    if (!rawUser) return false;
+    const user = JSON.parse(rawUser);
+    return (
+      user?.role === 'admin' ||
+      user?.role === 'manager' ||
+      user?.role === 'librarian'
+    );
+  } catch {
+    return false;
+  }
+}
+
 export function getInitialThemeMode(): ThemeMode {
   if (typeof window === 'undefined') return 'light';
   try {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    if (saved === 'dark' || saved === 'light') {
-      return saved;
+    if (!isSupervisorUserStored()) {
+      return 'light';
     }
-    if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (saved === 'dark') {
       return 'dark';
     }
   } catch {
@@ -23,7 +39,8 @@ export function getInitialThemeMode(): ThemeMode {
 
 export function applyThemeMode(mode: ThemeMode) {
   if (typeof document === 'undefined') return;
-  const isDark = mode === 'dark';
+  const safeMode: ThemeMode = mode === 'dark' && isSupervisorUserStored() ? 'dark' : 'light';
+  const isDark = safeMode === 'dark';
   document.documentElement.classList.toggle('dark', isDark);
 
   const themeColorMeta = document.querySelector('meta[name="theme-color"]');
@@ -32,33 +49,37 @@ export function applyThemeMode(mode: ThemeMode) {
   }
 
   try {
-    localStorage.setItem(STORAGE_KEY, mode);
+    localStorage.setItem(STORAGE_KEY, safeMode);
   } catch {
     // Ignore storage write errors
   }
 
-  window.dispatchEvent(new CustomEvent<ThemeMode>(THEME_EVENT, { detail: mode }));
+  window.dispatchEvent(new CustomEvent<ThemeMode>(THEME_EVENT, { detail: safeMode }));
 }
 
 export function useDarkMode() {
   const [theme, setThemeState] = useState<ThemeMode>(getInitialThemeMode);
 
   useEffect(() => {
-    // Ensure DOM matches state on mount
-    const isDark = theme === 'dark';
+    const safeMode: ThemeMode = theme === 'dark' && isSupervisorUserStored() ? 'dark' : 'light';
+    const isDark = safeMode === 'dark';
+    if (safeMode !== theme) {
+      setThemeState(safeMode);
+    }
     document.documentElement.classList.toggle('dark', isDark);
 
     const onThemeEvent = (e: Event) => {
       const custom = e as CustomEvent<ThemeMode>;
       if (custom.detail === 'dark' || custom.detail === 'light') {
-        setThemeState(custom.detail);
+        setThemeState(custom.detail === 'dark' && isSupervisorUserStored() ? 'dark' : 'light');
       }
     };
 
     const onStorage = (e: StorageEvent) => {
       if (e.key === STORAGE_KEY && (e.newValue === 'dark' || e.newValue === 'light')) {
-        setThemeState(e.newValue);
-        document.documentElement.classList.toggle('dark', e.newValue === 'dark');
+        const next: ThemeMode = e.newValue === 'dark' && isSupervisorUserStored() ? 'dark' : 'light';
+        setThemeState(next);
+        document.documentElement.classList.toggle('dark', next === 'dark');
       }
     };
 
@@ -71,11 +92,16 @@ export function useDarkMode() {
   }, [theme]);
 
   const setTheme = useCallback((mode: ThemeMode) => {
-    setThemeState(mode);
-    applyThemeMode(mode);
+    const safeMode: ThemeMode = mode === 'dark' && isSupervisorUserStored() ? 'dark' : 'light';
+    setThemeState(safeMode);
+    applyThemeMode(safeMode);
   }, []);
 
   const toggleTheme = useCallback(() => {
+    if (!isSupervisorUserStored()) {
+      setTheme('light');
+      return;
+    }
     setTheme(theme === 'dark' ? 'light' : 'dark');
   }, [theme, setTheme]);
 

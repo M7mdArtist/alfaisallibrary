@@ -6,9 +6,13 @@
       (function() {
         try {
           var savedTheme = localStorage.getItem('faisal_theme_mode');
-          var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-          if (savedTheme === 'dark' || (!savedTheme && prefersDark)) {
+          var rawUser = localStorage.getItem('faisal_library_user');
+          var user = rawUser ? JSON.parse(rawUser) : null;
+          var isSupervisor = user && (user.role === 'admin' || user.role === 'manager' || user.role === 'librarian');
+          if (isSupervisor && savedTheme === 'dark') {
             document.documentElement.classList.add('dark');
+          } else {
+            document.documentElement.classList.remove('dark');
           }
         } catch (_) {}
       })();
@@ -75,8 +79,8 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="مكتبة الفيصل" />
-    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <link rel="apple-touch-icon" href="/logo.png" />
+    <link rel="icon" type="image/png" href="/logo.png" />
     <link rel="icon" href="/favicon.ico" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />

@@ -27,6 +27,7 @@ import {
   Sparkles
 } from 'lucide-react';
 import { AuditLog, LogActionType, User as UserType } from '../types';
+import { getStoredAuthHeaders } from '../utils/authInterceptor';
 
 interface AuditLogsModuleProps {
   currentUser: UserType | null;
@@ -35,6 +36,7 @@ interface AuditLogsModuleProps {
 export const AuditLogsModule: React.FC<AuditLogsModuleProps> = ({ currentUser }) => {
   const [logs, setLogs] = useState<AuditLog[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [fetchError, setFetchError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<'all' | 'circulation' | 'books' | 'users' | 'system'>('all');
   const [dateFilter, setDateFilter] = useState<'all' | 'today' | 'week' | 'month'>('all');
@@ -49,21 +51,26 @@ export const AuditLogsModule: React.FC<AuditLogsModuleProps> = ({ currentUser })
 
   const fetchLogs = async () => {
     setIsLoading(true);
+    setFetchError(null);
     try {
+      const authHeaders = getStoredAuthHeaders();
       const res = await fetch('/api/logs', {
         headers: {
-          'x-caller-role': currentUser?.role || '',
+          ...authHeaders,
+          'x-caller-role': currentUser?.role || authHeaders['x-caller-role'] || '',
           'x-caller-name': encodeURIComponent(currentUser?.full_name || ''),
+          ...(currentUser?.id ? { 'x-caller-id': String(currentUser.id) } : {}),
         },
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (res.ok && Array.isArray(data.logs)) {
         setLogs(data.logs);
       } else {
-        console.error('Failed to fetch logs:', data.error);
+        setFetchError(data.error || 'تعذر تحميل سجل العمليات والرقابة من الخادم.');
       }
-    } catch (err) {
+    } catch (err: any) {
       console.error('Error fetching logs:', err);
+      setFetchError(err?.message || 'حدث خطأ في الاتصال بالخادم أثناء جلب السجلات.');
     } finally {
       setIsLoading(false);
     }
@@ -203,6 +210,13 @@ export const AuditLogsModule: React.FC<AuditLogsModuleProps> = ({ currentUser })
           bgColor: 'bg-orange-50 text-orange-800 border-orange-200 dark:bg-orange-900/40 dark:text-orange-300 dark:border-orange-700',
           dotColor: 'bg-orange-500',
         };
+      case 'user_deleted':
+        return {
+          label: 'حذف حساب مستخدم',
+          icon: XCircle,
+          bgColor: 'bg-rose-50 text-rose-800 border-rose-200 dark:bg-rose-900/40 dark:text-rose-300 dark:border-rose-700',
+          dotColor: 'bg-rose-500',
+        };
       case 'category_created':
       case 'category_updated':
       case 'category_deleted':
@@ -271,7 +285,7 @@ export const AuditLogsModule: React.FC<AuditLogsModuleProps> = ({ currentUser })
       );
     } else if (categoryFilter === 'books') {
       result = result.filter((l) =>
-        ['book_created', 'book_updated', 'book_deleted', 'books_bulk_imported', 'category_created', 'category_deleted'].includes(
+        ['book_created', 'book_updated', 'book_deleted', 'books_bulk_imported', 'category_created', 'category_updated', 'category_deleted'].includes(
           l.action_type
         )
       );
@@ -342,7 +356,7 @@ export const AuditLogsModule: React.FC<AuditLogsModuleProps> = ({ currentUser })
       ].includes(l.action_type)
     ).length;
     const books = logs.filter((l) =>
-      ['book_created', 'book_updated', 'book_deleted', 'books_bulk_imported'].includes(l.action_type)
+      ['book_created', 'book_updated', 'book_deleted', 'books_bulk_imported', 'category_created', 'category_updated', 'category_deleted'].includes(l.action_type)
     ).length;
     const users = logs.filter((l) =>
       ['user_created', 'user_updated', 'user_status_changed', 'user_deleted'].includes(l.action_type)
@@ -659,6 +673,22 @@ export const AuditLogsModule: React.FC<AuditLogsModuleProps> = ({ currentUser })
           <span>نتائج السجلات المعروضة: ({filteredLogs.length} عملية)</span>
           <span className="text-[11px] text-slate-400 font-normal">مرتبة تنازلياً حسب الأحدث</span>
         </div>
+
+        {fetchError && (
+          <div className="m-4 p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-200 text-xs font-bold flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <ShieldAlert className="w-4 h-4 shrink-0" />
+              <span>{fetchError}</span>
+            </div>
+            <button
+              type="button"
+              onClick={fetchLogs}
+              className="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] cursor-pointer"
+            >
+              إعادة المحاولة
+            </button>
+          </div>
+        )}
 
         {isLoading ? (
           <div className="flex flex-col items-center justify-center py-16 space-y-3">

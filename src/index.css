@@ -30,3 +30,140 @@ html.dark {
   -webkit-tap-highlight-color: transparent;
 }
 
+/* ============================================================
+   Global Site Custom Theme Engine (Configured by Super Admin)
+   ============================================================ */
+
+html[data-theme-bg-custom="true"] body,
+html[data-theme-bg-custom="true"] .app-page-bg {
+  background-color: var(--site-bg) !important;
+}
+
+/* Primary Buttons */
+html[data-theme-btn-custom="true"] button.bg-blue-600,
+html[data-theme-btn-custom="true"] a.bg-blue-600 {
+  background-color: var(--site-btn-bg) !important;
+  color: var(--site-btn-text) !important;
+}
+
+html[data-theme-btn-custom="true"] button.bg-blue-600:hover,
+html[data-theme-btn-custom="true"] a.bg-blue-600:hover {
+  background-color: var(--site-btn-hover) !important;
+}
+
+/* Card & Modal Surfaces (Light Mode) */
+html:not(.dark)[data-theme-surface-custom="true"] .bg-white:not(#book-spine-preview):not(#book-spine-preview *):not(.print-preserve-white):not(.print-preserve-white *) {
+  background-color: var(--site-surface) !important;
+}
+
+/* Card & Modal Surfaces (Dark Mode) */
+html.dark[data-theme-surface-custom="true"] .dark\:bg-slate-900:not(#book-spine-preview):not(#book-spine-preview *):not(.print-preserve-white):not(.print-preserve-white *) {
+  background-color: var(--site-surface) !important;
+}
+
+/* Alt Surfaces (Inputs, subtle panels) */
+html:not(.dark)[data-theme-surface-alt-custom="true"] .bg-slate-50:not(#book-spine-preview *):not(.print-preserve-white *),
+html:not(.dark)[data-theme-surface-alt-custom="true"] .bg-slate-100:not(.app-page-bg):not(#book-spine-preview *):not(.print-preserve-white *) {
+  background-color: var(--site-surface-alt) !important;
+}
+
+html.dark[data-theme-surface-alt-custom="true"] .dark\:bg-slate-800:not(#book-spine-preview *):not(.print-preserve-white *),
+html.dark[data-theme-surface-alt-custom="true"] .dark\:bg-slate-800\/50:not(#book-spine-preview *),
+html.dark[data-theme-surface-alt-custom="true"] .dark\:bg-slate-800\/60:not(#book-spine-preview *) {
+  background-color: var(--site-surface-alt) !important;
+}
+
+/* Header / Top Navbar */
+html[data-theme-header-custom="true"] header.site-header {
+  background-color: var(--site-header-bg) !important;
+  color: var(--site-header-text) !important;
+}
+
+html[data-theme-header-custom="true"] header.site-header .site-header-title {
+  color: var(--site-header-text) !important;
+}
+
+html[data-theme-header-custom="true"] header.site-header .site-header-subtitle {
+  color: var(--site-header-text) !important;
+  opacity: 0.78;
+}
+
+/* Primary & Secondary Texts */
+html:not(.dark)[data-theme-text-custom="true"] .text-slate-900:not(.print-preserve-white *),
+html:not(.dark)[data-theme-text-custom="true"] .text-slate-800:not(.print-preserve-white *) {
+  color: var(--site-text) !important;
+}
+
+html:not(.dark)[data-theme-text-custom="true"] .text-slate-500:not(.print-preserve-white *),
+html:not(.dark)[data-theme-text-custom="true"] .text-slate-600:not(.print-preserve-white *) {
+  color: var(--site-text-muted) !important;
+}
+
+html.dark[data-theme-text-custom="true"] .dark\:text-slate-100:not(.print-preserve-white *),
+html.dark[data-theme-text-custom="true"] .dark\:text-slate-200:not(.print-preserve-white *),
+html.dark[data-theme-text-custom="true"] .dark\:text-white:not(button.bg-blue-600) {
+  color: var(--site-text) !important;
+}
+
+html.dark[data-theme-text-custom="true"] .dark\:text-slate-400:not(.print-preserve-white *),
+html.dark[data-theme-text-custom="true"] .dark\:text-slate-300:not(.print-preserve-white *) {
+  color: var(--site-text-muted) !important;
+}
+
+/* Borders */
+html:not(.dark)[data-theme-border-custom="true"] .border-slate-200:not(.print-preserve-white *),
+html:not(.dark)[data-theme-border-custom="true"] .border-slate-200\/80:not(.print-preserve-white *),
+html:not(.dark)[data-theme-border-custom="true"] .border-slate-300:not(.print-preserve-white *) {
+  border-color: var(--site-border) !important;
+}
+
+html.dark[data-theme-border-custom="true"] .dark\:border-slate-800:not(.print-preserve-white *),
+html.dark[data-theme-border-custom="true"] .dark\:border-slate-700:not(.print-preserve-white *) {
+  border-color: var(--site-border) !important;
+}
+
+/* Mini Live Theme Preview Card in Super Admin Settings */
+.theme-preview-shell {
+  background-color: var(--preview-bg, #f8fafc);
+  border-color: var(--preview-border, #e2e8f0);
+  color: var(--preview-text, #0f172a);
+}
+
+.theme-preview-header {
+  background-color: var(--preview-header-bg, #ffffff);
+  color: var(--preview-header-text, #0f172a);
+  border-color: var(--preview-border, #e2e8f0);
+}
+
+.theme-preview-surface {
+  background-color: var(--preview-surface, #ffffff);
+  border-color: var(--preview-border, #e2e8f0);
+}
+
+.theme-preview-surface-alt {
+  background-color: var(--preview-surface-alt, #f1f5f9);
+  border-color: var(--preview-border, #e2e8f0);
+}
+
+.theme-preview-primary-btn {
+  background-color: var(--preview-btn-bg, #2563eb);
+  color: var(--preview-btn-text, #ffffff);
+}
+
+.theme-preview-primary-badge {
+  background-color: color-mix(in srgb, var(--preview-primary, #2563eb) 14%, transparent);
+  color: var(--preview-primary, #2563eb);
+  border-color: color-mix(in srgb, var(--preview-primary, #2563eb) 32%, transparent);
+}
+
+.theme-preview-secondary-badge {
+  background-color: color-mix(in srgb, var(--preview-secondary, #4f46e5) 14%, transparent);
+  color: var(--preview-secondary, #4f46e5);
+  border-color: color-mix(in srgb, var(--preview-secondary, #4f46e5) 32%, transparent);
+}
+
+.theme-preview-muted {
+  color: var(--preview-text-muted, #64748b);
+}
+
+

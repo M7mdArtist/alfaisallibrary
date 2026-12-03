@@ -11,7 +11,7 @@ export default defineConfig(() => {
       tailwindcss(),
       VitePWA({
         registerType: 'autoUpdate',
-        includeAssets: ['favicon.ico', 'apple-touch-icon.png', 'icon.svg'],
+        includeAssets: ['favicon.ico', 'logo.png'],
         manifest: {
           id: '/',
           name: 'مكتبة ثانوية الفيصل',
@@ -26,20 +26,14 @@ export default defineConfig(() => {
           lang: 'ar',
           icons: [
             {
-              src: '/pwa-192x192.png',
-              sizes: '192x192',
+              src: '/logo.png',
+              sizes: '2000x2000',
               type: 'image/png',
               purpose: 'any',
             },
             {
-              src: '/pwa-512x512.png',
-              sizes: '512x512',
-              type: 'image/png',
-              purpose: 'any',
-            },
-            {
-              src: '/pwa-maskable-512x512.png',
-              sizes: '512x512',
+              src: '/logo.png',
+              sizes: '2000x2000',
               type: 'image/png',
               purpose: 'maskable',
             },

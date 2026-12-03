@@ -26,7 +26,6 @@ import {
   Type,
   Palette,
   Sun,
-  Moon,
   Coffee,
   LayoutGrid,
   List,
@@ -45,14 +44,13 @@ import {
   Square
 } from 'lucide-react';
 import { User as UserType, Book, BorrowRecord, BorrowRequest } from '../types';
-import { applyThemeMode, useDarkMode } from '../hooks/useDarkMode';
 
 export interface StudentPreferences {
   defaultLoanType: 'external' | 'internal';
   reminderDays: '1' | '2' | '3' | '0' | 'off';
   fontSize: 'small' | 'normal' | 'large' | 'xlarge';
   fontFamily: 'sans' | 'naskh' | 'amiri';
-  colorTheme: 'light' | 'dark' | 'warm';
+  colorTheme: 'light' | 'warm';
   accentColor: 'blue' | 'emerald' | 'violet' | 'amber' | 'rose';
   defaultSort: 'shelf' | 'newest' | 'available' | 'title';
   cardDensity: 'grid' | 'compact' | 'minimal';
@@ -138,8 +136,6 @@ export const StudentSettingsModal: React.FC<StudentSettingsModalProps> = ({
   const [isSavingProfile, setIsSavingProfile] = useState(false);
   const [profileMessage, setProfileMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
-  const { isDark } = useDarkMode();
-
   // Student Preferences State (persisted in localStorage)
   const [prefs, setPrefs] = useState<StudentPreferences>(() => {
     const saved = localStorage.getItem(`faisal_student_prefs_${currentUser?.id || 0}`);
@@ -151,7 +147,7 @@ export const StudentSettingsModal: React.FC<StudentSettingsModalProps> = ({
           reminderDays: parsed.reminderDays || '3',
           fontSize: parsed.fontSize || 'normal',
           fontFamily: parsed.fontFamily || 'sans',
-          colorTheme: parsed.colorTheme || (localStorage.getItem('faisal_theme_mode') === 'dark' ? 'dark' : 'light'),
+          colorTheme: parsed.colorTheme === 'warm' ? 'warm' : 'light',
           accentColor: parsed.accentColor || 'blue',
           defaultSort: parsed.defaultSort || 'shelf',
           cardDensity: parsed.cardDensity || 'grid',
@@ -174,7 +170,7 @@ export const StudentSettingsModal: React.FC<StudentSettingsModalProps> = ({
       reminderDays: (localStorage.getItem('koha_pref_reminder_days') as any) || '3',
       fontSize: (localStorage.getItem('koha_pref_font_size') as any) || 'normal',
       fontFamily: 'sans',
-      colorTheme: localStorage.getItem('faisal_theme_mode') === 'dark' ? 'dark' : 'light',
+      colorTheme: 'light',
       accentColor: 'blue',
       defaultSort: 'shelf',
       cardDensity: 'grid',
@@ -189,19 +185,6 @@ export const StudentSettingsModal: React.FC<StudentSettingsModalProps> = ({
       showDeweyOnCards: true,
     };
   });
-
-  // Keep modal's colorTheme in sync with global header Sun/Moon toggle
-  useEffect(() => {
-    setPrefs((prev) => {
-      if (isDark && prev.colorTheme !== 'dark') {
-        return { ...prev, colorTheme: 'dark' };
-      }
-      if (!isDark && prev.colorTheme === 'dark') {
-        return { ...prev, colorTheme: 'light' };
-      }
-      return prev;
-    });
-  }, [isDark]);
 
   const [prefsSaveNotice, setPrefsSaveNotice] = useState(false);
 
@@ -266,10 +249,6 @@ export const StudentSettingsModal: React.FC<StudentSettingsModalProps> = ({
     localStorage.setItem('koha_pref_loan_type', updated.defaultLoanType);
     localStorage.setItem('koha_pref_reminder_days', updated.reminderDays);
     localStorage.setItem('koha_pref_font_size', updated.fontSize);
-
-    if (key === 'colorTheme') {
-      applyThemeMode(value === 'dark' ? 'dark' : 'light');
-    }
 
     if (onPreferencesChange) {
       onPreferencesChange(updated);
@@ -652,7 +631,7 @@ export const StudentSettingsModal: React.FC<StudentSettingsModalProps> = ({
                   )}
                 </div>
 
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
                     disabled={!allowThemeChange}
@@ -667,22 +646,6 @@ export const StudentSettingsModal: React.FC<StudentSettingsModalProps> = ({
                   >
                     <Sun className="w-5 h-5 text-amber-500" />
                     <span className="text-xs">الوضع الفاتح</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    disabled={!allowThemeChange}
-                    onClick={() => updatePreference('colorTheme', 'dark')}
-                    className={`p-3 rounded-xl border text-center transition flex flex-col items-center gap-1.5 ${
-                      !allowThemeChange ? 'cursor-default opacity-80' : 'cursor-pointer'
-                    } ${
-                      prefs.colorTheme === 'dark'
-                        ? 'border-blue-600 bg-slate-900 dark:bg-blue-600 text-white font-bold shadow-xs'
-                        : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
-                    }`}
-                  >
-                    <Moon className="w-5 h-5 text-indigo-400 dark:text-indigo-200" />
-                    <span className="text-xs">الوضع الليلي</span>
                   </button>
 
                   <button
@@ -1164,9 +1127,11 @@ export const StudentSettingsModal: React.FC<StudentSettingsModalProps> = ({
 
                 <div className="flex items-center justify-between border-b border-white/10 pb-4">
                   <div className="flex items-center gap-2.5">
-                    <div className="w-9 h-9 rounded-xl bg-white/10 flex items-center justify-center border border-white/20">
-                      <BookOpen className="w-5 h-5 text-white" />
-                    </div>
+                    <img
+                      src="/logo.png"
+                      alt="شعار مكتبة الفيصل"
+                      className="w-10 h-10 object-contain rounded-xl bg-white p-0.5 shadow-xs shrink-0"
+                    />
                     <div>
                       <h4 className="text-xs font-bold text-white">ثانوية الفيصل</h4>
                       <p className="text-[10px] text-blue-200">مركز مصادر التعلم المعتمد</p>
