@@ -23,6 +23,7 @@ export interface DBUser {
   login_enabled?: boolean;
   is_search_only?: boolean;
   is_teacher?: boolean;
+  avatar_url?: string;
   created_at: string;
 }
 
@@ -417,6 +418,7 @@ class DatabaseManager {
       is_search_only: isSearchOnly,
       login_enabled: loginEnabled,
       grade_section: cleanGrade,
+      avatar_url: typeof row?.avatar_url === 'string' ? row.avatar_url : '',
     };
   }
 
@@ -686,6 +688,9 @@ class DatabaseManager {
         try {
           await this.pool.query("ALTER TABLE users ADD COLUMN is_teacher TINYINT(1) NOT NULL DEFAULT 0");
         } catch (_) {}
+        try {
+          await this.pool.query("ALTER TABLE users ADD COLUMN avatar_url MEDIUMTEXT NULL");
+        } catch (_) {}
       }
 
       // Ensure user_saved_books table exists for favorites & read_later lists
@@ -841,11 +846,13 @@ class DatabaseManager {
     const loginEnabledVal = data.login_enabled !== undefined ? Boolean(data.login_enabled) : true;
     const isSearchOnlyVal = data.is_search_only !== undefined ? Boolean(data.is_search_only) : false;
 
+    const cleanAvatarUrl = typeof data.avatar_url === 'string' ? data.avatar_url.trim() : '';
+
     let createdUser: DBUser;
     if (this.dbType === 'mysql' && this.pool) {
       const [res]: any = await this.pool.query(
-        `INSERT INTO users (username, password_hash, full_name, role, student_id, grade_section, phone, email, barcode, max_borrow_limit, status, login_enabled, is_search_only, is_teacher)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO users (username, password_hash, full_name, role, student_id, grade_section, phone, email, barcode, max_borrow_limit, status, login_enabled, is_search_only, is_teacher, avatar_url)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           data.username,
           data.password_hash,
@@ -860,7 +867,8 @@ class DatabaseManager {
           data.status || 'active',
           loginEnabledVal ? 1 : 0,
           isSearchOnlyVal ? 1 : 0,
-          isTeacher ? 1 : 0
+          isTeacher ? 1 : 0,
+          cleanAvatarUrl || null
         ]
       );
       createdUser = (await this.getUserById(res.insertId))!;
@@ -882,6 +890,7 @@ class DatabaseManager {
         login_enabled: loginEnabledVal,
         is_search_only: isSearchOnlyVal,
         is_teacher: isTeacher,
+        avatar_url: cleanAvatarUrl || '',
         created_at: createdAt
       };
       this.localUsers.push(newUser);
@@ -1086,6 +1095,7 @@ class DatabaseManager {
       if (data.max_borrow_limit !== undefined) { updates.push('max_borrow_limit = ?'); params.push(data.max_borrow_limit); }
       if (data.login_enabled !== undefined) { updates.push('login_enabled = ?'); params.push(data.login_enabled ? 1 : 0); }
       if (data.is_search_only !== undefined) { updates.push('is_search_only = ?'); params.push(data.is_search_only ? 1 : 0); }
+      if (data.avatar_url !== undefined) { updates.push('avatar_url = ?'); params.push(data.avatar_url ? String(data.avatar_url).trim() : null); }
       updates.push('is_teacher = ?');
       params.push(nextIsTeacher ? 1 : 0);
 
@@ -1118,6 +1128,7 @@ class DatabaseManager {
       if (data.max_borrow_limit !== undefined) user.max_borrow_limit = data.max_borrow_limit;
       if (data.login_enabled !== undefined) user.login_enabled = data.login_enabled;
       if (data.is_search_only !== undefined) user.is_search_only = Boolean(data.is_search_only);
+      if (data.avatar_url !== undefined) user.avatar_url = data.avatar_url ? String(data.avatar_url).trim() : '';
 
       this.saveLocalStore();
       updatedUser = this.normalizeUser(user);

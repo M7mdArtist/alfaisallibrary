@@ -23,11 +23,51 @@ html.dark {
   .safe-bottom {
     padding-bottom: max(1rem, env(safe-area-inset-bottom));
   }
+
+  .book-perf-card {
+    content-visibility: auto;
+    contain-intrinsic-size: 0 320px;
+  }
+
+  .book-perf-compact {
+    content-visibility: auto;
+    contain-intrinsic-size: 0 112px;
+  }
 }
 
-/* Ensure smooth touch scrolling on mobile */
+/* Prevent horizontal bounce without breaking sticky headers, and eliminate mobile 300ms tap delay */
+html,
+body {
+  overflow-x: clip;
+}
+
 * {
   -webkit-tap-highlight-color: transparent;
+}
+
+button,
+a,
+select,
+input,
+textarea,
+[role="button"] {
+  touch-action: manipulation;
+}
+
+/* Smooth momentum scrolling on horizontal tab/filter strips */
+.overflow-x-auto {
+  -webkit-overflow-scrolling: touch;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 /* ============================================================

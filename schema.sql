@@ -26,6 +26,7 @@ CREATE TABLE IF NOT EXISTS `users` (
   `login_enabled` TINYINT(1) NOT NULL DEFAULT 1,
   `is_search_only` TINYINT(1) NOT NULL DEFAULT 0,
   `is_teacher` TINYINT(1) NOT NULL DEFAULT 0,
+  `avatar_url` MEDIUMTEXT NULL,
   `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   INDEX `idx_username` (`username`),

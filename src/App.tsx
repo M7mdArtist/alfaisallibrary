@@ -1,17 +1,42 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback, lazy, Suspense } from 'react';
 import { StudentPortal } from './components/StudentPortal';
-import { SupervisorAlertsModule } from './components/SupervisorAlertsModule';
-import { BorrowRequestsReviewModule } from './components/BorrowRequestsReviewModule';
-import { PatronsModule } from './components/PatronsModule';
-import { CatalogingModule } from './components/CatalogingModule';
-import { CirculationDesk } from './components/CirculationDesk';
-import { StatsModule } from './components/StatsModule';
-import { VpsDashboard } from './components/VpsDashboard';
-import { AuditLogsModule } from './components/AuditLogsModule';
-import { SettingsModule } from './components/SettingsModule';
-import { AuthModal } from './components/AuthModal';
 import { OfflineIndicator } from './components/OfflineIndicator';
+import { UserAvatar } from './components/UserAvatar';
 import { useDarkMode } from './hooks/useDarkMode';
+
+const SupervisorAlertsModule = lazy(() =>
+  import('./components/SupervisorAlertsModule').then((m) => ({ default: m.SupervisorAlertsModule }))
+);
+const BorrowRequestsReviewModule = lazy(() =>
+  import('./components/BorrowRequestsReviewModule').then((m) => ({ default: m.BorrowRequestsReviewModule }))
+);
+const PatronsModule = lazy(() =>
+  import('./components/PatronsModule').then((m) => ({ default: m.PatronsModule }))
+);
+const CatalogingModule = lazy(() =>
+  import('./components/CatalogingModule').then((m) => ({ default: m.CatalogingModule }))
+);
+const CirculationDesk = lazy(() =>
+  import('./components/CirculationDesk').then((m) => ({ default: m.CirculationDesk }))
+);
+const StatsModule = lazy(() =>
+  import('./components/StatsModule').then((m) => ({ default: m.StatsModule }))
+);
+const VpsDashboard = lazy(() =>
+  import('./components/VpsDashboard').then((m) => ({ default: m.VpsDashboard }))
+);
+const AuditLogsModule = lazy(() =>
+  import('./components/AuditLogsModule').then((m) => ({ default: m.AuditLogsModule }))
+);
+const SettingsModule = lazy(() =>
+  import('./components/SettingsModule').then((m) => ({ default: m.SettingsModule }))
+);
+const AuthModal = lazy(() =>
+  import('./components/AuthModal').then((m) => ({ default: m.AuthModal }))
+);
+const SupervisorProfileModal = lazy(() =>
+  import('./components/SupervisorProfileModal').then((m) => ({ default: m.SupervisorProfileModal }))
+);
 import {
   applyCustomSiteTheme,
   loadThemeConfigFromCache,
@@ -79,6 +104,7 @@ export default function App() {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [authModalMode, setAuthModalMode] = useState<'login' | 'register'>('login');
+  const [isSupervisorProfileOpen, setIsSupervisorProfileOpen] = useState(false);
 
   // Core Data
   const [books, setBooks] = useState<Book[]>([]);
@@ -98,6 +124,7 @@ export default function App() {
   // Cross-module states
   const [preselectedBook, setPreselectedBook] = useState<Book | null>(null);
   const [loadingInitial, setLoadingInitial] = useState(true);
+  const [rawSiteSettings, setRawSiteSettings] = useState<Record<string, any> | null>(null);
 
   // Check saved session & sync with database state, plus preload offline catalog
   useEffect(() => {
@@ -130,12 +157,34 @@ export default function App() {
             return;
           }
           const savedUser = localStorage.getItem('faisal_library_user');
+          const savedToken = localStorage.getItem('faisal_library_token');
           if (savedUser) {
             try {
               const u = JSON.parse(savedUser);
               setCurrentUser(u);
               if (u.role === 'admin' || u.role === 'manager' || u.role === 'librarian') {
                 setViewMode('supervisor');
+              }
+              if (savedToken) {
+                fetch('/api/auth/me', {
+                  headers: { Authorization: `Bearer ${savedToken}` },
+                })
+                  .then(async (r) => {
+                    if (r.status === 401) {
+                      localStorage.removeItem('faisal_library_token');
+                      localStorage.removeItem('faisal_library_user');
+                      setCurrentUser(null);
+                      setViewMode('student');
+                      return;
+                    }
+                    if (!r.ok) return;
+                    const meData = await r.json().catch(() => null);
+                    if (meData?.user) {
+                      setCurrentUser(meData.user);
+                      localStorage.setItem('faisal_library_user', JSON.stringify(meData.user));
+                    }
+                  })
+                  .catch(() => {});
               }
             } catch (e) {
               console.error(e);
@@ -178,6 +227,7 @@ export default function App() {
 
   const applySettingsFromServer = useCallback((settingsData: Record<string, any> | null) => {
     if (!settingsData || typeof settingsData !== 'object') return;
+    setRawSiteSettings(settingsData);
     const nextSignature = JSON.stringify({
       l: settingsData.theme_colors_light || '',
       d: settingsData.theme_colors_dark || '',
@@ -328,10 +378,13 @@ export default function App() {
     }
   };
 
+  const currentUserId = currentUser?.id ?? 0;
+  const currentUserRole = currentUser?.role ?? 'guest';
+
   useEffect(() => {
     refreshStudentData();
     refreshData();
-  }, [currentUser]);
+  }, [currentUserId, currentUserRole]);
 
   // Auth Handlers
   const handleLoginSuccess = async (user: User) => {
@@ -352,6 +405,13 @@ export default function App() {
         setViewMode('student');
         setSupervisorTab('alerts');
       }
+    }
+  };
+
+  const handleUpdateUser = (updatedUser: User) => {
+    setCurrentUser(updatedUser);
+    if (!updatedUser.is_search_only && updatedUser.role !== 'search_only') {
+      localStorage.setItem('faisal_library_user', JSON.stringify(updatedUser));
     }
   };
 
@@ -953,7 +1013,7 @@ export default function App() {
   }, [siteTypographyConfig]);
 
   return (
-    <div className="app-page-bg min-h-screen bg-slate-100 dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-sans flex flex-col selection:bg-blue-100 dark:selection:bg-blue-900/50 selection:text-blue-900 dark:selection:text-blue-100 transition-colors duration-200" dir="rtl">
+    <div className="app-page-bg min-h-dvh bg-slate-100 dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-sans flex flex-col selection:bg-blue-100 dark:selection:bg-blue-900/50 selection:text-blue-900 dark:selection:text-blue-100 transition-colors duration-200" dir="rtl">
       {/* 1. If currently in Student View AND logged in as supervisor: Show Quick Banner to return */}
       {viewMode === 'student' && isSupervisorUser && (
         <div className="bg-slate-900 text-slate-200 px-3 sm:px-4 py-2 border-b border-slate-800 text-xs z-50">
@@ -985,22 +1045,25 @@ export default function App() {
         <div className="flex-1 flex flex-col">
           {/* Top Supervisor Header */}
           <header className="site-header bg-slate-900 text-white border-b border-slate-800 sticky top-0 z-40 shadow-lg">
-            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 sm:gap-4">
+            <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-2 sm:py-3 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 sm:gap-4">
               {/* Brand */}
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-2.5 sm:gap-3">
                 <img
                   src="/logo.png"
                   alt="شعار مكتبة ثانوية الفيصل"
-                  className="w-10 h-10 object-contain rounded-xl bg-white p-0.5 shadow-md shrink-0"
+                  width={40}
+                  height={40}
+                  decoding="async"
+                  className="w-8 h-8 sm:w-10 sm:h-10 object-contain rounded-xl bg-white p-0.5 shadow-md shrink-0"
                 />
-                <div>
-                  <div className="flex items-center gap-2">
-                    <h1 className="site-header-title text-base sm:text-lg font-bold text-white tracking-tight">مكتبة ثانوية الفيصل</h1>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h1 className="site-header-title text-sm sm:text-lg font-bold text-white tracking-tight">مكتبة ثانوية الفيصل</h1>
                     <span className="site-header-role-badge text-[10px] sm:text-[11px] bg-blue-500/20 text-blue-300 font-bold px-2 py-0.5 rounded-full border border-blue-400/30 whitespace-nowrap">
                       {currentUser?.role === 'admin' ? 'لوحة تحكم المشرف' : currentUser?.role === 'manager' ? 'لوحة تحكم المسؤول' : 'لوحة أمانة المكتبة'}
                     </span>
                   </div>
-                  <p className="site-header-subtitle text-[11px] sm:text-xs text-slate-400 truncate">
+                  <p className="site-header-subtitle hidden sm:block text-[11px] sm:text-xs text-slate-400 truncate">
                     إدارة الفهرسة، مراجعة طلبات الاستعارة، والتنبيهات المدرسية
                   </p>
                 </div>
@@ -1016,7 +1079,7 @@ export default function App() {
                     onClick={toggleTheme}
                     title={isDark ? 'التبديل إلى الوضع الفاتح' : 'التبديل إلى الوضع الليلي'}
                     aria-label={isDark ? 'التبديل إلى الوضع الفاتح' : 'التبديل إلى الوضع الليلي'}
-                    className="site-header-action-btn bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white p-2 rounded-xl border border-slate-700 transition flex items-center justify-center cursor-pointer shadow-xs shrink-0"
+                    className="site-header-action-btn bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white min-w-[40px] min-h-[40px] sm:min-w-0 sm:min-h-0 p-2 rounded-xl border border-slate-700 transition flex items-center justify-center cursor-pointer shadow-xs shrink-0"
                   >
                     {isDark ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-sky-300 site-header-moon-icon" />}
                   </button>
@@ -1026,30 +1089,38 @@ export default function App() {
                 <button
                   id="btn-switch-to-student"
                   onClick={() => setViewMode('student')}
-                  className="site-header-action-btn bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white px-2.5 sm:px-3.5 py-1.5 rounded-xl border border-slate-700 text-xs font-bold transition flex items-center gap-1.5 sm:gap-2 cursor-pointer shadow-xs whitespace-nowrap"
+                  className="site-header-action-btn bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white min-h-[40px] sm:min-h-0 px-2.5 sm:px-3.5 py-1.5 rounded-xl border border-slate-700 text-xs font-bold transition flex items-center gap-1.5 sm:gap-2 cursor-pointer shadow-xs whitespace-nowrap"
                 >
                   <Eye className="w-4 h-4 text-emerald-400 site-header-eye-icon" />
                   <span className="hidden xs:inline">معاينة واجهة الطالب</span>
                   <span className="xs:hidden">واجهة الطالب</span>
                 </button>
 
-                {/* Supervisor User profile info */}
-                <div className="site-header-profile-chip flex items-center gap-2 bg-slate-800/90 px-2.5 sm:px-3 py-1.5 rounded-xl border border-slate-700 text-xs">
-                  <div className="site-header-avatar w-6 h-6 rounded-full bg-blue-600 flex items-center justify-center text-xs font-bold text-white shrink-0">
-                    {currentUser?.full_name ? currentUser.full_name.charAt(0) : 'م'}
-                  </div>
+                {/* Supervisor User profile info (Click to update profile picture) */}
+                <button
+                  type="button"
+                  onClick={() => setIsSupervisorProfileOpen(true)}
+                  title="تغيير الصورة الشخصية وعرض بيانات الحساب"
+                  className="site-header-profile-chip flex items-center gap-2 bg-slate-800/90 hover:bg-slate-700/90 min-h-[40px] sm:min-h-0 px-2.5 sm:px-3 py-1.5 rounded-xl border border-slate-700 hover:border-blue-500/60 text-xs transition cursor-pointer"
+                >
+                  <UserAvatar
+                    user={currentUser}
+                    sizeClass="w-7 h-7"
+                    fallbackLabel="م"
+                    className="site-header-avatar ring-1 ring-white/20"
+                  />
                   <div className="text-right">
                     <p className="site-header-profile-name font-bold text-slate-200 text-xs truncate max-w-[100px] sm:max-w-none">{currentUser?.full_name || 'مشرف المكتبة'}</p>
                     <p className="site-header-profile-role text-[10px] text-slate-400">
                       {getUserRoleLabel(currentUser)}
                     </p>
                   </div>
-                </div>
+                </button>
 
                 <button
                   onClick={handleLogout}
                   title="تسجيل الخروج"
-                  className="site-header-logout-btn text-slate-400 hover:text-rose-400 p-2 rounded-xl border border-slate-800 hover:border-slate-700 hover:bg-slate-800 transition cursor-pointer shrink-0"
+                  className="site-header-logout-btn text-slate-400 hover:text-rose-400 min-w-[40px] min-h-[40px] sm:min-w-0 sm:min-h-0 p-2 rounded-xl border border-slate-800 hover:border-slate-700 hover:bg-slate-800 transition flex items-center justify-center cursor-pointer shrink-0"
                 >
                   <LogOut className="w-4 h-4" />
                 </button>
@@ -1057,7 +1128,7 @@ export default function App() {
             </div>
 
             {/* Supervisor Navigation Tabs */}
-            <div className="site-header-tabs-bar max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 border-t border-slate-800 flex items-center gap-1 overflow-x-auto py-1.5 scrollbar-none text-xs sm:text-sm font-semibold">
+            <div className="site-header-tabs-bar max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 border-t border-slate-800 flex items-center gap-1 overflow-x-auto py-1.5 scrollbar-none text-xs sm:text-sm font-semibold">
               {/* 1. Alerts */}
               <button
                 id="supervisor-tab-alerts"
@@ -1210,7 +1281,14 @@ export default function App() {
                 <p className="text-sm font-semibold text-slate-600 dark:text-slate-300">جاري تحميل لوحة المشرف...</p>
               </div>
             ) : (
-              <>
+              <Suspense
+                fallback={
+                  <div className="flex flex-col items-center justify-center py-16 space-y-3">
+                    <div className="w-9 h-9 border-4 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
+                    <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">جاري تحميل القسم...</p>
+                  </div>
+                }
+              >
                 {/* 1. Alerts & Notifications */}
                 {supervisorTab === 'alerts' && (
                   <SupervisorAlertsModule
@@ -1304,7 +1382,7 @@ export default function App() {
                 {supervisorTab === 'settings' && currentUser?.role === 'admin' && (
                   <SettingsModule currentUser={currentUser} onRefreshData={refreshData} />
                 )}
-              </>
+              </Suspense>
             )}
           </main>
         </div>
@@ -1318,6 +1396,7 @@ export default function App() {
             studentRequests={studentRequests}
             studentLoans={studentLoans}
             savedBooks={savedBooks}
+            siteSettings={rawSiteSettings}
             onLoginClick={() => {
               setAuthModalMode('login');
               setAuthModalOpen(true);
@@ -1338,6 +1417,7 @@ export default function App() {
             onSubmitBorrowRequest={handleSubmitBorrowRequest}
             onToggleSavedBook={handleToggleSavedBook}
             onRefreshStudentData={refreshStudentData}
+            onUpdateUser={handleUpdateUser}
           />
         </div>
       )}
@@ -1358,13 +1438,29 @@ export default function App() {
         </div>
       </footer>
 
+      {/* Supervisor Profile & Avatar Modal */}
+      {isSupervisorProfileOpen && (
+        <Suspense fallback={null}>
+          <SupervisorProfileModal
+            isOpen={isSupervisorProfileOpen}
+            onClose={() => setIsSupervisorProfileOpen(false)}
+            currentUser={currentUser}
+            onUpdateUser={handleUpdateUser}
+          />
+        </Suspense>
+      )}
+
       {/* Authentication Modal */}
-      <AuthModal
-        isOpen={authModalOpen}
-        onClose={() => setAuthModalOpen(false)}
-        initialMode={authModalMode}
-        onLoginSuccess={handleLoginSuccess}
-      />
+      {authModalOpen && (
+        <Suspense fallback={null}>
+          <AuthModal
+            isOpen={authModalOpen}
+            onClose={() => setAuthModalOpen(false)}
+            initialMode={authModalMode}
+            onLoginSuccess={handleLoginSuccess}
+          />
+        </Suspense>
+      )}
 
       {/* Global Offline Mode Indicator */}
       <OfflineIndicator />

@@ -1,8 +1,11 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useDeferredValue, lazy, Suspense } from 'react';
 import { PlusCircle, Book, Tag, Printer, Trash2, Edit3, Check, Layers, RefreshCw, FileSpreadsheet, X, AlertCircle, Sparkles, FolderPlus, Search, CheckCircle2, Image as ImageIcon, SlidersHorizontal, RotateCcw, Filter, Bookmark } from 'lucide-react';
 import { Book as BookType, Category } from '../types';
-import { GoogleSheetsImporterModal } from './GoogleSheetsImporterModal';
 import { matchesArabic, searchAndRankBooks, getBookStickerCode } from '../utils/arabicSearch';
+
+const GoogleSheetsImporterModal = lazy(() =>
+  import('./GoogleSheetsImporterModal').then((m) => ({ default: m.GoogleSheetsImporterModal }))
+);
 import { sortBooksByShelfLocation } from '../utils/shelfSorter';
 import { BookSpineInput, QuickSpineModal, SpineLabelData, parseSpineCode, formatSpineCode } from './BookSpineEditor';
 
@@ -58,6 +61,7 @@ export const CatalogingModule: React.FC<CatalogingModuleProps> = ({
   const [description, setDescription] = useState('');
   const [pages, setPages] = useState<number | ''>('');
   const [catalogSearch, setCatalogSearch] = useState('');
+  const deferredCatalogSearch = useDeferredValue(catalogSearch);
 
   // Book Spine Label State (كعب الكتاب: خانة للرقم و 3 خانات للحروف وكعب مخصص مختلف)
   const [spineData, setSpineData] = useState<SpineLabelData>({
@@ -138,9 +142,10 @@ export const CatalogingModule: React.FC<CatalogingModuleProps> = ({
       result = result.filter((b) => String(b.publish_year || '').includes(advBookYear.trim()));
     }
 
-    if (!catalogSearch.trim()) return sortBooksByShelfLocation(result);
-    return searchAndRankBooks(result, catalogSearch.trim(), { includeShelfLocation: true });
-  }, [books, catalogSearch, advBookCatId, advBookAvailableOnly, advBookTitle, advBookAuthor, advBookShelf, advBookBarcode, advBookYear]);
+    const trimmedSearch = deferredCatalogSearch.trim();
+    if (!trimmedSearch) return sortBooksByShelfLocation(result);
+    return searchAndRankBooks(result, trimmedSearch, { includeShelfLocation: true });
+  }, [books, deferredCatalogSearch, advBookCatId, advBookAvailableOnly, advBookTitle, advBookAuthor, advBookShelf, advBookBarcode, advBookYear]);
 
   const ITEMS_PER_PAGE = 25;
   const [currentPage, setCurrentPage] = useState(1);
@@ -857,13 +862,13 @@ export const CatalogingModule: React.FC<CatalogingModuleProps> = ({
                 value={catalogSearch}
                 onChange={(e) => setCatalogSearch(e.target.value)}
                 placeholder="بحث سريع (عنوان، مؤلف، تصنيف...)"
-                className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl pr-9 pl-8 py-2 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 outline-none focus:bg-white dark:focus:bg-slate-800 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition"
+                className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl pr-9 pl-9 py-2 text-base sm:text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 outline-none focus:bg-white dark:focus:bg-slate-800 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition"
               />
               {catalogSearch && (
                 <button
                   type="button"
                   onClick={() => setCatalogSearch('')}
-                  className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-xs p-0.5"
+                  className="absolute left-1.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-xs w-8 h-8 sm:w-6 sm:h-6 flex items-center justify-center rounded-full cursor-pointer"
                 >
                   ✕
                 </button>
@@ -1051,7 +1056,7 @@ export const CatalogingModule: React.FC<CatalogingModuleProps> = ({
             </div>
           ) : (
             paginatedBooks.map((b) => (
-              <div key={`mob-book-${b.id}`} className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-3 shadow-xs">
+              <div key={`mob-book-${b.id}`} className="book-perf-card p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-3 shadow-xs">
                 <div className="flex items-start gap-3">
                   {b.cover_url ? (
                     <img src={b.cover_url} alt="" loading="lazy" decoding="async" className="w-12 h-16 object-cover rounded shadow-xs shrink-0" referrerPolicy="no-referrer" />
@@ -1293,7 +1298,7 @@ export const CatalogingModule: React.FC<CatalogingModuleProps> = ({
       {/* Book Spine Label & Barcode Modal (Printable) */}
       {printModalBook && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 dark:bg-slate-950/80 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
-          <div className="bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-2xl max-w-md w-full shadow-2xl overflow-hidden border border-slate-200 dark:border-slate-800 animate-in slide-in-from-bottom sm:slide-in-from-bottom-0 sm:zoom-in-95 duration-200 max-h-[90vh] flex flex-col">
+          <div className="bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-2xl max-w-md w-full shadow-2xl overflow-hidden border border-slate-200 dark:border-slate-800 animate-in slide-in-from-bottom sm:slide-in-from-bottom-0 sm:zoom-in-95 duration-200 max-h-[90dvh] flex flex-col">
             <div className="bg-slate-900 dark:bg-slate-950 text-white p-4 flex items-center justify-between shrink-0">
               <h4 className="text-sm font-bold flex items-center gap-2">
                 <Printer className="w-4 h-4" />
@@ -1301,7 +1306,7 @@ export const CatalogingModule: React.FC<CatalogingModuleProps> = ({
               </h4>
               <button
                 onClick={() => setPrintModalBook(null)}
-                className="text-slate-400 hover:text-white w-8 h-8 flex items-center justify-center rounded-full hover:bg-white/10 text-base cursor-pointer"
+                className="text-slate-400 hover:text-white w-10 h-10 sm:w-8 sm:h-8 flex items-center justify-center rounded-full hover:bg-white/10 text-base cursor-pointer shrink-0"
               >
                 ✕
               </button>
@@ -1431,14 +1436,16 @@ export const CatalogingModule: React.FC<CatalogingModuleProps> = ({
         onSaveSpine={handleSaveQuickSpine}
       />
       {/* Google Sheets Importer Modal */}
-      {onBulkImportBooks && (
-        <GoogleSheetsImporterModal
-          isOpen={isImporterOpen}
-          onClose={() => setIsImporterOpen(false)}
-          categories={categories}
-          onBulkImport={onBulkImportBooks}
-          onRefreshCategories={onRefreshCategories}
-        />
+      {onBulkImportBooks && isImporterOpen && (
+        <Suspense fallback={null}>
+          <GoogleSheetsImporterModal
+            isOpen={isImporterOpen}
+            onClose={() => setIsImporterOpen(false)}
+            categories={categories}
+            onBulkImport={onBulkImportBooks}
+            onRefreshCategories={onRefreshCategories}
+          />
+        </Suspense>
       )}
 
       {/* Category Manager Modal */}

@@ -46,6 +46,8 @@ import {
 import { getUserRoleLabel, isStudentAccount } from '../utils/userRoles';
 import { User as UserType, Book, BorrowRecord, BorrowRequest } from '../types';
 import { getStoredAuthHeaders } from '../utils/authInterceptor';
+import { AvatarUploaderControl } from './AvatarUploaderControl';
+import { UserAvatar } from './UserAvatar';
 
 export interface StudentPreferences {
   defaultLoanType: 'external' | 'internal';
@@ -353,7 +355,7 @@ export const StudentSettingsModal: React.FC<StudentSettingsModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-900/60 dark:bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4">
-      <div className="bg-white dark:bg-slate-900 rounded-3xl max-w-2xl w-full overflow-hidden shadow-2xl border border-slate-200 dark:border-slate-800 animate-in zoom-in-95 duration-200 max-h-[94vh] flex flex-col">
+      <div className="bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-3xl max-w-2xl w-full overflow-hidden shadow-2xl border border-slate-200 dark:border-slate-800 animate-in slide-in-from-bottom sm:slide-in-from-bottom-0 sm:zoom-in-95 duration-200 max-h-[94dvh] flex flex-col">
         {/* Top Header */}
         <div className="bg-slate-900 dark:bg-slate-950 text-white p-5 flex items-center justify-between shrink-0 border-b border-slate-800">
           <div className="flex items-center gap-3">
@@ -415,6 +417,9 @@ export const StudentSettingsModal: React.FC<StudentSettingsModalProps> = ({
           {/* TAB 1: Profile & Contact */}
           {activeTab === 'profile' && (
             <form onSubmit={handleSaveProfile} className="space-y-4 max-w-xl mx-auto py-1">
+              {/* Profile Picture Uploader */}
+              <AvatarUploaderControl user={currentUser} onUserUpdated={onUpdateUser} />
+
               {/* Verified School Identity Card */}
               <div className="bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-700 rounded-2xl p-4 space-y-3">
                 <div className="flex items-center justify-between">
@@ -1168,9 +1173,14 @@ export const StudentSettingsModal: React.FC<StudentSettingsModalProps> = ({
                 </div>
 
                 <div className="flex items-center gap-4">
-                  <div className="w-16 h-16 rounded-2xl bg-white/15 text-white flex items-center justify-center font-bold text-2xl shadow-inner border border-white/20 shrink-0">
-                    {currentUser.full_name ? currentUser.full_name.charAt(0) : <User className="w-8 h-8" />}
-                  </div>
+                  <UserAvatar
+                    user={currentUser}
+                    sizeClass="w-16 h-16"
+                    roundedClass="rounded-2xl"
+                    bgClass="bg-white/15 text-white"
+                    textClass="font-bold text-2xl"
+                    className="shadow-inner border border-white/20"
+                  />
                   <div className="space-y-1 flex-1">
                     <h3 className="text-base font-bold text-white">{currentUser.full_name}</h3>
                     <div className="text-xs text-blue-200 space-y-0.5">
@@ -1432,7 +1442,7 @@ export const StudentSettingsModal: React.FC<StudentSettingsModalProps> = ({
       {/* Reading Certificate Modal View */}
       {showCertificateView && (
         <div className="fixed inset-0 z-60 bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-3">
-          <div className="bg-white dark:bg-slate-900 rounded-3xl max-w-2xl w-full p-6 space-y-4 shadow-2xl border border-slate-200 dark:border-slate-800 animate-in zoom-in-95 max-h-[90vh] overflow-y-auto print:bg-white print:border-0 print:shadow-none">
+          <div className="bg-white dark:bg-slate-900 rounded-3xl max-w-2xl w-full p-6 space-y-4 shadow-2xl border border-slate-200 dark:border-slate-800 animate-in zoom-in-95 max-h-[90dvh] overflow-y-auto print:bg-white print:border-0 print:shadow-none">
             <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3 print:hidden">
               <div className="flex items-center gap-2">
                 <Award className="w-6 h-6 text-amber-600 dark:text-amber-400" />

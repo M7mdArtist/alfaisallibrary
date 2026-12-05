@@ -30,6 +30,8 @@ import { User as UserType, BorrowRecord, UserRole } from '../types';
 import { matchesArabic } from '../utils/arabicSearch';
 import { getStoredAuthHeaders } from '../utils/authInterceptor';
 import { isTeacherAccount, getUserRoleLabel } from '../utils/userRoles';
+import { UserAvatar } from './UserAvatar';
+import { processAvatarFile } from '../utils/avatar';
 
 interface PatronsModuleProps {
   patrons: any[];
@@ -113,6 +115,7 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
   const [editIsSearchOnly, setEditIsSearchOnly] = useState<boolean>(false);
   const [editIsTeacher, setEditIsTeacher] = useState<boolean>(false);
   const [editMaxBorrowLimit, setEditMaxBorrowLimit] = useState(3);
+  const [editAvatarUrl, setEditAvatarUrl] = useState('');
   const [isSubmittingEdit, setIsSubmittingEdit] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
   const [editSuccess, setEditSuccess] = useState<string | null>(null);
@@ -451,6 +454,7 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
     setEditLoginEnabled(patron.login_enabled !== false);
     setEditIsSearchOnly(Boolean(patron.is_search_only || patron.role === 'search_only'));
     setEditMaxBorrowLimit(patron.max_borrow_limit || (patron.role === 'student' ? 3 : 10));
+    setEditAvatarUrl(patron.avatar_url || '');
 
     // Extract grade (1-3) and section (1-6)
     const rawGrade = patron.grade_section || '';
@@ -513,6 +517,7 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
         status: editStatus,
         login_enabled: editLoginEnabled,
         max_borrow_limit: Number(editMaxBorrowLimit) || 3,
+        avatar_url: editAvatarUrl,
         caller_role: currentUser?.role,
         caller_name: currentUser?.full_name || currentUser?.username,
         caller_id: currentUser?.id,
@@ -978,7 +983,7 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
             return (
               <div
                 key={patron.id}
-                className={`bg-white dark:bg-slate-900 rounded-2xl border p-5 shadow-sm space-y-4 transition ${
+                className={`book-perf-card bg-white dark:bg-slate-900 rounded-2xl border p-4 sm:p-5 shadow-sm space-y-4 transition ${
                   hasOverdue
                     ? 'border-rose-300 dark:border-rose-800/80 bg-rose-50/20 dark:bg-rose-950/20'
                     : 'border-slate-200 dark:border-slate-800'
@@ -986,21 +991,23 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
               >
                 <div className="flex items-start justify-between">
                   <div className="flex items-center gap-3">
-                    <div
-                      className={`w-10 h-10 rounded-full flex items-center justify-center text-white font-bold text-sm shadow-sm ${
+                    <UserAvatar
+                      user={patron}
+                      sizeClass="w-10 h-10"
+                      textClass="text-white font-bold text-sm"
+                      className="shadow-sm"
+                      bgClass={
                         patron.role === 'admin'
-                          ? 'bg-gradient-to-tr from-indigo-600 to-purple-600'
+                          ? 'bg-gradient-to-tr from-indigo-600 to-purple-600 text-white'
                           : patron.role === 'manager'
-                          ? 'bg-gradient-to-tr from-amber-600 to-orange-600'
+                          ? 'bg-gradient-to-tr from-amber-600 to-orange-600 text-white'
                           : patron.role === 'librarian'
-                          ? 'bg-gradient-to-tr from-teal-600 to-emerald-600'
+                          ? 'bg-gradient-to-tr from-teal-600 to-emerald-600 text-white'
                           : patron.role === 'teacher'
-                          ? 'bg-gradient-to-tr from-cyan-600 to-blue-600'
-                          : 'bg-gradient-to-tr from-blue-600 to-indigo-600'
-                      }`}
-                    >
-                      {patron.full_name.charAt(0)}
-                    </div>
+                          ? 'bg-gradient-to-tr from-cyan-600 to-blue-600 text-white'
+                          : 'bg-gradient-to-tr from-blue-600 to-indigo-600 text-white'
+                      }
+                    />
                     <div>
                       <div className="flex items-center gap-1.5 flex-wrap">
                         <h3 className="font-bold text-slate-900 dark:text-slate-100 text-sm">{patron.full_name}</h3>
@@ -1105,10 +1112,10 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
                 </div>
 
                 {/* Action Buttons */}
-                <div className="flex items-center gap-2 pt-1">
+                <div className="flex flex-wrap items-center gap-2 pt-1">
                   <button
                     onClick={() => handleViewHistory(patron)}
-                    className="flex-1 text-xs bg-blue-50 dark:bg-blue-950/40 hover:bg-blue-100 dark:hover:bg-blue-950/70 text-blue-700 dark:text-blue-300 py-2 rounded-lg font-medium transition flex items-center justify-center gap-1.5 cursor-pointer"
+                    className="flex-1 min-w-[110px] min-h-[40px] sm:min-h-0 text-xs bg-blue-50 dark:bg-blue-950/40 hover:bg-blue-100 dark:hover:bg-blue-950/70 text-blue-700 dark:text-blue-300 py-2 px-2.5 rounded-lg font-medium transition flex items-center justify-center gap-1.5 cursor-pointer"
                   >
                     <History className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
                     <span>سجل الإعارات</span>
@@ -1122,7 +1129,7 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
                   ) && (
                     <button
                       onClick={() => handleOpenEditModal(patron)}
-                      className="flex-1 text-xs bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 dark:hover:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300 py-2 rounded-lg font-medium transition flex items-center justify-center gap-1.5 cursor-pointer border border-emerald-200/60 dark:border-emerald-800/60"
+                      className="flex-1 min-w-[110px] min-h-[40px] sm:min-h-0 text-xs bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 dark:hover:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300 py-2 px-2.5 rounded-lg font-medium transition flex items-center justify-center gap-1.5 cursor-pointer border border-emerald-200/60 dark:border-emerald-800/60"
                       title="تعديل وتغيير بيانات الحساب"
                     >
                       <Edit2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
@@ -1145,7 +1152,7 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
                       type="button"
                       disabled={searchOnlyLoadingId === patron.id}
                       onClick={() => handleToggleSearchOnly(patron.id, !patron.is_search_only)}
-                      className={`p-2 rounded-lg transition cursor-pointer border ${
+                      className={`min-w-[40px] min-h-[40px] sm:min-w-0 sm:min-h-0 p-2 rounded-lg transition cursor-pointer border flex items-center justify-center ${
                         patron.is_search_only
                           ? 'bg-purple-100 dark:bg-purple-950/60 hover:bg-purple-200 dark:hover:bg-purple-900/70 text-purple-900 dark:text-purple-200 border-purple-300 dark:border-purple-700'
                           : 'text-slate-500 dark:text-slate-400 hover:text-purple-700 dark:hover:text-purple-300 hover:bg-purple-50 dark:hover:bg-purple-950/40 border-slate-200 dark:border-slate-700 hover:border-purple-200 dark:hover:border-purple-800'
@@ -1171,7 +1178,7 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
                   ) && currentUser.id !== patron.id && (
                     <button
                       onClick={() => onToggleStatus(patron.id, isActive ? 'suspended' : 'active')}
-                      className={`p-2 rounded-lg transition cursor-pointer ${
+                      className={`min-w-[40px] min-h-[40px] sm:min-w-0 sm:min-h-0 p-2 rounded-lg transition cursor-pointer flex items-center justify-center ${
                         isActive
                           ? 'text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40'
                           : 'text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40'
@@ -1189,7 +1196,7 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
                         setDeleteError(null);
                         setDeleteConfirmPatron(patron);
                       }}
-                      className="p-2 rounded-lg transition cursor-pointer text-rose-600 dark:text-rose-400 hover:text-rose-700 dark:hover:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40 border border-rose-200/70 dark:border-rose-800/60"
+                      className="min-w-[40px] min-h-[40px] sm:min-w-0 sm:min-h-0 p-2 rounded-lg transition cursor-pointer text-rose-600 dark:text-rose-400 hover:text-rose-700 dark:hover:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40 border border-rose-200/70 dark:border-rose-800/60 flex items-center justify-center"
                       title="حذف الحساب نهائياً (صلاحية المشرف العام)"
                     >
                       <Trash2 className="w-4 h-4" />
@@ -1221,7 +1228,7 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
       {/* Add User Modal with Role-Based Constraints */}
       {isAddModalOpen && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 dark:bg-slate-950/80 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
-          <div className="bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-2xl max-w-lg w-full shadow-2xl overflow-hidden border border-slate-200 dark:border-slate-800 animate-in slide-in-from-bottom sm:slide-in-from-bottom-0 sm:zoom-in-95 duration-200 max-h-[92vh] flex flex-col">
+          <div className="bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-2xl max-w-lg w-full shadow-2xl overflow-hidden border border-slate-200 dark:border-slate-800 animate-in slide-in-from-bottom sm:slide-in-from-bottom-0 sm:zoom-in-95 duration-200 max-h-[92dvh] flex flex-col">
             {/* Modal Header */}
             <div className="bg-slate-900 dark:bg-slate-950 text-white p-4 sm:p-5 flex items-center justify-between shrink-0">
               <div className="flex items-center gap-2.5">
@@ -1583,7 +1590,7 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
       {/* Patron History Modal */}
       {patronHistoryModal && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 dark:bg-slate-950/80 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
-          <div className="bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-2xl max-w-2xl w-full shadow-2xl overflow-hidden border border-slate-200 dark:border-slate-800 animate-in slide-in-from-bottom sm:slide-in-from-bottom-0 sm:zoom-in-95 duration-200 max-h-[90vh] flex flex-col">
+          <div className="bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-2xl max-w-2xl w-full shadow-2xl overflow-hidden border border-slate-200 dark:border-slate-800 animate-in slide-in-from-bottom sm:slide-in-from-bottom-0 sm:zoom-in-95 duration-200 max-h-[90dvh] flex flex-col">
             <div className="bg-slate-900 dark:bg-slate-950 text-white p-4 flex items-center justify-between shrink-0">
               <div>
                 <h4 className="text-sm font-bold flex items-center gap-2">
@@ -1675,7 +1682,7 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
       {/* Edit Student/Patron Modal (All Fields Editable by Librarian & Supervisor) */}
       {editingPatron && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 dark:bg-slate-950/80 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
-          <div className="bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-2xl max-w-lg w-full shadow-2xl overflow-hidden border border-slate-200 dark:border-slate-800 animate-in slide-in-from-bottom sm:slide-in-from-bottom-0 sm:zoom-in-95 duration-200 max-h-[92vh] flex flex-col">
+          <div className="bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-2xl max-w-lg w-full shadow-2xl overflow-hidden border border-slate-200 dark:border-slate-800 animate-in slide-in-from-bottom sm:slide-in-from-bottom-0 sm:zoom-in-95 duration-200 max-h-[92dvh] flex flex-col">
             {/* Modal Header */}
             <div className="bg-slate-900 dark:bg-slate-950 text-white p-4 sm:p-5 flex items-center justify-between shrink-0">
               <div className="flex items-center gap-3">
@@ -1713,6 +1720,53 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
                   <span>{editSuccess}</span>
                 </div>
               )}
+
+              {/* Patron Profile Picture */}
+              <div className="flex items-center justify-between gap-3 p-3 bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 rounded-xl">
+                <div className="flex items-center gap-3">
+                  <UserAvatar
+                    user={{ ...editingPatron, full_name: editFullName || editingPatron.full_name, avatar_url: editAvatarUrl }}
+                    sizeClass="w-12 h-12"
+                    roundedClass="rounded-xl"
+                    textClass="text-base font-bold"
+                  />
+                  <div>
+                    <span className="font-bold text-slate-800 dark:text-slate-100 text-xs block">الصورة الشخصية للحساب</span>
+                    <span className="text-[10px] text-slate-500 dark:text-slate-400">تظهر في بطاقة المستعير والملف الشخصي</span>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <label className="bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold px-3 py-1.5 rounded-lg cursor-pointer transition">
+                    <span>{editAvatarUrl ? 'تغيير' : 'رفع صورة'}</span>
+                    <input
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp,image/gif"
+                      className="hidden"
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        e.target.value = '';
+                        if (!file) return;
+                        try {
+                          const dataUrl = await processAvatarFile(file);
+                          setEditAvatarUrl(dataUrl);
+                          setEditError(null);
+                        } catch (err: any) {
+                          setEditError(err?.message || 'تعذر معالجة الصورة');
+                        }
+                      }}
+                    />
+                  </label>
+                  {editAvatarUrl && (
+                    <button
+                      type="button"
+                      onClick={() => setEditAvatarUrl('')}
+                      className="bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 text-[11px] font-bold px-2.5 py-1.5 rounded-lg cursor-pointer hover:bg-rose-100 transition"
+                    >
+                      إزالة
+                    </button>
+                  )}
+                </div>
+              </div>
 
               {/* Login Disabled Notice Banner */}
               {editingPatron.login_enabled === false && (

@@ -3397,7 +3397,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
       {/* BACKUP INSPECTOR MODAL */}
       {showBackupModal && backupDataPreview && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 dark:bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 animate-in fade-in">
-          <div className="bg-white dark:bg-slate-900 rounded-3xl max-w-4xl w-full max-h-[90vh] shadow-2xl flex flex-col border border-slate-200 dark:border-slate-800 overflow-hidden">
+          <div className="bg-white dark:bg-slate-900 rounded-3xl max-w-4xl w-full max-h-[90dvh] shadow-2xl flex flex-col border border-slate-200 dark:border-slate-800 overflow-hidden">
             {/* Modal Header */}
             <div className="p-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50 dark:bg-slate-800/70">
               <div className="flex items-center gap-3">

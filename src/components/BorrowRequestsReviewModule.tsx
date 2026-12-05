@@ -478,7 +478,7 @@ export const BorrowRequestsReviewModule: React.FC<BorrowRequestsReviewModuleProp
         const modalCopies = getBookCopiesInfo(loanDaysModal);
         return (
           <div className="fixed inset-0 z-50 bg-slate-900/60 dark:bg-slate-950/75 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
-            <div className="bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-2xl max-w-md w-full p-4 sm:p-6 shadow-xl border border-slate-200 dark:border-slate-800 space-y-4 animate-in slide-in-from-bottom sm:slide-in-from-bottom-0 sm:zoom-in-95 duration-200 max-h-[92vh] overflow-y-auto overscroll-contain safe-bottom text-slate-900 dark:text-slate-100">
+            <div className="bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-2xl max-w-md w-full p-4 sm:p-6 shadow-xl border border-slate-200 dark:border-slate-800 space-y-4 animate-in slide-in-from-bottom sm:slide-in-from-bottom-0 sm:zoom-in-95 duration-200 max-h-[92dvh] overflow-y-auto overscroll-contain safe-bottom text-slate-900 dark:text-slate-100">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2 text-emerald-600 dark:text-emerald-400">
                   <CheckCircle2 className="w-5 h-5" />
@@ -486,7 +486,7 @@ export const BorrowRequestsReviewModule: React.FC<BorrowRequestsReviewModuleProp
                 </div>
                 <button
                   onClick={() => setLoanDaysModal(null)}
-                  className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 w-8 h-8 flex items-center justify-center rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 text-base cursor-pointer"
+                  className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 w-10 h-10 sm:w-8 sm:h-8 flex items-center justify-center rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 text-base cursor-pointer shrink-0"
                 >
                   ✕
                 </button>
@@ -750,7 +750,7 @@ export const BorrowRequestsReviewModule: React.FC<BorrowRequestsReviewModuleProp
       {/* Reject Modal */}
       {rejectModalReq && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 dark:bg-slate-950/75 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
-          <div className="bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-2xl max-w-md w-full p-4 sm:p-6 shadow-xl border border-slate-200 dark:border-slate-800 space-y-4 animate-in slide-in-from-bottom sm:slide-in-from-bottom-0 sm:zoom-in-95 duration-200 max-h-[92vh] overflow-y-auto overscroll-contain safe-bottom text-slate-900 dark:text-slate-100">
+          <div className="bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-2xl max-w-md w-full p-4 sm:p-6 shadow-xl border border-slate-200 dark:border-slate-800 space-y-4 animate-in slide-in-from-bottom sm:slide-in-from-bottom-0 sm:zoom-in-95 duration-200 max-h-[92dvh] overflow-y-auto overscroll-contain safe-bottom text-slate-900 dark:text-slate-100">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2 text-rose-600 dark:text-rose-400">
                 <XCircle className="w-5 h-5" />
@@ -758,7 +758,7 @@ export const BorrowRequestsReviewModule: React.FC<BorrowRequestsReviewModuleProp
               </div>
               <button
                 onClick={() => setRejectModalReq(null)}
-                className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 w-8 h-8 flex items-center justify-center rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 text-base cursor-pointer"
+                className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 w-10 h-10 sm:w-8 sm:h-8 flex items-center justify-center rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 text-base cursor-pointer shrink-0"
               >
                 ✕
               </button>

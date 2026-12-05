@@ -18,7 +18,30 @@ import {
 dotenv.config();
 
 // Secure Server Session Secret for tamper-proof caller tokens
-const SERVER_SESSION_SECRET = process.env.SESSION_SECRET || 'koha_school_library_sec_sig_2026';
+const SERVER_SESSION_SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
+
+const SAFE_AVATAR_DATA_REGEX = /^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/i;
+const MAX_AVATAR_DATA_URL_LENGTH = 450_000;
+
+function sanitizeAvatarInput(raw: unknown): { valid: boolean; value: string; error?: string } {
+  if (raw === null || raw === undefined) {
+    return { valid: true, value: '' };
+  }
+  if (typeof raw !== 'string') {
+    return { valid: false, value: '', error: 'صيغة الصورة غير صالحة' };
+  }
+  const trimmed = raw.trim();
+  if (!trimmed) {
+    return { valid: true, value: '' };
+  }
+  if (trimmed.length > MAX_AVATAR_DATA_URL_LENGTH) {
+    return { valid: false, value: '', error: 'حجم الصورة يتجاوز الحد المسموح به' };
+  }
+  if (!SAFE_AVATAR_DATA_REGEX.test(trimmed)) {
+    return { valid: false, value: '', error: 'يرجى رفع صورة صالحة بصيغة PNG أو JPG أو WebP أو GIF فقط' };
+  }
+  return { valid: true, value: trimmed };
+}
 
 export function createSecureAuthToken(userId: number, role: string, username: string): string {
   const payload = `${userId}:${role}:${username}:${Date.now()}`;
@@ -908,6 +931,7 @@ async function startServer() {
         is_search_only,
         is_teacher,
         max_borrow_limit,
+        avatar_url,
       } = req.body;
 
       const updateData: any = {};
@@ -921,6 +945,13 @@ async function startServer() {
       if (status !== undefined) updateData.status = status;
       if (max_borrow_limit !== undefined) updateData.max_borrow_limit = Number(max_borrow_limit);
       if (is_search_only !== undefined) updateData.is_search_only = Boolean(is_search_only);
+      if (avatar_url !== undefined) {
+        const avatarCheck = sanitizeAvatarInput(avatar_url);
+        if (!avatarCheck.valid) {
+          return res.status(400).json({ error: avatarCheck.error || 'صورة الملف الشخصي غير صالحة' });
+        }
+        updateData.avatar_url = avatarCheck.value;
+      }
       if (is_teacher !== undefined) {
         if (caller.role === 'admin' || caller.role === 'manager' || role === 'teacher' || role === 'student') {
           updateData.is_teacher = Boolean(is_teacher);
@@ -1732,10 +1763,91 @@ async function startServer() {
     }
   });
 
-  // Auth: Student / User Update Profile (Phone, Email, Civil ID)
+  // Auth: Get current authenticated user profile
+  app.get('/api/auth/me', async (req, res) => {
+    try {
+      const authHeader = req.headers['authorization'] as string;
+      const tokenFromHeader = (authHeader && authHeader.startsWith('Bearer '))
+        ? authHeader.substring(7)
+        : (req.headers['x-auth-token'] as string);
+      const verifiedToken = verifySecureAuthToken(tokenFromHeader);
+      if (!verifiedToken) {
+        return res.status(401).json({ error: 'جلسة غير صالحة أو منتهية' });
+      }
+      const user = await db.getUserById(verifiedToken.userId);
+      if (!user) {
+        return res.status(404).json({ error: 'المستخدم غير موجود' });
+      }
+      const { password_hash, ...safeUser } = user;
+      res.json({ success: true, user: safeUser });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // Auth: Dedicated Avatar Update / Removal (Available to all logged-in non-kiosk users)
+  app.put('/api/auth/avatar', async (req, res) => {
+    try {
+      const authHeader = req.headers['authorization'] as string;
+      const tokenFromHeader = (authHeader && authHeader.startsWith('Bearer '))
+        ? authHeader.substring(7)
+        : (req.headers['x-auth-token'] as string);
+      const verifiedToken = verifySecureAuthToken(tokenFromHeader);
+      if (!verifiedToken) {
+        return res.status(401).json({ error: 'انتهت صلاحية الجلسة، يرجى تسجيل الدخول مجدداً لتحديث الصورة الشخصية' });
+      }
+
+      const targetId = req.body?.userId ? Number(req.body.userId) : verifiedToken.userId;
+      if (!Number.isInteger(targetId) || targetId <= 0) {
+        return res.status(400).json({ error: 'معرف المستخدم غير صالح' });
+      }
+
+      if (verifiedToken.userId !== targetId && verifiedToken.role !== 'admin') {
+        return res.status(403).json({ error: 'غير مصرح بتغيير الصورة الشخصية لحساب مستخدم آخر' });
+      }
+
+      const user = await db.getUserById(targetId);
+      if (!user) {
+        return res.status(404).json({ error: 'المستخدم غير موجود' });
+      }
+      if (user.is_search_only || user.role === 'search_only') {
+        return res.status(403).json({ error: 'حساب البحث فقط لا يدعم تعديل الصورة الشخصية' });
+      }
+
+      const avatarCheck = sanitizeAvatarInput(req.body?.avatar_url);
+      if (!avatarCheck.valid) {
+        return res.status(400).json({ error: avatarCheck.error || 'صورة الملف الشخصي غير صالحة' });
+      }
+
+      const updateResult = await db.updatePatron(
+        targetId,
+        { avatar_url: avatarCheck.value },
+        verifiedToken.role,
+        { id: user.id, name: user.full_name, role: verifiedToken.role }
+      );
+      if (!updateResult.success) {
+        return res.status(400).json({ error: updateResult.error || 'تعذر حفظ الصورة الشخصية' });
+      }
+
+      const updatedUser = await db.getUserById(targetId);
+      if (!updatedUser) {
+        return res.status(404).json({ error: 'المستخدم غير موجود' });
+      }
+      const { password_hash, ...safeUser } = updatedUser;
+      res.json({
+        success: true,
+        message: avatarCheck.value ? 'تم تحديث صورتك الشخصية بنجاح!' : 'تمت إزالة الصورة الشخصية بنجاح.',
+        user: safeUser,
+      });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // Auth: Student / User Update Profile (Phone, Email, Civil ID, Avatar)
   app.put('/api/auth/profile', async (req, res) => {
     try {
-      const { userId, phone, email, student_id } = req.body;
+      const { userId, phone, email, student_id, avatar_url } = req.body;
       if (!userId) {
         return res.status(400).json({ error: 'معرف المستخدم غير محدد' });
       }
@@ -1745,13 +1857,19 @@ async function startServer() {
         ? authHeader.substring(7)
         : (req.headers['x-auth-token'] as string);
       const verifiedToken = verifySecureAuthToken(tokenFromHeader);
-      if (verifiedToken && verifiedToken.userId !== targetId && verifiedToken.role !== 'admin') {
+      if (!verifiedToken) {
+        return res.status(401).json({ error: 'انتهت صلاحية الجلسة، يرجى تسجيل الدخول مجدداً لتحديث البيانات' });
+      }
+      if (verifiedToken.userId !== targetId && verifiedToken.role !== 'admin') {
         return res.status(403).json({ error: 'غير مصرح بتعديل بيانات حساب مستخدم آخر' });
       }
 
       const user = await db.getUserById(targetId);
       if (!user) {
         return res.status(404).json({ error: 'المستخدم غير موجود' });
+      }
+      if (user.is_search_only || user.role === 'search_only') {
+        return res.status(403).json({ error: 'حساب البحث فقط لا يدعم تعديل بيانات الحساب' });
       }
 
       const updatePayload: Record<string, any> = {
@@ -1761,11 +1879,18 @@ async function startServer() {
       if (student_id !== undefined) {
         updatePayload.student_id = String(student_id).trim();
       }
+      if (avatar_url !== undefined) {
+        const avatarCheck = sanitizeAvatarInput(avatar_url);
+        if (!avatarCheck.valid) {
+          return res.status(400).json({ error: avatarCheck.error || 'صورة الملف الشخصي غير صالحة' });
+        }
+        updatePayload.avatar_url = avatarCheck.value;
+      }
 
-      const updateResult = await db.updatePatron(targetId, updatePayload, user.role, {
+      const updateResult = await db.updatePatron(targetId, updatePayload, verifiedToken.role, {
         id: user.id,
         name: user.full_name,
-        role: user.role,
+        role: verifiedToken.role,
       });
 
       if (!updateResult.success) {

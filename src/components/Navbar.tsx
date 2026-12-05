@@ -3,6 +3,7 @@ import { BookOpen, User, LogIn, LogOut, Server, BookCheck, Users, ShieldAlert, B
 import { User as UserType, DatabaseStatus } from '../types';
 import { PWAInstallButton } from './PWAInstallButton';
 import { getUserRoleLabel } from '../utils/userRoles';
+import { UserAvatar } from './UserAvatar';
 
 interface NavbarProps {
   activeTab: string;
@@ -117,9 +118,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             <div className="flex items-center gap-3">
               <PWAInstallButton variant="header" />
               <div className="flex items-center gap-2 bg-slate-800 px-3 py-1 rounded-lg border border-slate-700">
-                <div className="w-6 h-6 rounded-full bg-blue-600 flex items-center justify-center text-xs font-bold text-white">
-                  {currentUser.full_name.charAt(0)}
-                </div>
+                <UserAvatar user={currentUser} sizeClass="w-6 h-6" />
                 <div className="text-right">
                   <p className="font-semibold text-slate-200">{currentUser.full_name}</p>
                   <p className="text-[10px] text-slate-400">

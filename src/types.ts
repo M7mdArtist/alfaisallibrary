@@ -17,6 +17,7 @@ export interface User {
   login_enabled?: boolean;
   is_search_only?: boolean;
   is_teacher?: boolean;
+  avatar_url?: string;
   created_at: string;
 }
 

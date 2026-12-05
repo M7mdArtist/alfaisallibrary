@@ -28,6 +28,7 @@ import { Book, BorrowRecord, User as UserType } from '../types';
 import { matchesArabic, searchAndRankBooks } from '../utils/arabicSearch';
 import { getStoredAuthHeaders } from '../utils/authInterceptor';
 import { getUserRoleLabel, isTeacherAccount, isStudentAccount } from '../utils/userRoles';
+import { UserAvatar } from './UserAvatar';
 
 interface CirculationDeskProps {
   books: Book[];
@@ -1186,9 +1187,13 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
                     {selectedPatronObj ? (
                       <div className="bg-white dark:bg-slate-900 border-2 border-blue-400/80 dark:border-blue-600 rounded-2xl p-4 shadow-2xs flex items-center justify-between gap-3">
                         <div className="flex items-center gap-3 min-w-0">
-                          <div className="w-12 h-12 rounded-2xl bg-blue-600 text-white font-bold text-base flex items-center justify-center shadow-xs shrink-0">
-                            {(selectedPatronObj.full_name || selectedPatronObj.username || 'م').slice(0, 1)}
-                          </div>
+                          <UserAvatar
+                            user={selectedPatronObj}
+                            sizeClass="w-12 h-12"
+                            roundedClass="rounded-2xl"
+                            textClass="font-bold text-base"
+                            className="shadow-xs"
+                          />
                           <div className="min-w-0">
                             <div className="flex items-center gap-2 flex-wrap">
                               <h5 className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">
@@ -1340,9 +1345,11 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
                                       }`}
                                     >
                                       <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                                        <div className="w-8 h-8 rounded-full bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300 flex items-center justify-center font-bold text-xs shrink-0">
-                                          {(p.full_name || p.username || 'م').slice(0, 1)}
-                                        </div>
+                                        <UserAvatar
+                                          user={p}
+                                          sizeClass="w-8 h-8"
+                                          bgClass="bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300"
+                                        />
                                         <div className="min-w-0">
                                           <div className="text-xs font-bold text-slate-900 dark:text-slate-100 truncate">
                                             {p.full_name || p.username}
@@ -1961,9 +1968,13 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
                 foundPatron ? (
                   <div className="space-y-3">
                     <div className="flex gap-3 items-center">
-                      <div className="w-10 h-10 rounded-xl bg-blue-600 text-white font-bold flex items-center justify-center text-sm shadow-xs shrink-0">
-                        {(foundPatron.full_name || foundPatron.username || 'م').slice(0, 1)}
-                      </div>
+                      <UserAvatar
+                        user={foundPatron}
+                        sizeClass="w-10 h-10"
+                        roundedClass="rounded-xl"
+                        textClass="font-bold text-sm"
+                        className="shadow-xs"
+                      />
                       <div className="min-w-0">
                         <h5 className="font-bold text-slate-900 dark:text-slate-100 text-xs truncate">
                           {foundPatron.full_name || foundPatron.username}
@@ -2135,7 +2146,7 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
                   value={loanSearch}
                   onChange={(e) => setLoanSearch(e.target.value)}
                   placeholder="بحث بالطالب، السجل المدني، أو الكتاب..."
-                  className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg pr-9 pl-3 py-2 sm:py-1.5 text-xs text-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500 outline-none focus:ring-1 focus:ring-blue-500"
+                  className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg pr-9 pl-3 py-2 sm:py-1.5 text-base sm:text-xs text-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500 outline-none focus:ring-1 focus:ring-blue-500"
                 />
               </div>
 
@@ -2210,7 +2221,7 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
                 return (
                   <div
                     key={`mob-loan-${loan.id}`}
-                    className={`p-3.5 rounded-xl border space-y-2.5 transition ${
+                    className={`book-perf-compact p-3.5 rounded-xl border space-y-2.5 transition ${
                       isOverdue
                         ? 'bg-rose-50/50 dark:bg-rose-950/30 border-rose-200 dark:border-rose-800/80'
                         : 'bg-white dark:bg-slate-800/40 border-slate-200 dark:border-slate-700'
