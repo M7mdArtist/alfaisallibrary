@@ -35,6 +35,9 @@ export const AvatarUploaderControl: React.FC<AvatarUploaderControlProps> = ({
 
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
+      if (res.status === 401) {
+        throw new Error(data.error || 'انتهت صلاحية الجلسة، يرجى تسجيل الخروج ثم إعادة تسجيل الدخول لتحديث صورتك الشخصية.');
+      }
       throw new Error(data.error || 'تعذر حفظ الصورة الشخصية');
     }
 
@@ -82,7 +85,7 @@ export const AvatarUploaderControl: React.FC<AvatarUploaderControlProps> = ({
       <input
         ref={fileInputRef}
         type="file"
-        accept="image/png,image/jpeg,image/webp,image/gif"
+        accept="image/*"
         onChange={handleFileChange}
         className="hidden"
       />

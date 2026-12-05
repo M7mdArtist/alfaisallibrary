@@ -43,7 +43,8 @@ import {
   Heart,
   Bookmark,
   Newspaper,
-  ChevronLeft
+  ChevronLeft,
+  Camera
 } from 'lucide-react';
 import { getUserRoleLabel, isStudentAccount } from '../utils/userRoles';
 import { Book, Category, User as UserType, BorrowRequest, BorrowRecord, SavedBookItem, SavedBookListType } from '../types';
@@ -126,7 +127,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
   // Modals
   const [isAccountModalOpen, setIsAccountModalOpen] = useState(false);
   const [accountActiveTab, setAccountActiveTab] = useState<
-    'requests' | 'loans' | 'favorites' | 'read_later' | 'password' | 'settings'
+    'requests' | 'loans' | 'favorites' | 'read_later' | 'avatar' | 'password' | 'settings'
   >('requests');
   const [selectedBookModal, setSelectedBookModal] = useState<Book | null>(null);
   const [showInlineAvatarEditor, setShowInlineAvatarEditor] = useState(false);
@@ -383,6 +384,15 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
   }, [currentUser]);
 
   const isSearchOnlyUser = Boolean(currentUser && (currentUser.is_search_only || currentUser.role === 'search_only'));
+  const isStudentRole = isStudentAccount(currentUser);
+  const allowStudentAvatarChange = !isStudentRole || librarySettings?.student_allow_avatar_change !== 'false';
+  const allowStudentSavedBooks = !isStudentRole || librarySettings?.student_allow_saved_books !== 'false';
+  const allowStudentRequests = !isStudentRole || librarySettings?.portal_allow_student_requests !== 'false';
+  const allowStudentPasswordTab =
+    !isStudentRole ||
+    (librarySettings?.student_show_password !== 'false' && librarySettings?.student_allow_password_change !== 'false');
+  const allowStudentSettingsAccess =
+    !isStudentRole || librarySettings?.student_show_settings_btn !== 'false';
 
   const favoriteBookIds = useMemo(
     () => new Set(savedBooks.filter((s) => s.list_type === 'favorite').map((s) => s.book_id)),
@@ -411,10 +421,25 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
   }, [books, savedBooks]);
 
   useEffect(() => {
-    if (!currentUser || isSearchOnlyUser) {
+    if (!currentUser || isSearchOnlyUser || !allowStudentSavedBooks) {
       setListFilter('all');
     }
-  }, [currentUser, isSearchOnlyUser]);
+  }, [currentUser, isSearchOnlyUser, allowStudentSavedBooks]);
+
+  useEffect(() => {
+    if (!allowStudentAvatarChange) {
+      setShowInlineAvatarEditor(false);
+      if (accountActiveTab === 'avatar') {
+        setAccountActiveTab('requests');
+      }
+    }
+    if (!allowStudentSavedBooks && (accountActiveTab === 'favorites' || accountActiveTab === 'read_later')) {
+      setAccountActiveTab('requests');
+    }
+    if (!allowStudentPasswordTab && accountActiveTab === 'password') {
+      setAccountActiveTab('requests');
+    }
+  }, [allowStudentAvatarChange, allowStudentSavedBooks, allowStudentPasswordTab, accountActiveTab]);
 
   const deferredSearchQuery = useDeferredValue(searchQuery);
 
@@ -485,6 +510,11 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
       return;
     }
     if (isSearchOnlyUser || !onToggleSavedBook) return;
+    if (!allowStudentSavedBooks) {
+      setSavedToast('تم تعطيل قوائم المفضلة والقراءة لاحقاً للطلاب من إعدادات المكتبة.');
+      setTimeout(() => setSavedToast(null), 2800);
+      return;
+    }
     playSoftTone(580);
     const res = await onToggleSavedBook(book.id, listType);
     if (res?.message) {
@@ -501,6 +531,11 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
 
     if (currentUser.is_search_only || currentUser.role === 'search_only') {
       setBorrowErrorNotice('عذراً: هذا الحساب مخصص للبحث في الفهرس فقط ولا يمكنه تقديم طلبات استعارة.');
+      return;
+    }
+
+    if (!allowStudentRequests) {
+      setBorrowErrorNotice('تم تعطيل تقديم طلبات الاستعارة الإلكترونية للطلاب حالياً من إعدادات المكتبة. يرجى مراجعة مكتب الإعارة.');
       return;
     }
 
@@ -650,7 +685,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
               ) : (
                 <div className="flex items-center gap-2">
                   {/* Dedicated Student Settings Button */}
-                  {librarySettings?.student_show_settings_btn !== 'false' && (
+                  {allowStudentSettingsAccess && (
                     <button
                       id="btn-student-settings-nav"
                       onClick={() => setIsSettingsModalOpen(true)}
@@ -666,7 +701,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                   <button
                     id="btn-student-profile-avatar"
                     onClick={() => setIsAccountModalOpen(true)}
-                    title="اضغط لعرض طلباتي واستعاراتي وبيانات الحساب"
+                    title={allowStudentAvatarChange ? 'اضغط لعرض حسابك وتغيير صورتك الشخصية واستعاراتك' : 'اضغط لعرض حسابك واستعاراتك'}
                     className="site-header-profile-chip flex items-center gap-2.5 bg-slate-50 dark:bg-slate-800 hover:bg-blue-50 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 hover:border-blue-300 dark:hover:border-blue-500 px-2 sm:px-3 py-1.5 rounded-full transition cursor-pointer group shadow-2xs"
                   >
                     <div className="relative">
@@ -866,7 +901,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
               <span>المتوفر فقط</span>
             </label>
 
-            {currentUser && !isSearchOnlyUser && (
+            {currentUser && !isSearchOnlyUser && allowStudentSavedBooks && (
               <>
                 <button
                   type="button"
@@ -1028,7 +1063,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                   </div>
 
                   <div className="flex flex-col gap-1.5 shrink-0">
-                    {!isSearchOnlyUser && (
+                    {!isSearchOnlyUser && allowStudentSavedBooks && (
                       <div className="flex items-center justify-end gap-1">
                         <button
                           type="button"
@@ -1062,7 +1097,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                     >
                       التفاصيل
                     </button>
-                    {isRequested ? (
+                    {(!currentUser || allowStudentRequests) && (isRequested ? (
                       <span className="bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800/70 text-[10px] font-bold px-2 py-1.5 rounded-xl text-center">
                         قيد المراجعة
                       </span>
@@ -1081,7 +1116,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                       >
                         {hasCopies ? 'استعارة' : 'غير متوفر'}
                       </button>
-                    )}
+                    ))}
                   </div>
                 </div>
               );
@@ -1127,7 +1162,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                       {hasCopies ? `${book.available_copies} نسخ` : 'نفدت'}
                     </span>
 
-                    {!isSearchOnlyUser && (
+                    {!isSearchOnlyUser && allowStudentSavedBooks && (
                       <div className="flex items-center gap-1">
                         <button
                           type="button"
@@ -1163,7 +1198,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                       تفاصيل
                     </button>
 
-                    {isRequested ? (
+                    {(!currentUser || allowStudentRequests) && (isRequested ? (
                       <span className="text-amber-700 dark:text-amber-400 text-[11px] font-bold">بانتظار الموافقة</span>
                     ) : (
                       <button
@@ -1180,7 +1215,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                       >
                         استعارة
                       </button>
-                    )}
+                    ))}
                   </div>
                 </div>
               );
@@ -1230,7 +1265,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                     )}
 
                     {/* Quick Favorite & Read Later Buttons */}
-                    {!isSearchOnlyUser && (
+                    {!isSearchOnlyUser && allowStudentSavedBooks && (
                       <div className="absolute top-2 left-2 flex items-center gap-1.5">
                         <button
                           type="button"
@@ -1323,7 +1358,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                         التفاصيل
                       </button>
 
-                      {isRequested ? (
+                      {(!currentUser || allowStudentRequests) && (isRequested ? (
                         <button
                           disabled
                           className="flex-1 bg-amber-50 text-amber-800 border border-amber-200 text-xs font-bold py-2 rounded-xl cursor-default flex items-center justify-center gap-1"
@@ -1350,7 +1385,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                           <BookmarkCheck className="w-3.5 h-3.5" />
                           <span>{hasCopies ? 'طلب استعارة' : 'غير متوفر'}</span>
                         </button>
-                      )}
+                      ))}
                     </div>
                   )}
                 </div>
@@ -1407,23 +1442,35 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
             {/* Modal Header: Student Info */}
             <div className="bg-slate-900 dark:bg-slate-950 text-white p-5 flex items-center justify-between shrink-0 border-b border-slate-800">
               <div className="flex items-center gap-3">
-                <button
-                  type="button"
-                  onClick={() => setShowInlineAvatarEditor((prev) => !prev)}
-                  title="اضغط لتغيير الصورة الشخصية"
-                  className="relative group shrink-0 cursor-pointer"
-                >
-                  <UserAvatar
-                    user={currentUser}
-                    sizeClass="w-12 h-12"
-                    roundedClass="rounded-2xl"
-                    textClass="font-bold text-lg"
-                    className="shadow-sm ring-2 ring-white/20 group-hover:ring-blue-400 transition"
-                  />
-                  <span className="absolute -bottom-1 -left-1 bg-blue-600 text-white text-[9px] font-bold px-1.5 py-0.5 rounded-full border border-slate-900 shadow-xs">
-                    تغيير
-                  </span>
-                </button>
+                {!(currentUser.is_search_only || currentUser.role === 'search_only') && allowStudentAvatarChange ? (
+                  <button
+                    type="button"
+                    onClick={() => setShowInlineAvatarEditor((prev) => !prev)}
+                    title="اضغط لتغيير الصورة الشخصية"
+                    className="relative group shrink-0 cursor-pointer"
+                  >
+                    <UserAvatar
+                      user={currentUser}
+                      sizeClass="w-12 h-12"
+                      roundedClass="rounded-2xl"
+                      textClass="font-bold text-lg"
+                      className="shadow-sm ring-2 ring-white/20 group-hover:ring-blue-400 transition"
+                    />
+                    <span className="absolute -bottom-1 -left-1 bg-blue-600 text-white text-[9px] font-bold px-1.5 py-0.5 rounded-full border border-slate-900 shadow-xs">
+                      تغيير
+                    </span>
+                  </button>
+                ) : (
+                  <div className="relative shrink-0">
+                    <UserAvatar
+                      user={currentUser}
+                      sizeClass="w-12 h-12"
+                      roundedClass="rounded-2xl"
+                      textClass="font-bold text-lg"
+                      className="shadow-sm ring-2 ring-white/20"
+                    />
+                  </div>
+                )}
                 <div>
                   <div className="flex items-center gap-2">
                     <h3 className="text-base font-bold text-white">{currentUser.full_name}</h3>
@@ -1454,18 +1501,34 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                 </div>
               </div>
 
-              <button
-                onClick={() => {
-                  setShowInlineAvatarEditor(false);
-                  setIsAccountModalOpen(false);
-                }}
-                className="text-slate-400 hover:text-white w-10 h-10 sm:w-8 sm:h-8 flex items-center justify-center rounded-full hover:bg-white/10 transition cursor-pointer shrink-0"
-              >
-                <X className="w-5 h-5" />
-              </button>
+              <div className="flex items-center gap-2 shrink-0">
+                {!(currentUser.is_search_only || currentUser.role === 'search_only') && allowStudentAvatarChange && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowInlineAvatarEditor(false);
+                      setAccountActiveTab('avatar');
+                    }}
+                    className="bg-blue-600 hover:bg-blue-500 text-white text-[11px] font-bold px-3 py-1.5 rounded-xl transition flex items-center gap-1.5 cursor-pointer shadow-xs"
+                  >
+                    <Camera className="w-3.5 h-3.5" />
+                    <span className="hidden xs:inline">تغيير الصورة</span>
+                  </button>
+                )}
+
+                <button
+                  onClick={() => {
+                    setShowInlineAvatarEditor(false);
+                    setIsAccountModalOpen(false);
+                  }}
+                  className="text-slate-400 hover:text-white w-10 h-10 sm:w-8 sm:h-8 flex items-center justify-center rounded-full hover:bg-white/10 transition cursor-pointer shrink-0"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
             </div>
 
-            {showInlineAvatarEditor && (
+            {showInlineAvatarEditor && allowStudentAvatarChange && (
               <div className="p-4 bg-slate-50 dark:bg-slate-900/90 border-b border-slate-200 dark:border-slate-800 shrink-0">
                 <AvatarUploaderControl user={currentUser} onUserUpdated={onUpdateUser} compact />
               </div>
@@ -1507,46 +1570,69 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                 )}
               </button>
 
-              <button
-                onClick={() => setAccountActiveTab('favorites')}
-                className={`py-3 px-3 text-xs sm:text-sm font-bold border-b-2 transition flex items-center gap-2 cursor-pointer shrink-0 ${
-                  accountActiveTab === 'favorites'
-                    ? 'border-rose-600 text-rose-700 dark:text-rose-400 bg-white dark:bg-slate-900'
-                    : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
-                }`}
-              >
-                <Heart className={`w-4 h-4 ${accountActiveTab === 'favorites' ? 'fill-current text-rose-600 dark:text-rose-400' : 'text-rose-500'}`} />
-                <span>المفضلة ({favoriteBooks.length})</span>
-              </button>
+              {allowStudentSavedBooks && (
+                <>
+                  <button
+                    onClick={() => setAccountActiveTab('favorites')}
+                    className={`py-3 px-3 text-xs sm:text-sm font-bold border-b-2 transition flex items-center gap-2 cursor-pointer shrink-0 ${
+                      accountActiveTab === 'favorites'
+                        ? 'border-rose-600 text-rose-700 dark:text-rose-400 bg-white dark:bg-slate-900'
+                        : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                    }`}
+                  >
+                    <Heart className={`w-4 h-4 ${accountActiveTab === 'favorites' ? 'fill-current text-rose-600 dark:text-rose-400' : 'text-rose-500'}`} />
+                    <span>المفضلة ({favoriteBooks.length})</span>
+                  </button>
 
-              <button
-                onClick={() => setAccountActiveTab('read_later')}
-                className={`py-3 px-3 text-xs sm:text-sm font-bold border-b-2 transition flex items-center gap-2 cursor-pointer shrink-0 ${
-                  accountActiveTab === 'read_later'
-                    ? 'border-amber-600 text-amber-700 dark:text-amber-400 bg-white dark:bg-slate-900'
-                    : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
-                }`}
-              >
-                <Bookmark className={`w-4 h-4 ${accountActiveTab === 'read_later' ? 'fill-current text-amber-600 dark:text-amber-400' : 'text-amber-500'}`} />
-                <span>قراءة لاحقاً ({readLaterBooks.length})</span>
-              </button>
+                  <button
+                    onClick={() => setAccountActiveTab('read_later')}
+                    className={`py-3 px-3 text-xs sm:text-sm font-bold border-b-2 transition flex items-center gap-2 cursor-pointer shrink-0 ${
+                      accountActiveTab === 'read_later'
+                        ? 'border-amber-600 text-amber-700 dark:text-amber-400 bg-white dark:bg-slate-900'
+                        : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                    }`}
+                  >
+                    <Bookmark className={`w-4 h-4 ${accountActiveTab === 'read_later' ? 'fill-current text-amber-600 dark:text-amber-400' : 'text-amber-500'}`} />
+                    <span>قراءة لاحقاً ({readLaterBooks.length})</span>
+                  </button>
+                </>
+              )}
 
-              <button
-                onClick={() => {
-                  setAccountActiveTab('password');
-                  setPasswordChangeMessage(null);
-                }}
-                className={`py-3 px-3 text-xs sm:text-sm font-bold border-b-2 transition flex items-center gap-2 cursor-pointer shrink-0 ${
-                  accountActiveTab === 'password'
-                    ? 'border-blue-600 text-blue-700 dark:text-blue-400 bg-white dark:bg-slate-900'
-                    : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
-                }`}
-              >
-                <KeyRound className="w-4 h-4" />
-                <span>تغيير كلمة المرور</span>
-              </button>
+              {!(currentUser.is_search_only || currentUser.role === 'search_only') && allowStudentAvatarChange && (
+                <button
+                  onClick={() => {
+                    setShowInlineAvatarEditor(false);
+                    setAccountActiveTab('avatar');
+                  }}
+                  className={`py-3 px-3 text-xs sm:text-sm font-bold border-b-2 transition flex items-center gap-2 cursor-pointer shrink-0 ${
+                    accountActiveTab === 'avatar'
+                      ? 'border-blue-600 text-blue-700 dark:text-blue-400 bg-white dark:bg-slate-900'
+                      : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                  }`}
+                >
+                  <Camera className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                  <span>الصورة الشخصية</span>
+                </button>
+              )}
 
-              {librarySettings?.student_show_settings_btn !== 'false' && (
+              {allowStudentPasswordTab && (
+                <button
+                  onClick={() => {
+                    setAccountActiveTab('password');
+                    setPasswordChangeMessage(null);
+                  }}
+                  className={`py-3 px-3 text-xs sm:text-sm font-bold border-b-2 transition flex items-center gap-2 cursor-pointer shrink-0 ${
+                    accountActiveTab === 'password'
+                      ? 'border-blue-600 text-blue-700 dark:text-blue-400 bg-white dark:bg-slate-900'
+                      : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                  }`}
+                >
+                  <KeyRound className="w-4 h-4" />
+                  <span>تغيير كلمة المرور</span>
+                </button>
+              )}
+
+              {allowStudentSettingsAccess && (
                 <button
                   onClick={() => {
                     setIsAccountModalOpen(false);
@@ -1722,7 +1808,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
               )}
 
               {/* TAB 2.5: المفضلة */}
-              {accountActiveTab === 'favorites' && (
+              {accountActiveTab === 'favorites' && allowStudentSavedBooks && (
                 <>
                   {favoriteBooks.length === 0 ? (
                     <div className="text-center py-10 text-slate-400 space-y-2">
@@ -1801,7 +1887,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
               )}
 
               {/* TAB 2.6: قراءة لاحقاً */}
-              {accountActiveTab === 'read_later' && (
+              {accountActiveTab === 'read_later' && allowStudentSavedBooks && (
                 <>
                   {readLaterBooks.length === 0 ? (
                     <div className="text-center py-10 text-slate-400 space-y-2">
@@ -1879,8 +1965,15 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                 </>
               )}
 
+              {/* TAB 2.8: الصورة الشخصية */}
+              {accountActiveTab === 'avatar' && !(currentUser.is_search_only || currentUser.role === 'search_only') && allowStudentAvatarChange && (
+                <div className="max-w-lg mx-auto py-2 space-y-4">
+                  <AvatarUploaderControl user={currentUser} onUserUpdated={onUpdateUser} />
+                </div>
+              )}
+
               {/* TAB 3: تغيير كلمة المرور */}
-              {accountActiveTab === 'password' && (
+              {accountActiveTab === 'password' && allowStudentPasswordTab && (
                 <form onSubmit={handleChangePassword} className="space-y-4 max-w-lg mx-auto py-2">
                   <div className="bg-blue-50/80 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800/70 rounded-2xl p-4 flex items-start gap-3">
                     <KeyRound className="w-5 h-5 text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" />
@@ -2078,7 +2171,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
               )}
 
               {/* Save to Favorites / Read Later Buttons */}
-              {!isSearchOnlyUser && (
+              {!isSearchOnlyUser && allowStudentSavedBooks && (
                 <div className="grid grid-cols-2 gap-2.5">
                   <button
                     type="button"
@@ -2137,6 +2230,16 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                       <span>💡</span>
                       <span>لتقديم طلب استعارة، يرجى تسجيل الدخول بحسابك الطلابي الشخصي أو مراجعة أمين المكتبة في مكتب الإعارة.</span>
                     </div>
+                  </div>
+                ) : !allowStudentRequests ? (
+                  <div className="bg-amber-50/90 dark:bg-amber-950/40 border border-amber-200/90 dark:border-amber-800/70 rounded-2xl p-4 text-right space-y-2">
+                    <div className="flex items-center gap-2 text-amber-950 dark:text-amber-200 font-bold text-xs">
+                      <Lock className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+                      <span>طلبات الاستعارة الإلكترونية معطلة حالياً للطلاب</span>
+                    </div>
+                    <p className="text-xs text-amber-800 dark:text-amber-300 leading-relaxed">
+                      تم إيقاف إرسال طلبات الاستعارة عبر بوابة الطلاب مؤقتاً من إعدادات المكتبة. يمكنك الاطلاع على بيانات الكتاب وموقعه على الرف والتوجه لمكتب الإعارة للاستفادة منه.
+                    </p>
                   </div>
                 ) : (
                   <div className="bg-blue-50/70 dark:bg-blue-950/30 p-3.5 sm:p-4 rounded-2xl border border-blue-200/70 dark:border-blue-800/60 space-y-3">
@@ -2284,6 +2387,11 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                     <span className="text-xs font-bold text-purple-900 dark:text-purple-200 bg-purple-100 dark:bg-purple-950/60 border border-purple-200 dark:border-purple-800/70 px-3.5 py-2 rounded-xl flex items-center gap-1.5 shadow-2xs">
                       <Search className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
                       <span>حساب بحث فقط (الاستعارة غير متاحة)</span>
+                    </span>
+                  ) : !allowStudentRequests ? (
+                    <span className="text-xs font-bold text-amber-900 dark:text-amber-200 bg-amber-100 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800/70 px-3.5 py-2 rounded-xl flex items-center gap-1.5 shadow-2xs">
+                      <Lock className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+                      <span>الطلب الإلكتروني معطّل للطلاب</span>
                     </span>
                   ) : (
                     <button

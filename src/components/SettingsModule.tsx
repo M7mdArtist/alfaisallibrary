@@ -259,6 +259,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
   const [portalAllowRatings, setPortalAllowRatings] = useState('true');
   const [portalAllowRecommendations, setPortalAllowRecommendations] = useState('true');
   const [portalAllowReadingCertificate, setPortalAllowReadingCertificate] = useState('true');
+  const [portalAllowStudentRequests, setPortalAllowStudentRequests] = useState('true');
   const [portalSoundEffects, setPortalSoundEffects] = useState('true');
   const [portalShowShelfLocation, setPortalShowShelfLocation] = useState('true');
   const [portalShowCopiesCount, setPortalShowCopiesCount] = useState('true');
@@ -272,6 +273,8 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
   const [studentShowSettingsBtn, setStudentShowSettingsBtn] = useState('true');
   const [studentShowProfile, setStudentShowProfile] = useState('true');
   const [studentAllowProfileEdit, setStudentAllowProfileEdit] = useState('true');
+  const [studentAllowAvatarChange, setStudentAllowAvatarChange] = useState('true');
+  const [studentAllowSavedBooks, setStudentAllowSavedBooks] = useState('true');
   const [studentShowGoals, setStudentShowGoals] = useState('true');
   const [studentAllowGoalsEdit, setStudentAllowGoalsEdit] = useState('true');
   const [studentShowTheme, setStudentShowTheme] = useState('true');
@@ -293,6 +296,8 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
       setStudentShowSettingsBtn('true');
       setStudentShowProfile('true');
       setStudentAllowProfileEdit('true');
+      setStudentAllowAvatarChange('true');
+      setStudentAllowSavedBooks('true');
       setStudentShowGoals('true');
       setStudentAllowGoalsEdit('true');
       setStudentShowTheme('true');
@@ -314,6 +319,8 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
       setStudentShowSettingsBtn('true');
       setStudentShowProfile('true');
       setStudentAllowProfileEdit('false');
+      setStudentAllowAvatarChange('true');
+      setStudentAllowSavedBooks('true');
       setStudentShowGoals('true');
       setStudentAllowGoalsEdit('true');
       setStudentShowTheme('true');
@@ -335,6 +342,8 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
       setStudentShowSettingsBtn('true');
       setStudentShowProfile('true');
       setStudentAllowProfileEdit('false');
+      setStudentAllowAvatarChange('false');
+      setStudentAllowSavedBooks('true');
       setStudentShowGoals('true');
       setStudentAllowGoalsEdit('false');
       setStudentShowTheme('false');
@@ -355,12 +364,15 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
     } else if (preset === 'hidden') {
       setStudentShowSettingsBtn('false');
       setStudentShowProfile('false');
+      setStudentAllowAvatarChange('false');
+      setStudentAllowSavedBooks('false');
       setStudentShowGoals('false');
       setStudentShowTheme('false');
       setStudentShowPreferences('false');
       setStudentShowCard('false');
       setStudentShowPassport('false');
       setStudentShowPassword('false');
+      setStudentAllowPasswordChange('false');
     }
   };
 
@@ -526,6 +538,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
         if (data.portal_allow_ratings !== undefined) setPortalAllowRatings(String(data.portal_allow_ratings));
         if (data.portal_allow_recommendations !== undefined) setPortalAllowRecommendations(String(data.portal_allow_recommendations));
         if (data.portal_allow_reading_certificate !== undefined) setPortalAllowReadingCertificate(String(data.portal_allow_reading_certificate));
+        if (data.portal_allow_student_requests !== undefined) setPortalAllowStudentRequests(String(data.portal_allow_student_requests));
         if (data.portal_sound_effects !== undefined) setPortalSoundEffects(String(data.portal_sound_effects));
         if (data.portal_show_shelf_location !== undefined) setPortalShowShelfLocation(String(data.portal_show_shelf_location));
         if (data.portal_show_copies_count !== undefined) setPortalShowCopiesCount(String(data.portal_show_copies_count));
@@ -533,6 +546,8 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
         if (data.student_show_settings_btn !== undefined) setStudentShowSettingsBtn(String(data.student_show_settings_btn));
         if (data.student_show_profile !== undefined) setStudentShowProfile(String(data.student_show_profile));
         if (data.student_allow_profile_edit !== undefined) setStudentAllowProfileEdit(String(data.student_allow_profile_edit));
+        if (data.student_allow_avatar_change !== undefined) setStudentAllowAvatarChange(String(data.student_allow_avatar_change));
+        if (data.student_allow_saved_books !== undefined) setStudentAllowSavedBooks(String(data.student_allow_saved_books));
         if (data.student_show_goals !== undefined) setStudentShowGoals(String(data.student_show_goals));
         if (data.student_allow_goals_edit !== undefined) setStudentAllowGoalsEdit(String(data.student_allow_goals_edit));
         if (data.student_show_theme !== undefined) setStudentShowTheme(String(data.student_show_theme));
@@ -666,6 +681,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
       portal_allow_ratings: portalAllowRatings,
       portal_allow_recommendations: portalAllowRecommendations,
       portal_allow_reading_certificate: portalAllowReadingCertificate,
+      portal_allow_student_requests: portalAllowStudentRequests,
       portal_sound_effects: portalSoundEffects,
       portal_show_shelf_location: portalShowShelfLocation,
       portal_show_copies_count: portalShowCopiesCount,
@@ -673,6 +689,8 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
       student_show_settings_btn: studentShowSettingsBtn,
       student_show_profile: studentShowProfile,
       student_allow_profile_edit: studentAllowProfileEdit,
+      student_allow_avatar_change: studentAllowAvatarChange,
+      student_allow_saved_books: studentAllowSavedBooks,
       student_show_goals: studentShowGoals,
       student_allow_goals_edit: studentAllowGoalsEdit,
       student_show_theme: studentShowTheme,
@@ -2018,17 +2036,78 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
       {/* SUB-TAB 3: Student Portal Control & Permissions Freedom (NEW!) */}
       {activeSubTab === 'portal_control' && (
         <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm space-y-6">
-          <div className="border-b border-slate-100 dark:border-slate-800 pb-4">
-            <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-              <Shield className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-              <span>التحكم في صلاحيات وخيارات بوابة الطلاب</span>
-            </h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              حرية كاملة لتمكين أو تعطيل المزايا المتاحة للطلاب في واجهتهم وتجربة استخدامهم.
-            </p>
+          <div className="border-b border-slate-100 dark:border-slate-800 pb-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div>
+              <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+                <Shield className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                <span>التحكم في صلاحيات وخيارات بوابة الطلاب</span>
+              </h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                حرية كاملة لتمكين أو تعطيل المزايا المتاحة للطلاب في واجهتهم وتجربة استخدامهم (تغيير الصورة، القوائم المحفوظة، الطلبات، والشهادات).
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => handleSaveSettings()}
+              disabled={saving}
+              className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-xs shrink-0 cursor-pointer self-start md:self-auto"
+            >
+              {saving ? (
+                <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+              ) : (
+                <Save className="w-3.5 h-3.5" />
+              )}
+              <span>حفظ صلاحيات بوابة الطلاب</span>
+            </button>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div className="bg-slate-50 dark:bg-slate-800/60 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-2">
+              <div>
+                <strong className="text-xs font-bold text-slate-800 dark:text-slate-200 block">تغيير الصورة الشخصية للطلاب</strong>
+                <span className="text-[10px] text-slate-400 dark:text-slate-500">السماح للطلاب برفع أو إزالة صور حساباتهم</span>
+              </div>
+              <select
+                value={studentAllowAvatarChange}
+                onChange={(e) => setStudentAllowAvatarChange(e.target.value)}
+                className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-xl px-2 py-1 text-xs font-bold"
+              >
+                <option value="true">مسموح للطلاب</option>
+                <option value="false">معطّل</option>
+              </select>
+            </div>
+
+            <div className="bg-slate-50 dark:bg-slate-800/60 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-2">
+              <div>
+                <strong className="text-xs font-bold text-slate-800 dark:text-slate-200 block">المفضلة والقراءة لاحقاً</strong>
+                <span className="text-[10px] text-slate-400 dark:text-slate-500">حفظ الكتب في قوائم الحساب الشخصية</span>
+              </div>
+              <select
+                value={studentAllowSavedBooks}
+                onChange={(e) => setStudentAllowSavedBooks(e.target.value)}
+                className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-xl px-2 py-1 text-xs font-bold"
+              >
+                <option value="true">مسموح للطلاب</option>
+                <option value="false">معطّل</option>
+              </select>
+            </div>
+
+            <div className="bg-slate-50 dark:bg-slate-800/60 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-2">
+              <div>
+                <strong className="text-xs font-bold text-slate-800 dark:text-slate-200 block">تقديم طلبات الاستعارة الإلكترونية</strong>
+                <span className="text-[10px] text-slate-400 dark:text-slate-500">إرسال طلبات استعارة من بوابة الطالب</span>
+              </div>
+              <select
+                value={portalAllowStudentRequests}
+                onChange={(e) => setPortalAllowStudentRequests(e.target.value)}
+                className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-xl px-2 py-1 text-xs font-bold"
+              >
+                <option value="true">مسموح للطلاب</option>
+                <option value="false">معطّل (من المكتب فقط)</option>
+              </select>
+            </div>
+
             <div className="bg-slate-50 dark:bg-slate-800/60 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-2">
               <div>
                 <strong className="text-xs font-bold text-slate-800 dark:text-slate-200 block">طباعة بطاقة الاستعارة الرقمية</strong>
@@ -2258,14 +2337,14 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
             </h4>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {/* CARD 1: Profile & Identity */}
+              {/* CARD 1: Profile, Avatar & Identity */}
               <div className="bg-slate-50 dark:bg-slate-800/60 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 space-y-3">
                 <div className="flex items-center justify-between border-b border-slate-200/80 dark:border-slate-700 pb-2.5">
                   <div className="flex items-center gap-2">
                     <User className="w-4 h-4 text-blue-600 dark:text-blue-400" />
                     <div>
                       <strong className="text-xs font-bold text-slate-900 dark:text-slate-100 block">1. تبويب «بياناتي وهويتي»</strong>
-                      <span className="text-[10px] text-slate-400 dark:text-slate-500">الهوية المدرسية الموثقة وبيانات الاتصال</span>
+                      <span className="text-[10px] text-slate-400 dark:text-slate-500">الهوية المدرسية والصورة الشخصية وبيانات الاتصال</span>
                     </div>
                   </div>
                   <select
@@ -2278,19 +2357,36 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
                   </select>
                 </div>
 
-                <div className="bg-white dark:bg-slate-900 p-3 rounded-xl border border-slate-200/70 dark:border-slate-700 flex items-center justify-between gap-2">
-                  <div>
-                    <span className="text-xs font-bold text-slate-800 dark:text-slate-200 block">سماح للطالب بتحديث رقم الجوال والبريد</span>
-                    <span className="text-[10px] text-slate-400 dark:text-slate-500">عند التعطيل تصبح الحقول للقراءة فقط مع قفل الحفظ</span>
+                <div className="space-y-2">
+                  <div className="bg-white dark:bg-slate-900 p-3 rounded-xl border border-slate-200/70 dark:border-slate-700 flex items-center justify-between gap-2">
+                    <div>
+                      <span className="text-xs font-bold text-slate-800 dark:text-slate-200 block">سماح للطالب بتغيير صورته الشخصية</span>
+                      <span className="text-[10px] text-slate-400 dark:text-slate-500">رفع أو تحديث أو إزالة صورة الحساب الشخصي</span>
+                    </div>
+                    <select
+                      value={studentAllowAvatarChange}
+                      onChange={(e) => setStudentAllowAvatarChange(e.target.value)}
+                      className="bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-xl px-2 py-1 text-xs font-bold"
+                    >
+                      <option value="true">مسموح للطلاب</option>
+                      <option value="false">مقفل (المشرف فقط)</option>
+                    </select>
                   </div>
-                  <select
-                    value={studentAllowProfileEdit}
-                    onChange={(e) => setStudentAllowProfileEdit(e.target.value)}
-                    className="bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-xl px-2 py-1 text-xs font-bold"
-                  >
-                    <option value="true">مسموح بالتعديل</option>
-                    <option value="false">للقراءة فقط (مقفل)</option>
-                  </select>
+
+                  <div className="bg-white dark:bg-slate-900 p-3 rounded-xl border border-slate-200/70 dark:border-slate-700 flex items-center justify-between gap-2">
+                    <div>
+                      <span className="text-xs font-bold text-slate-800 dark:text-slate-200 block">سماح للطالب بتحديث رقم الجوال والبريد</span>
+                      <span className="text-[10px] text-slate-400 dark:text-slate-500">عند التعطيل تصبح الحقول للقراءة فقط مع قفل الحفظ</span>
+                    </div>
+                    <select
+                      value={studentAllowProfileEdit}
+                      onChange={(e) => setStudentAllowProfileEdit(e.target.value)}
+                      className="bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-xl px-2 py-1 text-xs font-bold"
+                    >
+                      <option value="true">مسموح بالتعديل</option>
+                      <option value="false">للقراءة فقط (مقفل)</option>
+                    </select>
+                  </div>
                 </div>
               </div>
 

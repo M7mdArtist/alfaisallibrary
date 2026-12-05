@@ -29,8 +29,8 @@ export async function processAvatarFile(file: File): Promise<string> {
     throw new Error('لم يتم اختيار أي ملف صورة.');
   }
 
-  const allowedTypes = ['image/png', 'image/jpeg', 'image/jpg', 'image/webp', 'image/gif'];
-  if (!allowedTypes.includes(file.type.toLowerCase())) {
+  const mime = (file.type || '').toLowerCase();
+  if (mime && (!mime.startsWith('image/') || mime.includes('svg'))) {
     throw new Error('صيغة الصورة غير مدعومة. يرجى اختيار صورة بصيغة PNG أو JPG أو WebP.');
   }
 

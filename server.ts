@@ -19,8 +19,25 @@ import {
 } from './server/discordBotService.ts';
 dotenv.config();
 
-// Secure Server Session Secret for tamper-proof caller tokens
-const SERVER_SESSION_SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
+// Secure Server Session Secret for tamper-proof caller tokens (persisted across restarts when env var is absent)
+function resolveSessionSecret(): string {
+  if (process.env.SESSION_SECRET && process.env.SESSION_SECRET.trim()) {
+    return process.env.SESSION_SECRET.trim();
+  }
+  const secretPath = path.join(process.cwd(), 'local-session.key');
+  try {
+    if (fs.existsSync(secretPath)) {
+      const saved = fs.readFileSync(secretPath, 'utf-8').trim();
+      if (saved.length >= 32) return saved;
+    }
+    const generated = crypto.randomBytes(32).toString('hex');
+    fs.writeFileSync(secretPath, generated, { encoding: 'utf-8', mode: 0o600 });
+    return generated;
+  } catch {
+    return crypto.randomBytes(32).toString('hex');
+  }
+}
+const SERVER_SESSION_SECRET = resolveSessionSecret();
 
 const SAFE_AVATAR_DATA_REGEX = /^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/i;
 const MAX_AVATAR_DATA_URL_LENGTH = 450_000;
@@ -714,6 +731,15 @@ async function startServer() {
       if (!bookId || !userId) {
         return res.status(400).json({ error: 'معرف الكتاب ورقم الطالب مطلوبان' });
       }
+      const requesterUser = await db.getUserById(Number(userId));
+      if (requesterUser && requesterUser.role === 'student' && !requesterUser.is_teacher) {
+        const settings = await db.getSettings();
+        if (settings.portal_allow_student_requests === 'false') {
+          return res.status(403).json({
+            error: 'عذراً، تقديم طلبات الاستعارة الإلكترونية للطلاب معطّل حالياً من إعدادات المكتبة. يرجى مراجعة مكتب الإعارة.'
+          });
+        }
+      }
       const result = await db.createBorrowRequest({
         bookId: Number(bookId),
         userId: Number(userId),
@@ -805,6 +831,12 @@ async function startServer() {
       }
       if (user.is_search_only || user.role === 'search_only') {
         return res.status(403).json({ error: 'حساب البحث فقط لا يدعم حفظ الكتب في الحساب' });
+      }
+      if (user.role === 'student' && !user.is_teacher && verified?.role !== 'admin') {
+        const settings = await db.getSettings();
+        if (settings.student_allow_saved_books === 'false') {
+          return res.status(403).json({ error: 'عذراً، ميزة المفضلة والقراءة لاحقاً مقفلة للطلاب حالياً من إعدادات المكتبة.' });
+        }
       }
 
       const book = await db.getBookById(bookId);
@@ -1127,6 +1159,12 @@ async function startServer() {
 
       if (user.login_enabled === false) {
         return res.status(403).json({ error: 'تسجيل الدخول غير مفعّل لهذا الحساب. يرجى مراجعة إدارة المكتبة.' });
+      }
+      if (user.role === 'student' && !user.is_teacher) {
+        const settings = await db.getSettings();
+        if (settings.student_allow_password_change === 'false' || settings.student_show_password === 'false') {
+          return res.status(403).json({ error: 'عذراً، تغيير كلمة المرور ذاتياً مقفل للطلاب حالياً، يرجى مراجعة مسؤول المكتبة.' });
+        }
       }
 
       // If user has existing password, verify current password
@@ -1950,6 +1988,12 @@ async function startServer() {
       if (user.is_search_only || user.role === 'search_only') {
         return res.status(403).json({ error: 'حساب البحث فقط لا يدعم تعديل الصورة الشخصية' });
       }
+      if (verifiedToken.userId === targetId && user.role === 'student' && !user.is_teacher) {
+        const settings = await db.getSettings();
+        if (settings.student_allow_avatar_change === 'false') {
+          return res.status(403).json({ error: 'عذراً، تم تعطيل تغيير الصورة الشخصية للطلاب من إعدادات المكتبة.' });
+        }
+      }
 
       const avatarCheck = sanitizeAvatarInput(req.body?.avatar_url);
       if (!avatarCheck.valid) {
@@ -2016,6 +2060,21 @@ async function startServer() {
       }
       if (user.is_search_only || user.role === 'search_only') {
         return res.status(403).json({ error: 'حساب البحث فقط لا يدعم تعديل بيانات الحساب' });
+      }
+
+      const isSelfStudent = verifiedToken.userId === targetId && user.role === 'student' && !user.is_teacher;
+      const currentSettings = isSelfStudent ? await db.getSettings() : null;
+      if (isSelfStudent && currentSettings) {
+        const wantsContactEdit =
+          (phone !== undefined && String(phone).trim() !== (user.phone || '')) ||
+          (email !== undefined && String(email).trim() !== (user.email || '')) ||
+          (student_id !== undefined && String(student_id).trim() !== (user.student_id || ''));
+        if (wantsContactEdit && (currentSettings.student_allow_profile_edit === 'false' || currentSettings.allow_student_edit_phone === 'false')) {
+          return res.status(403).json({ error: 'عذراً، تعديل بيانات التواصل مقفل للطلاب حالياً من إعدادات المكتبة.' });
+        }
+        if (avatar_url !== undefined && currentSettings.student_allow_avatar_change === 'false') {
+          return res.status(403).json({ error: 'عذراً، تم تعطيل تغيير الصورة الشخصية للطلاب من إعدادات المكتبة.' });
+        }
       }
 
       const updatePayload: Record<string, any> = {

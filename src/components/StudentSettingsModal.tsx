@@ -99,19 +99,20 @@ export const StudentSettingsModal: React.FC<StudentSettingsModalProps> = ({
   const showPassportTab = librarySettings?.student_show_passport !== 'false';
   const showPasswordTab = librarySettings?.student_show_password !== 'false';
 
-  // Permission Flags set by Library Administrators:
-  const allowProfileEdit = (librarySettings?.student_allow_profile_edit !== 'false') && (librarySettings?.allow_student_edit_phone !== 'false');
-  const allowGoalsEdit = librarySettings?.student_allow_goals_edit !== 'false';
-  const allowThemeChange = librarySettings?.student_allow_theme_change !== 'false';
-  const allowDensityChange = librarySettings?.student_allow_density_change !== 'false';
-  const allowDeweyToggle = librarySettings?.student_allow_dewey_toggle !== 'false';
-  const allowLoanType = librarySettings?.student_allow_loan_type !== 'false';
-  const allowReminderDays = librarySettings?.student_allow_reminder_days !== 'false';
-  const allowSoundToggle = librarySettings?.student_allow_sound_toggle !== 'false';
-  const allowCardCustomization = librarySettings?.student_allow_card_customization !== 'false';
-  const allowCardPrint = librarySettings?.portal_allow_card_print !== 'false';
-  const allowReadingCertificate = librarySettings?.portal_allow_reading_certificate !== 'false';
-  const allowPasswordChange = librarySettings?.student_allow_password_change !== 'false';
+  const isStudentRole = isStudentAccount(currentUser);
+  const allowProfileEdit = !isStudentRole || ((librarySettings?.student_allow_profile_edit !== 'false') && (librarySettings?.allow_student_edit_phone !== 'false'));
+  const allowAvatarChange = !isStudentRole || librarySettings?.student_allow_avatar_change !== 'false';
+  const allowGoalsEdit = !isStudentRole || librarySettings?.student_allow_goals_edit !== 'false';
+  const allowThemeChange = !isStudentRole || librarySettings?.student_allow_theme_change !== 'false';
+  const allowDensityChange = !isStudentRole || librarySettings?.student_allow_density_change !== 'false';
+  const allowDeweyToggle = !isStudentRole || librarySettings?.student_allow_dewey_toggle !== 'false';
+  const allowLoanType = !isStudentRole || librarySettings?.student_allow_loan_type !== 'false';
+  const allowReminderDays = !isStudentRole || librarySettings?.student_allow_reminder_days !== 'false';
+  const allowSoundToggle = !isStudentRole || librarySettings?.student_allow_sound_toggle !== 'false';
+  const allowCardCustomization = !isStudentRole || librarySettings?.student_allow_card_customization !== 'false';
+  const allowCardPrint = !isStudentRole || librarySettings?.portal_allow_card_print !== 'false';
+  const allowReadingCertificate = !isStudentRole || librarySettings?.portal_allow_reading_certificate !== 'false';
+  const allowPasswordChange = !isStudentRole || librarySettings?.student_allow_password_change !== 'false';
 
   const availableTabs = [
     { id: 'profile' as const, label: 'بياناتي وهويتي', icon: User, show: showProfileTab },
@@ -363,15 +364,7 @@ export const StudentSettingsModal: React.FC<StudentSettingsModalProps> = ({
               <Settings className="w-6 h-6" />
             </div>
             <div>
-              <div className="flex items-center gap-2">
-                <h3 className="text-base font-bold text-white">إعدادات وتفضيلات الطالب المتقدمة</h3>
-                <span className="text-[10px] bg-blue-500/20 text-blue-300 font-bold px-2 py-0.5 rounded-full border border-blue-400/30">
-                  حرية تحكم كاملة 100%
-                </span>
-              </div>
-              <p className="text-xs text-slate-400 mt-0.5">
-                تخصيص كامل للمظهر، أهداف القراءة، بطاقة العضوية، أسلوب العرض، وتفضيلات الاستعارة.
-              </p>
+              <h3 className="text-base font-bold text-white">إعدادات وتفضيلات الطالب المتقدمة</h3>
             </div>
           </div>
 
@@ -418,7 +411,14 @@ export const StudentSettingsModal: React.FC<StudentSettingsModalProps> = ({
           {activeTab === 'profile' && (
             <form onSubmit={handleSaveProfile} className="space-y-4 max-w-xl mx-auto py-1">
               {/* Profile Picture Uploader */}
-              <AvatarUploaderControl user={currentUser} onUserUpdated={onUpdateUser} />
+              {allowAvatarChange ? (
+                <AvatarUploaderControl user={currentUser} onUserUpdated={onUpdateUser} />
+              ) : (
+                <div className="bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 text-amber-900 dark:text-amber-200 p-3 rounded-2xl text-xs flex items-center gap-2">
+                  <Lock className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+                  <span>تغيير الصورة الشخصية للطلاب مقفل حالياً من إعدادات إدارة المكتبة.</span>
+                </div>
+              )}
 
               {/* Verified School Identity Card */}
               <div className="bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-700 rounded-2xl p-4 space-y-3">
