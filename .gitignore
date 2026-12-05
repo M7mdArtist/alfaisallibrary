@@ -19,10 +19,11 @@ server.js
 *.pem
 *.key
 
-# Local library database, automatic backups & temp files
+# Local library database, automatic backups, uploaded files & temp files
 local-library-db.json
 local-library-db.*.json
 backups/
+uploads/
 *.bak
 *.tmp
 

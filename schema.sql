@@ -128,6 +128,27 @@ CREATE TABLE IF NOT EXISTS `system_settings` (
   `description` VARCHAR(255) NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- جدول إصدارات مجلة الفيصل الأسبوعية
+CREATE TABLE IF NOT EXISTS `magazines` (
+  `id` INT AUTO_INCREMENT PRIMARY KEY,
+  `title` VARCHAR(255) NOT NULL,
+  `issue_number` VARCHAR(60) NOT NULL,
+  `issue_date` DATE NOT NULL,
+  `hijri_date` VARCHAR(80) NULL,
+  `topic` VARCHAR(160) NULL,
+  `summary` TEXT NULL,
+  `file_name` VARCHAR(255) NOT NULL,
+  `stored_file_name` VARCHAR(255) NOT NULL UNIQUE,
+  `file_size` BIGINT NOT NULL DEFAULT 0,
+  `is_featured` TINYINT(1) NOT NULL DEFAULT 0,
+  `uploaded_by` VARCHAR(120) NULL,
+  `uploaded_by_id` INT NULL,
+  `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  INDEX `idx_magazine_issue_date` (`issue_date`),
+  INDEX `idx_magazine_featured` (`is_featured`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- إدخال إعدادات النظام الافتراضية
 INSERT INTO `system_settings` (`setting_key`, `setting_value`, `description`) VALUES
 ('school_name', 'ثانوية الفيصل', 'اسم المدرسة'),
@@ -135,7 +156,9 @@ INSERT INTO `system_settings` (`setting_key`, `setting_value`, `description`) VA
 ('default_loan_days', '14', 'مدة الإعارة الافتراضية بالأيام للطلاب'),
 ('max_books_per_student', '3', 'الحد الأقصى للكتب المستعارة للطالب'),
 ('max_renewals', '2', 'الحد الأقصى لمرات تجديد الإعارة'),
-('fine_per_day', '0.50', 'غرامة التأخير اليومية (ريال) - اختيارية')
+('fine_per_day', '0.50', 'غرامة التأخير اليومية (ريال) - اختيارية'),
+('magazines_enabled', 'true', 'تفعيل أو تعطيل قسم مجلة الفيصل الأسبوعية'),
+('magazines_upload_roles', 'admin,manager', 'الرتب الإدارية المخولة برفع وإدارة إصدارات مجلة الفيصل')
 ON DUPLICATE KEY UPDATE `setting_key`=`setting_key`;
 
 -- إدخال تصنيفات ديوي العشرية المدرسية الأساسية

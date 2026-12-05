@@ -186,15 +186,42 @@ export type LogActionType =
   | 'book_updated'             // تعديل بيانات كتاب
   | 'book_deleted'             // حذف كتاب من الفهرس
   | 'books_bulk_imported'      // استيراد كتب جماعي من قوقل شيت
+  | 'book_saved_toggled'       // حفظ أو إزالة كتاب في المفضلة / القراءة لاحقاً
   | 'user_created'             // تسجيل مستخدم/طالب جديد
   | 'user_updated'             // تعديل بيانات مستخدم
+  | 'user_profile_updated'     // تعديل بيانات الحساب الشخصي
+  | 'user_avatar_updated'      // تحديث أو حذف الصورة الشخصية للحساب
   | 'user_status_changed'      // تجميد / تنشيط حساب مستخدم
   | 'user_deleted'             // حذف حساب مستخدم
   | 'category_created'         // إنشاء تصنيف/قسم جديد
   | 'category_updated'         // تعديل بيانات تصنيف/قسم
   | 'category_deleted'         // حذف تصنيف/قسم
   | 'settings_updated'         // تعديل قواعد وإعدادات النظام
+  | 'kiosk_device_changed'     // تفعيل أو فك قفل جهاز بحث آلي
+  | 'backup_exported'          // تصدير نسخة احتياطية للنظام
+  | 'magazine_uploaded'        // رفع إصدار جديد من مجلة الفيصل
+  | 'magazine_updated'         // تعديل بيانات إصدار من مجلة الفيصل
+  | 'magazine_featured'        // تمييز أو إلغاء تمييز إصدار مجلة الفيصل
+  | 'magazine_deleted'         // حذف إصدار من مجلة الفيصل
+  | 'magazine_downloaded'      // تحميل ملف PDF لإصدار مجلة الفيصل
   | 'user_login';              // تسجيل دخول إلى النظام
+
+export interface MagazineIssue {
+  id: number;
+  title: string;
+  issue_number: string;
+  issue_date: string;
+  hijri_date?: string;
+  topic?: string;
+  summary?: string;
+  file_name: string;
+  file_size: number;
+  is_featured?: boolean;
+  uploaded_by?: string;
+  uploaded_by_id?: number;
+  created_at: string;
+  updated_at?: string;
+}
 
 export interface AuditLogDetails {
   borrower_name?: string;
@@ -235,9 +262,10 @@ export interface AuditLog {
   actor_name: string;
   actor_role: UserRole | 'system';
   actor_identifier?: string;
-  target_type?: 'circulation' | 'request' | 'book' | 'user' | 'category' | 'system';
+  target_type?: 'circulation' | 'request' | 'book' | 'user' | 'category' | 'system' | 'magazine';
   target_id?: string | number;
   target_title?: string;
   details: AuditLogDetails;
 }
+
 

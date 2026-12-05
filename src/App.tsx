@@ -37,6 +37,12 @@ const AuthModal = lazy(() =>
 const SupervisorProfileModal = lazy(() =>
   import('./components/SupervisorProfileModal').then((m) => ({ default: m.SupervisorProfileModal }))
 );
+const MagazinesPortalPage = lazy(() =>
+  import('./components/MagazinesPortalPage').then((m) => ({ default: m.MagazinesPortalPage }))
+);
+const MagazinesManagerModule = lazy(() =>
+  import('./components/MagazinesManagerModule').then((m) => ({ default: m.MagazinesManagerModule }))
+);
 import {
   applyCustomSiteTheme,
   loadThemeConfigFromCache,
@@ -89,16 +95,24 @@ import {
   Lock,
   Sun,
   Moon,
+  Newspaper,
 } from 'lucide-react';
+
+const normalizePathname = (pathname: string): string => {
+  const cleaned = (pathname || '/').replace(/\/+$/, '');
+  return cleaned || '/';
+};
 
 export default function App() {
   const { isDark, toggleTheme, setTheme } = useDarkMode();
+  const [currentPath, setCurrentPath] = useState<string>(() => normalizePathname(window.location.pathname));
+  const isMagazinesRoute = currentPath === '/magazines';
   const [themeColorsConfig, setThemeColorsConfig] = useState<SiteThemeColorsConfig>(loadThemeConfigFromCache);
   const [siteTypographyConfig, setSiteTypographyConfig] = useState<SiteTypographyConfig>(loadTypographyConfigFromCache);
   // View mode: student is primary and default
   const [viewMode, setViewMode] = useState<'student' | 'supervisor'>('student');
   const [supervisorTab, setSupervisorTab] = useState<
-    'alerts' | 'requests' | 'patrons' | 'cataloging' | 'circulation' | 'stats' | 'vps' | 'logs' | 'settings'
+    'alerts' | 'requests' | 'patrons' | 'cataloging' | 'circulation' | 'magazines' | 'stats' | 'vps' | 'logs' | 'settings'
   >('alerts');
 
   const [currentUser, setCurrentUser] = useState<User | null>(null);
@@ -203,6 +217,23 @@ export default function App() {
           }
         });
     });
+  }, []);
+
+  const navigateToPath = useCallback((targetPath: string) => {
+    const normalized = normalizePathname(targetPath);
+    if (normalizePathname(window.location.pathname) !== normalized) {
+      window.history.pushState({}, '', normalized);
+    }
+    setCurrentPath(normalized);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
+
+  useEffect(() => {
+    const handlePopState = () => {
+      setCurrentPath(normalizePathname(window.location.pathname));
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
   }, []);
 
   // Guard: librarian must not have access to settings
@@ -941,6 +972,20 @@ export default function App() {
     currentUser &&
       (currentUser.role === 'admin' || currentUser.role === 'manager' || currentUser.role === 'librarian')
   );
+  const magazinesEnabled = rawSiteSettings ? rawSiteSettings.magazines_enabled !== 'false' : true;
+  const allowedMagazineRoles = String(rawSiteSettings?.magazines_upload_roles || 'admin,manager')
+    .split(',')
+    .map((r) => r.trim())
+    .filter(Boolean);
+  const canManageMagazines = Boolean(
+    currentUser && (currentUser.role === 'admin' || allowedMagazineRoles.includes(currentUser.role))
+  );
+
+  useEffect(() => {
+    if (supervisorTab === 'magazines' && !canManageMagazines) {
+      setSupervisorTab('alerts');
+    }
+  }, [supervisorTab, canManageMagazines]);
 
   // Enforce: Dark Mode is strictly limited to supervisors only
   useEffect(() => {
@@ -1014,34 +1059,50 @@ export default function App() {
 
   return (
     <div className="app-page-bg min-h-dvh bg-slate-100 dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-sans flex flex-col selection:bg-blue-100 dark:selection:bg-blue-900/50 selection:text-blue-900 dark:selection:text-blue-100 transition-colors duration-200" dir="rtl">
-      {/* 1. If currently in Student View AND logged in as supervisor: Show Quick Banner to return */}
-      {viewMode === 'student' && isSupervisorUser && (
-        <div className="bg-slate-900 text-slate-200 px-3 sm:px-4 py-2 border-b border-slate-800 text-xs z-50">
-          <div className="max-w-6xl mx-auto w-full flex flex-col sm:flex-row items-center justify-between gap-2">
-            <div className="flex items-center gap-2 text-center sm:text-right">
-              <span className="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>
-              <span>
-                أنت مسجل كـ <strong>{currentUser.full_name}</strong> ({getUserRoleLabel(currentUser)}) وتستعرض واجهة الطالب حالياً.
-              </span>
+      {isMagazinesRoute ? (
+        <Suspense
+          fallback={
+            <div className="flex-1 flex flex-col items-center justify-center py-20 space-y-3">
+              <div className="w-10 h-10 border-4 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
+              <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">جاري تحميل مجلة الفيصل...</p>
             </div>
-            <button
-              onClick={() => setViewMode('supervisor')}
-              className="bg-blue-600 hover:bg-blue-500 text-white font-bold px-3 py-1.5 rounded-lg flex items-center justify-center gap-1.5 transition cursor-pointer w-full sm:w-auto shrink-0 shadow-xs"
-            >
-              <Shield className="w-3.5 h-3.5" />
-              <span>العودة للوحة الإدارة والتنبيهات</span>
-              {pendingRequestsCount > 0 && (
-                <span className="bg-rose-500 text-white px-1.5 py-0.2 rounded-full text-[10px]">
-                  {pendingRequestsCount}
-                </span>
-              )}
-            </button>
-          </div>
-        </div>
-      )}
+          }
+        >
+          <MagazinesPortalPage
+            isEnabled={magazinesEnabled}
+            onBackToHome={() => navigateToPath('/')}
+          />
+        </Suspense>
+      ) : (
+        <>
+          {/* 1. If currently in Student View AND logged in as supervisor: Show Quick Banner to return */}
+          {viewMode === 'student' && isSupervisorUser && (
+            <div className="bg-slate-900 text-slate-200 px-3 sm:px-4 py-2 border-b border-slate-800 text-xs z-50">
+              <div className="max-w-6xl mx-auto w-full flex flex-col sm:flex-row items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-center sm:text-right">
+                  <span className="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>
+                  <span>
+                    أنت مسجل كـ <strong>{currentUser.full_name}</strong> ({getUserRoleLabel(currentUser)}) وتستعرض واجهة الطالب حالياً.
+                  </span>
+                </div>
+                <button
+                  onClick={() => setViewMode('supervisor')}
+                  className="bg-blue-600 hover:bg-blue-500 text-white font-bold px-3 py-1.5 rounded-lg flex items-center justify-center gap-1.5 transition cursor-pointer w-full sm:w-auto shrink-0 shadow-xs"
+                >
+                  <Shield className="w-3.5 h-3.5" />
+                  <span>العودة للوحة الإدارة والتنبيهات</span>
+                  {pendingRequestsCount > 0 && (
+                    <span className="bg-rose-500 text-white px-1.5 py-0.2 rounded-full text-[10px]">
+                      {pendingRequestsCount}
+                    </span>
+                  )}
+                </button>
+              </div>
+            </div>
+          )}
 
-      {/* 2. SUPERVISOR INTERFACE */}
-      {viewMode === 'supervisor' ? (
+          {/* 2. SUPERVISOR INTERFACE */}
+          {viewMode === 'supervisor' ? (
         <div className="flex-1 flex flex-col">
           {/* Top Supervisor Header */}
           <header className="site-header bg-slate-900 text-white border-b border-slate-800 sticky top-0 z-40 shadow-lg">
@@ -1209,6 +1270,22 @@ export default function App() {
                 <span>مكتب الإعارة الفوري ({activeLoans.length})</span>
               </button>
 
+              {/* 5b. Al-Faisal Weekly Magazine (Visible to roles permitted by Super Admin) */}
+              {canManageMagazines && (
+                <button
+                  id="supervisor-tab-magazines"
+                  onClick={() => setSupervisorTab('magazines')}
+                  className={`site-header-tab flex items-center gap-2 px-3.5 py-2 rounded-xl transition whitespace-nowrap cursor-pointer ${
+                    supervisorTab === 'magazines'
+                      ? 'site-header-tab-active bg-blue-600 text-white shadow-sm'
+                      : 'site-header-tab-inactive text-slate-300 hover:bg-slate-800 hover:text-white'
+                  }`}
+                >
+                  <Newspaper className="w-4 h-4 text-sky-300" />
+                  <span>مجلة الفيصل</span>
+                </button>
+              )}
+
               {/* 6. Stats */}
               <button
                 id="supervisor-tab-stats"
@@ -1363,6 +1440,15 @@ export default function App() {
                   />
                 )}
 
+                {/* 5b. Al-Faisal Weekly Magazine Upload & Archive Management */}
+                {supervisorTab === 'magazines' && canManageMagazines && (
+                  <MagazinesManagerModule
+                    currentUser={currentUser}
+                    magazinesEnabled={magazinesEnabled}
+                    onOpenPublicMagazines={() => navigateToPath('/magazines')}
+                  />
+                )}
+
                 {/* 6. Reports & Statistics */}
                 {supervisorTab === 'stats' && (
                   <StatsModule stats={stats} categories={categories} books={books} />
@@ -1397,6 +1483,8 @@ export default function App() {
             studentLoans={studentLoans}
             savedBooks={savedBooks}
             siteSettings={rawSiteSettings}
+            magazinesEnabled={magazinesEnabled}
+            onOpenMagazines={() => navigateToPath('/magazines')}
             onLoginClick={() => {
               setAuthModalMode('login');
               setAuthModalOpen(true);
@@ -1420,6 +1508,8 @@ export default function App() {
             onUpdateUser={handleUpdateUser}
           />
         </div>
+      )}
+        </>
       )}
 
       {/* Global Footer */}

@@ -41,7 +41,9 @@ import {
   RefreshCw,
   HardDrive,
   Heart,
-  Bookmark
+  Bookmark,
+  Newspaper,
+  ChevronLeft
 } from 'lucide-react';
 import { getUserRoleLabel, isStudentAccount } from '../utils/userRoles';
 import { Book, Category, User as UserType, BorrowRequest, BorrowRecord, SavedBookItem, SavedBookListType } from '../types';
@@ -86,6 +88,8 @@ interface StudentPortalProps {
   ) => Promise<{ saved: boolean; message?: string } | null>;
   onRefreshStudentData: () => void;
   onUpdateUser?: (user: UserType) => void;
+  magazinesEnabled?: boolean;
+  onOpenMagazines?: () => void;
 }
 
 export const StudentPortal: React.FC<StudentPortalProps> = ({
@@ -103,6 +107,8 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
   onToggleSavedBook,
   onRefreshStudentData,
   onUpdateUser,
+  magazinesEnabled = false,
+  onOpenMagazines,
 }) => {
   const { isDark } = useDarkMode();
   // Search & Filter State
@@ -606,8 +612,20 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
             </div>
           </div>
 
-          {/* Left: PWA Install + Login / Profile Button */}
+          {/* Left: Magazine Link (when enabled) + PWA Install + Login / Profile Button */}
           <div className="flex items-center gap-2">
+            {magazinesEnabled && !isSearchOnlyUser && onOpenMagazines && (
+              <button
+                id="btn-header-alfaisal-magazine"
+                type="button"
+                onClick={onOpenMagazines}
+                className="site-header-action-btn flex items-center justify-center gap-1.5 bg-slate-50 dark:bg-slate-800 hover:bg-blue-50 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 hover:border-blue-300 dark:hover:border-blue-500 text-slate-800 dark:text-slate-100 min-h-[40px] px-3 py-1.5 rounded-xl transition cursor-pointer text-xs font-bold whitespace-nowrap shrink-0"
+              >
+                <Newspaper className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+                <span>مجلة الفيصل</span>
+              </button>
+            )}
+
             {/* PWA Install Button (Compact in Header) */}
             <PWAInstallButton variant="header" />
 
@@ -744,6 +762,22 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
               </button>
             )}
           </div>
+
+          {/* Primary Main-Screen Entry Button for Al-Faisal Weekly Magazine (Visible Only When Enabled) */}
+          {magazinesEnabled && !isSearchOnlyUser && onOpenMagazines && (
+            <div className="mt-4 flex justify-center">
+              <button
+                id="btn-main-alfaisal-magazine"
+                type="button"
+                onClick={onOpenMagazines}
+                className="bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-bold px-5 py-2.5 rounded-xl shadow-xs transition inline-flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0 min-h-[42px]"
+              >
+                <Newspaper className="w-4 h-4 shrink-0" />
+                <span>مجلة الفيصل</span>
+                <ChevronLeft className="w-4 h-4 shrink-0" />
+              </button>
+            </div>
+          )}
 
           {/* Library Schedule & Announcement Banner (from Admin Settings) */}
           {librarySettings?.status_banner_message && (

@@ -24,7 +24,14 @@ import {
   Settings,
   LogIn,
   RotateCcw,
-  Sparkles
+  Sparkles,
+  Camera,
+  Heart,
+  Newspaper,
+  Star,
+  Monitor,
+  Database,
+  UserCheck
 } from 'lucide-react';
 import { AuditLog, LogActionType, User as UserType } from '../types';
 import { getStoredAuthHeaders } from '../utils/authInterceptor';
@@ -38,9 +45,9 @@ export const AuditLogsModule: React.FC<AuditLogsModuleProps> = ({ currentUser })
   const [isLoading, setIsLoading] = useState(true);
   const [fetchError, setFetchError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
-  const [categoryFilter, setCategoryFilter] = useState<'all' | 'circulation' | 'books' | 'users' | 'system'>('all');
+  const [categoryFilter, setCategoryFilter] = useState<'all' | 'circulation' | 'books' | 'users' | 'magazines' | 'system'>('all');
   const [dateFilter, setDateFilter] = useState<'all' | 'today' | 'week' | 'month'>('all');
-  const [roleFilter, setRoleFilter] = useState<'all' | 'admin' | 'manager' | 'librarian' | 'student' | 'teacher'>('all');
+  const [roleFilter, setRoleFilter] = useState<'all' | 'admin' | 'manager' | 'librarian' | 'teacher' | 'student'>('all');
   const [selectedLog, setSelectedLog] = useState<AuditLog | null>(null);
   const LOGS_PAGE_SIZE = 40;
   const [visibleLogsCount, setVisibleLogsCount] = useState(LOGS_PAGE_SIZE);
@@ -117,7 +124,8 @@ export const AuditLogsModule: React.FC<AuditLogsModuleProps> = ({ currentUser })
   };
 
   // Helper for action badges & icons
-  const getActionBadge = (actionType: LogActionType) => {
+  const getActionBadge = (actionType: LogActionType, log?: AuditLog) => {
+    const securityEvent = log?.details?.extra?.securityEvent;
     switch (actionType) {
       case 'borrow_request_approved':
         return {
@@ -189,6 +197,13 @@ export const AuditLogsModule: React.FC<AuditLogsModuleProps> = ({ currentUser })
           bgColor: 'bg-indigo-50 text-indigo-800 border-indigo-200 dark:bg-indigo-900/40 dark:text-indigo-300 dark:border-indigo-700',
           dotColor: 'bg-indigo-500',
         };
+      case 'book_saved_toggled':
+        return {
+          label: log?.details?.extra?.saved ? 'حفظ كتاب في القائمة' : 'إزالة كتاب من المحفوظات',
+          icon: Heart,
+          bgColor: 'bg-pink-50 text-pink-800 border-pink-200 dark:bg-pink-900/40 dark:text-pink-300 dark:border-pink-700',
+          dotColor: 'bg-pink-500',
+        };
       case 'user_created':
         return {
           label: 'تسجيل مستخدم جديد',
@@ -202,6 +217,20 @@ export const AuditLogsModule: React.FC<AuditLogsModuleProps> = ({ currentUser })
           icon: Users,
           bgColor: 'bg-slate-100 text-slate-800 border-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700',
           dotColor: 'bg-slate-500',
+        };
+      case 'user_profile_updated':
+        return {
+          label: 'تحديث الملف الشخصي',
+          icon: UserCheck,
+          bgColor: 'bg-indigo-50 text-indigo-800 border-indigo-200 dark:bg-indigo-900/40 dark:text-indigo-300 dark:border-indigo-700',
+          dotColor: 'bg-indigo-500',
+        };
+      case 'user_avatar_updated':
+        return {
+          label: log?.details?.extra?.avatar_action === 'removed' ? 'إزالة الصورة الشخصية' : 'تحديث الصورة الشخصية',
+          icon: Camera,
+          bgColor: 'bg-fuchsia-50 text-fuchsia-800 border-fuchsia-200 dark:bg-fuchsia-900/40 dark:text-fuchsia-300 dark:border-fuchsia-700',
+          dotColor: 'bg-fuchsia-500',
         };
       case 'user_status_changed':
         return {
@@ -233,7 +262,64 @@ export const AuditLogsModule: React.FC<AuditLogsModuleProps> = ({ currentUser })
           bgColor: 'bg-slate-100 text-slate-800 border-slate-300 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700',
           dotColor: 'bg-slate-600 dark:bg-slate-400',
         };
+      case 'kiosk_device_changed':
+        return {
+          label: securityEvent === 'kiosk_activated' ? 'تفعيل جهاز بحث آلي (Kiosk)' : 'فك قفل / إيقاف جهاز بحث آلي',
+          icon: Monitor,
+          bgColor: 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-900/40 dark:text-amber-300 dark:border-amber-700',
+          dotColor: 'bg-amber-500',
+        };
+      case 'backup_exported':
+        return {
+          label: 'تصدير نسخة احتياطية',
+          icon: Database,
+          bgColor: 'bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-900/40 dark:text-emerald-300 dark:border-emerald-700',
+          dotColor: 'bg-emerald-500',
+        };
+      case 'magazine_uploaded':
+        return {
+          label: 'نشر إصدار مجلة الفيصل',
+          icon: Newspaper,
+          bgColor: 'bg-blue-50 text-blue-800 border-blue-200 dark:bg-blue-900/40 dark:text-blue-300 dark:border-blue-700',
+          dotColor: 'bg-blue-500',
+        };
+      case 'magazine_updated':
+        return {
+          label: 'تعديل إصدار مجلة الفيصل',
+          icon: FileText,
+          bgColor: 'bg-cyan-50 text-cyan-800 border-cyan-200 dark:bg-cyan-900/40 dark:text-cyan-300 dark:border-cyan-700',
+          dotColor: 'bg-cyan-500',
+        };
+      case 'magazine_featured':
+        return {
+          label: log?.details?.extra?.is_featured ? 'تمييز إصدار مجلة الفيصل' : 'إلغاء تمييز إصدار المجلة',
+          icon: Star,
+          bgColor: 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-900/40 dark:text-amber-300 dark:border-amber-700',
+          dotColor: 'bg-amber-500',
+        };
+      case 'magazine_downloaded':
+        return {
+          label: 'تحميل إصدار مجلة الفيصل PDF',
+          icon: Download,
+          bgColor: 'bg-sky-50 text-sky-800 border-sky-200 dark:bg-sky-900/40 dark:text-sky-300 dark:border-sky-700',
+          dotColor: 'bg-sky-500',
+        };
+      case 'magazine_deleted':
+        return {
+          label: 'حذف إصدار مجلة الفيصل',
+          icon: XCircle,
+          bgColor: 'bg-rose-50 text-rose-800 border-rose-200 dark:bg-rose-900/40 dark:text-rose-300 dark:border-rose-700',
+          dotColor: 'bg-rose-500',
+        };
       case 'user_login':
+        if (securityEvent && securityEvent.startsWith('login_')) {
+          return {
+            label: 'محاولة تسجيل دخول مرفوضة',
+            icon: ShieldAlert,
+            bgColor: 'bg-rose-50 text-rose-800 border-rose-200 dark:bg-rose-900/40 dark:text-rose-300 dark:border-rose-700',
+            dotColor: 'bg-rose-500',
+          };
+        }
         return {
           label: 'تسجيل دخول إلى النظام',
           icon: LogIn,
@@ -285,16 +371,42 @@ export const AuditLogsModule: React.FC<AuditLogsModuleProps> = ({ currentUser })
       );
     } else if (categoryFilter === 'books') {
       result = result.filter((l) =>
-        ['book_created', 'book_updated', 'book_deleted', 'books_bulk_imported', 'category_created', 'category_updated', 'category_deleted'].includes(
-          l.action_type
-        )
+        [
+          'book_created',
+          'book_updated',
+          'book_deleted',
+          'books_bulk_imported',
+          'book_saved_toggled',
+          'category_created',
+          'category_updated',
+          'category_deleted',
+        ].includes(l.action_type)
       );
     } else if (categoryFilter === 'users') {
       result = result.filter((l) =>
-        ['user_created', 'user_updated', 'user_status_changed', 'user_deleted'].includes(l.action_type)
+        [
+          'user_created',
+          'user_updated',
+          'user_profile_updated',
+          'user_avatar_updated',
+          'user_status_changed',
+          'user_deleted',
+        ].includes(l.action_type)
+      );
+    } else if (categoryFilter === 'magazines') {
+      result = result.filter((l) =>
+        [
+          'magazine_uploaded',
+          'magazine_updated',
+          'magazine_featured',
+          'magazine_deleted',
+          'magazine_downloaded',
+        ].includes(l.action_type)
       );
     } else if (categoryFilter === 'system') {
-      result = result.filter((l) => ['settings_updated', 'user_login'].includes(l.action_type));
+      result = result.filter((l) =>
+        ['settings_updated', 'kiosk_device_changed', 'backup_exported', 'user_login'].includes(l.action_type)
+      );
     }
 
     // Date filter
@@ -326,7 +438,16 @@ export const AuditLogsModule: React.FC<AuditLogsModuleProps> = ({ currentUser })
         const bn = (l.details.borrower_name || '').toLowerCase();
         const ln = (l.details.lender_name || '').toLowerCase();
         const an = (l.actor_name || '').toLowerCase();
+        const ai = (l.actor_identifier || '').toLowerCase();
+        const tt = (l.target_title || '').toLowerCase();
         const id = (l.id || '').toLowerCase();
+        const cf = Array.isArray(l.details.extra?.changed_fields)
+          ? l.details.extra.changed_fields.join(' ').toLowerCase()
+          : '';
+        const cl = Array.isArray(l.details.extra?.changed_labels)
+          ? l.details.extra.changed_labels.join(' ').toLowerCase()
+          : '';
+        const iss = String(l.details.extra?.issue_number || '').toLowerCase();
         return (
           s.includes(q) ||
           b.includes(q) ||
@@ -334,7 +455,12 @@ export const AuditLogsModule: React.FC<AuditLogsModuleProps> = ({ currentUser })
           bn.includes(q) ||
           ln.includes(q) ||
           an.includes(q) ||
-          id.includes(q)
+          ai.includes(q) ||
+          tt.includes(q) ||
+          id.includes(q) ||
+          cf.includes(q) ||
+          cl.includes(q) ||
+          iss.includes(q)
         );
       });
     }
@@ -356,13 +482,41 @@ export const AuditLogsModule: React.FC<AuditLogsModuleProps> = ({ currentUser })
       ].includes(l.action_type)
     ).length;
     const books = logs.filter((l) =>
-      ['book_created', 'book_updated', 'book_deleted', 'books_bulk_imported', 'category_created', 'category_updated', 'category_deleted'].includes(l.action_type)
+      [
+        'book_created',
+        'book_updated',
+        'book_deleted',
+        'books_bulk_imported',
+        'book_saved_toggled',
+        'category_created',
+        'category_updated',
+        'category_deleted',
+      ].includes(l.action_type)
     ).length;
     const users = logs.filter((l) =>
-      ['user_created', 'user_updated', 'user_status_changed', 'user_deleted'].includes(l.action_type)
+      [
+        'user_created',
+        'user_updated',
+        'user_profile_updated',
+        'user_avatar_updated',
+        'user_status_changed',
+        'user_deleted',
+      ].includes(l.action_type)
+    ).length;
+    const magazines = logs.filter((l) =>
+      [
+        'magazine_uploaded',
+        'magazine_updated',
+        'magazine_featured',
+        'magazine_deleted',
+        'magazine_downloaded',
+      ].includes(l.action_type)
+    ).length;
+    const system = logs.filter((l) =>
+      ['settings_updated', 'kiosk_device_changed', 'backup_exported', 'user_login'].includes(l.action_type)
     ).length;
 
-    return { total, circulation, books, users };
+    return { total, circulation, books, users, magazines, system };
   }, [logs]);
 
   // Export to CSV
@@ -392,7 +546,7 @@ export const AuditLogsModule: React.FC<AuditLogsModuleProps> = ({ currentUser })
     const rows = filteredLogs.map((l) => [
       `"${l.id}"`,
       `"${l.timestamp}"`,
-      `"${getActionBadge(l.action_type).label}"`,
+      `"${getActionBadge(l.action_type, l).label}"`,
       `"${l.actor_name || l.details.lender_name || '—'}"`,
       `"${l.actor_role}"`,
       `"${l.details.borrower_name || '—'}"`,
@@ -440,7 +594,7 @@ export const AuditLogsModule: React.FC<AuditLogsModuleProps> = ({ currentUser })
                 </span>
               </div>
               <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
-                سجل موثق ودقيق لكافة الحركات: تفاصيل المستعير، المعير، الكتاب، توقيت إنشاء الطلب وقبوله، وحركات الفهرسة.
+                سجل موثق ودقيق لكافة الحركات: الإعارة والفهرسة، صور الحسابات والملفات الشخصية، مجلة الفيصل، وإعدادات النظام والأمان.
               </p>
             </div>
           </div>
@@ -478,7 +632,7 @@ export const AuditLogsModule: React.FC<AuditLogsModuleProps> = ({ currentUser })
       </div>
 
       {/* 2. KPI Stat Cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4">
         <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-4 shadow-2xs">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-slate-500 dark:text-slate-400">إجمالي العمليات</span>
@@ -509,18 +663,29 @@ export const AuditLogsModule: React.FC<AuditLogsModuleProps> = ({ currentUser })
             </div>
           </div>
           <div className="mt-2 text-2xl font-black text-sky-600 dark:text-sky-400">{stats.books}</div>
-          <div className="text-[11px] text-sky-600/80 dark:text-sky-400/80 mt-0.5">إدخال، استيراد شيت وتعديل</div>
+          <div className="text-[11px] text-sky-600/80 dark:text-sky-400/80 mt-0.5">إدخال، حفظ، وتعديل</div>
         </div>
 
         <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-4 shadow-2xs">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-slate-500 dark:text-slate-400">المستخدمين والحسابات</span>
+            <span className="text-xs font-bold text-slate-500 dark:text-slate-400">الحسابات والصور</span>
             <div className="w-8 h-8 rounded-xl bg-indigo-50 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-400 flex items-center justify-center text-xs">
               <Users className="w-4 h-4" />
             </div>
           </div>
           <div className="mt-2 text-2xl font-black text-indigo-600 dark:text-indigo-400">{stats.users}</div>
-          <div className="text-[11px] text-indigo-600/80 dark:text-indigo-400/80 mt-0.5">تسجيل، تعديل، وتجميد</div>
+          <div className="text-[11px] text-indigo-600/80 dark:text-indigo-400/80 mt-0.5">تسجيل، صور، وتعديل</div>
+        </div>
+
+        <div className="col-span-2 sm:col-span-1 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-4 shadow-2xs">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-bold text-slate-500 dark:text-slate-400">مجلة الفيصل</span>
+            <div className="w-8 h-8 rounded-xl bg-blue-50 dark:bg-blue-900/40 text-blue-600 dark:text-blue-400 flex items-center justify-center text-xs">
+              <Newspaper className="w-4 h-4" />
+            </div>
+          </div>
+          <div className="mt-2 text-2xl font-black text-blue-600 dark:text-blue-400">{stats.magazines}</div>
+          <div className="text-[11px] text-blue-600/80 dark:text-blue-400/80 mt-0.5">نشر، تمييز، وتحميل PDF</div>
         </div>
       </div>
 
@@ -631,7 +796,18 @@ export const AuditLogsModule: React.FC<AuditLogsModuleProps> = ({ currentUser })
             }`}
           >
             <Users className="w-3.5 h-3.5" />
-            <span>المستخدمين والحسابات ({stats.users})</span>
+            <span>الحسابات والصور ({stats.users})</span>
+          </button>
+          <button
+            onClick={() => setCategoryFilter('magazines')}
+            className={`px-3 py-1.5 rounded-xl transition cursor-pointer whitespace-nowrap flex items-center gap-1.5 ${
+              categoryFilter === 'magazines'
+                ? 'bg-blue-700 text-white shadow-xs'
+                : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+            }`}
+          >
+            <Newspaper className="w-3.5 h-3.5" />
+            <span>مجلة الفيصل ({stats.magazines})</span>
           </button>
           <button
             onClick={() => setCategoryFilter('system')}
@@ -642,7 +818,7 @@ export const AuditLogsModule: React.FC<AuditLogsModuleProps> = ({ currentUser })
             }`}
           >
             <Settings className="w-3.5 h-3.5" />
-            <span>النظام والدخول</span>
+            <span>النظام والأمان ({stats.system})</span>
           </button>
 
           {/* Staff filter by actor role */}
@@ -660,6 +836,7 @@ export const AuditLogsModule: React.FC<AuditLogsModuleProps> = ({ currentUser })
                 )}
                 <option value="manager">سلوك مسؤول المكتبة (Manager)</option>
                 <option value="librarian">سلوك موظف الإعارة (Librarian)</option>
+                <option value="teacher">سلوك المعلمين (Teacher)</option>
                 <option value="student">سلوك الطلاب (Student)</option>
               </select>
             </div>
@@ -708,9 +885,15 @@ export const AuditLogsModule: React.FC<AuditLogsModuleProps> = ({ currentUser })
         ) : (
           <div className="divide-y divide-slate-100 dark:divide-slate-800">
             {filteredLogs.slice(0, visibleLogsCount).map((log) => {
-              const badge = getActionBadge(log.action_type);
+              const badge = getActionBadge(log.action_type, log);
               const BadgeIcon = badge.icon;
               const roleBadge = getRoleBadgeLabel(log.actor_role);
+              const extra = log.details?.extra || {};
+              const changedTags: string[] = Array.isArray(extra.changed_labels)
+                ? extra.changed_labels
+                : Array.isArray(extra.changed_fields)
+                ? extra.changed_fields
+                : [];
               const isCirculationAction = [
                 'borrow_request_created',
                 'borrow_request_approved',
@@ -719,6 +902,7 @@ export const AuditLogsModule: React.FC<AuditLogsModuleProps> = ({ currentUser })
                 'book_returned',
                 'loan_renewed',
               ].includes(log.action_type);
+              const isMagazineAction = log.action_type.startsWith('magazine_');
 
               return (
                 <div
@@ -874,6 +1058,64 @@ export const AuditLogsModule: React.FC<AuditLogsModuleProps> = ({ currentUser })
                         )}
                       </div>
                     )}
+
+                    {/* Rich Metadata Chips for Avatars, Profiles, Magazines, Settings, Saved Books & System */}
+                    {!isCirculationAction && (changedTags.length > 0 || isMagazineAction || extra.avatar_action || extra.device_id || log.details.book_title || extra.securityEvent) && (
+                      <div className="flex flex-wrap items-center gap-2 bg-slate-50/90 dark:bg-slate-800/60 px-3 py-2 rounded-xl border border-slate-200/60 dark:border-slate-700/70 text-[11px]">
+                        {log.details.book_title && (
+                          <span className="inline-flex items-center gap-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-2 py-0.5 rounded-lg font-bold text-slate-700 dark:text-slate-200">
+                            <BookOpen className="w-3 h-3 text-sky-500" />
+                            <span>{log.details.book_title}</span>
+                            {log.details.book_barcode && <span className="font-mono text-[10px] text-slate-400">({log.details.book_barcode})</span>}
+                          </span>
+                        )}
+
+                        {isMagazineAction && extra.issue_number && (
+                          <span className="inline-flex items-center gap-1 bg-blue-50 dark:bg-blue-900/30 border border-blue-200 dark:border-blue-800 px-2 py-0.5 rounded-lg font-bold text-blue-800 dark:text-blue-300">
+                            <Newspaper className="w-3 h-3" />
+                            <span>الإصدار {extra.issue_number}</span>
+                            {extra.issue_date && <span className="opacity-75">· {extra.issue_date}</span>}
+                            {extra.hijri_date && <span className="opacity-75">· {extra.hijri_date}</span>}
+                          </span>
+                        )}
+
+                        {isMagazineAction && extra.topic && (
+                          <span className="inline-flex items-center gap-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-2 py-0.5 rounded-lg font-semibold text-slate-600 dark:text-slate-300">
+                            <span>المحور: {extra.topic}</span>
+                          </span>
+                        )}
+
+                        {extra.avatar_action && (
+                          <span className="inline-flex items-center gap-1 bg-fuchsia-50 dark:bg-fuchsia-900/30 border border-fuchsia-200 dark:border-fuchsia-800 px-2 py-0.5 rounded-lg font-bold text-fuchsia-800 dark:text-fuchsia-300">
+                            <Camera className="w-3 h-3" />
+                            <span>
+                              {extra.avatar_action === 'removed'
+                                ? 'تمت إزالة الصورة'
+                                : extra.avatar_source === 'uploaded_image'
+                                ? 'صورة مرفوعة من الجهاز'
+                                : 'رابط صورة خارجي'}
+                            </span>
+                            {extra.self_service && <span className="opacity-75">(تعديل ذاتي)</span>}
+                          </span>
+                        )}
+
+                        {extra.device_id && (
+                          <span className="inline-flex items-center gap-1 bg-amber-50 dark:bg-amber-900/30 border border-amber-200 dark:border-amber-800 px-2 py-0.5 rounded-lg font-mono font-bold text-amber-800 dark:text-amber-300">
+                            <Monitor className="w-3 h-3" />
+                            <span>الجهاز: {extra.device_id}</span>
+                          </span>
+                        )}
+
+                        {changedTags.map((tag, idx) => (
+                          <span
+                            key={`${tag}-${idx}`}
+                            className="inline-flex items-center bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-2 py-0.5 rounded-lg font-semibold text-slate-700 dark:text-slate-300"
+                          >
+                            {tag}
+                          </span>
+                        ))}
+                      </div>
+                    )}
                   </div>
 
                   {/* Actions column */}
@@ -938,7 +1180,7 @@ export const AuditLogsModule: React.FC<AuditLogsModuleProps> = ({ currentUser })
               <div className="bg-blue-50/70 dark:bg-blue-950/40 p-4 rounded-2xl border border-blue-200/80 dark:border-blue-800/60">
                 <div className="flex items-center justify-between gap-2 mb-2 flex-wrap">
                   <span className="font-black text-blue-900 dark:text-blue-200 text-sm">
-                    {getActionBadge(selectedLog.action_type).label}
+                    {getActionBadge(selectedLog.action_type, selectedLog).label}
                   </span>
                   <span className="text-xs text-slate-500 dark:text-slate-400 font-bold">
                     {formatDateTime(selectedLog.timestamp)}
@@ -965,11 +1207,13 @@ export const AuditLogsModule: React.FC<AuditLogsModuleProps> = ({ currentUser })
                   )}
                 </div>
 
-                {/* Borrower / Patron */}
+                {/* Borrower / Patron / Target */}
                 <div className="bg-slate-50 dark:bg-slate-800/70 p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-700/70 space-y-1">
-                  <span className="text-[11px] font-bold text-slate-400 block">المستعير / الطالب:</span>
+                  <span className="text-[11px] font-bold text-slate-400 block">
+                    {selectedLog.details.borrower_name ? 'المستعير / الحساب المعني:' : 'العنصر / الهدف المعني:'}
+                  </span>
                   <div className="font-black text-slate-800 dark:text-white text-sm">
-                    {selectedLog.details.borrower_name || 'غير محدد في هذه العملية'}
+                    {selectedLog.details.borrower_name || selectedLog.target_title || 'غير محدد في هذه العملية'}
                   </div>
                   {selectedLog.details.borrower_role && (
                     <div className="text-xs text-sky-700 dark:text-sky-300 font-semibold">الصفة: {selectedLog.details.borrower_role}</div>
@@ -985,18 +1229,66 @@ export const AuditLogsModule: React.FC<AuditLogsModuleProps> = ({ currentUser })
                   )}
                 </div>
 
-                {/* Book Details */}
-                <div className="bg-slate-50 dark:bg-slate-800/70 p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-700/70 space-y-1 sm:col-span-2">
-                  <span className="text-[11px] font-bold text-slate-400 block">الكتاب المعني:</span>
-                  <div className="font-black text-slate-800 dark:text-white text-sm">
-                    {selectedLog.details.book_title || '—'}
+                {/* Book Details (only when relevant) */}
+                {(selectedLog.details.book_title || selectedLog.details.book_barcode) && (
+                  <div className="bg-slate-50 dark:bg-slate-800/70 p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-700/70 space-y-1 sm:col-span-2">
+                    <span className="text-[11px] font-bold text-slate-400 block">الكتاب المعني:</span>
+                    <div className="font-black text-slate-800 dark:text-white text-sm">
+                      {selectedLog.details.book_title || '—'}
+                    </div>
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 pt-1 text-xs text-slate-600 dark:text-slate-300">
+                      <div>الباركود: <strong className="font-mono">{selectedLog.details.book_barcode || '—'}</strong></div>
+                      <div>موقع الرف: <strong>{selectedLog.details.book_shelf || '—'}</strong></div>
+                      <div>القسم: <strong>{selectedLog.details.book_category || '—'}</strong></div>
+                    </div>
                   </div>
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 pt-1 text-xs text-slate-600 dark:text-slate-300">
-                    <div>الباركود: <strong className="font-mono">{selectedLog.details.book_barcode || '—'}</strong></div>
-                    <div>موقع الرف: <strong>{selectedLog.details.book_shelf || '—'}</strong></div>
-                    <div>القسم: <strong>{selectedLog.details.book_category || '—'}</strong></div>
+                )}
+
+                {/* Extra Changes / Magazine / Security Metadata */}
+                {selectedLog.details.extra && Object.keys(selectedLog.details.extra).length > 0 && (
+                  <div className="bg-slate-50 dark:bg-slate-800/70 p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-700/70 space-y-2 sm:col-span-2">
+                    <span className="text-[11px] font-bold text-slate-400 block">تفاصيل التغييرات والبيانات الإضافية:</span>
+                    <div className="flex flex-wrap gap-1.5 text-xs">
+                      {Array.isArray(selectedLog.details.extra.changed_fields) &&
+                        selectedLog.details.extra.changed_fields.map((f: string, idx: number) => (
+                          <span key={`cf-${idx}`} className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-2.5 py-1 rounded-lg font-semibold text-slate-700 dark:text-slate-200">
+                            {f}
+                          </span>
+                        ))}
+                      {Array.isArray(selectedLog.details.extra.changed_labels) &&
+                        selectedLog.details.extra.changed_labels.map((l: string, idx: number) => (
+                          <span key={`cl-${idx}`} className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-2.5 py-1 rounded-lg font-semibold text-slate-700 dark:text-slate-200">
+                            {l}
+                          </span>
+                        ))}
+                      {selectedLog.details.extra.issue_number && (
+                        <span className="bg-blue-50 dark:bg-blue-900/30 border border-blue-200 dark:border-blue-800 px-2.5 py-1 rounded-lg font-bold text-blue-800 dark:text-blue-300">
+                          الإصدار: {selectedLog.details.extra.issue_number}
+                        </span>
+                      )}
+                      {selectedLog.details.extra.issue_date && (
+                        <span className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-2.5 py-1 rounded-lg font-semibold text-slate-700 dark:text-slate-200">
+                          تاريخ الإصدار: {selectedLog.details.extra.issue_date}
+                        </span>
+                      )}
+                      {selectedLog.details.extra.hijri_date && (
+                        <span className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-2.5 py-1 rounded-lg font-semibold text-slate-700 dark:text-slate-200">
+                          الهجري: {selectedLog.details.extra.hijri_date}
+                        </span>
+                      )}
+                      {selectedLog.details.extra.avatar_action && (
+                        <span className="bg-fuchsia-50 dark:bg-fuchsia-900/30 border border-fuchsia-200 dark:border-fuchsia-800 px-2.5 py-1 rounded-lg font-bold text-fuchsia-800 dark:text-fuchsia-300">
+                          إجراء الصورة: {selectedLog.details.extra.avatar_action === 'removed' ? 'إزالة الصورة' : selectedLog.details.extra.avatar_action === 'added' ? 'إضافة صورة' : 'تحديث الصورة'}
+                        </span>
+                      )}
+                      {selectedLog.details.extra.device_id && (
+                        <span className="bg-amber-50 dark:bg-amber-900/30 border border-amber-200 dark:border-amber-800 px-2.5 py-1 rounded-lg font-mono font-bold text-amber-800 dark:text-amber-300">
+                          معرف الجهاز: {selectedLog.details.extra.device_id}
+                        </span>
+                      )}
+                    </div>
                   </div>
-                </div>
+                )}
 
                 {/* Timeline info */}
                 {(selectedLog.details.request_created_at || selectedLog.details.request_approved_at || selectedLog.details.due_date) && (

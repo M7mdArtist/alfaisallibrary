@@ -963,6 +963,30 @@ export async function routeLogToBotChannel(
           : action === 'category_updated'
           ? '🏷️ تعديل تصنيف'
           : '🗑️ حذف تصنيف';
+    } else if (action.startsWith('magazine_')) {
+      targetChannelId = channels.books || channels.system || '';
+      embedColor =
+        action === 'magazine_deleted'
+          ? 0xef4444
+          : action === 'magazine_featured'
+          ? 0xf59e0b
+          : action === 'magazine_downloaded'
+          ? 0x0ea5e9
+          : 0x2563eb;
+      channelTitle =
+        action === 'magazine_uploaded'
+          ? '📰 نشر إصدار مجلة الفيصل'
+          : action === 'magazine_updated'
+          ? '✏️ تعديل إصدار مجلة الفيصل'
+          : action === 'magazine_featured'
+          ? '⭐ تمييز إصدار مجلة الفيصل'
+          : action === 'magazine_deleted'
+          ? '🗑️ حذف إصدار مجلة الفيصل'
+          : '📥 تحميل إصدار مجلة الفيصل (PDF)';
+    } else if (action === 'book_saved_toggled') {
+      targetChannelId = channels.books || '';
+      embedColor = 0xec4899;
+      channelTitle = '🔖 تحديث المفضلة / القراءة لاحقاً';
     } else if (action.startsWith('book_') || action.startsWith('catalog_') || action === 'books_bulk_imported') {
       targetChannelId = channels.books || '';
       embedColor = action === 'book_deleted' ? 0xef4444 : action === 'books_bulk_imported' ? 0x4f46e5 : 0x06b6d4;
@@ -976,6 +1000,7 @@ export async function routeLogToBotChannel(
           : '📥 استيراد كتب جماعي';
     } else if (
       action === 'user_login' ||
+      action === 'kiosk_device_changed' ||
       details?.extra?.securityEvent ||
       String(log.target_title || '').toLowerCase().includes('kiosk') ||
       String(details.summary || '').includes('فك قفل')
@@ -985,18 +1010,35 @@ export async function routeLogToBotChannel(
       channelTitle =
         action === 'user_login'
           ? '🔐 تسجيل دخول إلى النظام'
+          : action === 'kiosk_device_changed'
+          ? '🖥️ إدارة جهاز البحث الآلي (Kiosk)'
           : '🛡️ تنبيه أمان وحساب';
     } else if (action.startsWith('user_') || action.startsWith('patron_')) {
       targetChannelId = channels.patrons || '';
-      embedColor = action === 'user_deleted' ? 0xef4444 : action === 'user_status_changed' ? 0xf97316 : 0x8b5cf6;
+      embedColor =
+        action === 'user_deleted'
+          ? 0xef4444
+          : action === 'user_status_changed'
+          ? 0xf97316
+          : action === 'user_avatar_updated'
+          ? 0x06b6d4
+          : 0x8b5cf6;
       channelTitle =
         action === 'user_created'
           ? '👤 تسجيل مستعير / مستخدم جديد'
+          : action === 'user_avatar_updated'
+          ? '🖼️ تحديث الصورة الشخصية للحساب'
+          : action === 'user_profile_updated'
+          ? '🪪 تحديث بيانات الحساب الشخصي'
           : action === 'user_deleted'
           ? '🗑️ حذف حساب مستخدم'
           : action === 'user_status_changed'
           ? '🔒 تغيير حالة حساب'
           : '👥 تحديث بيانات مستخدم';
+    } else if (action === 'backup_exported') {
+      targetChannelId = channels.backups || channels.system || '';
+      embedColor = 0x10b981;
+      channelTitle = '💾 تصدير نسخة احتياطية للنظام';
     } else if (action === 'settings_updated') {
       const targetTitle = String(log.target_title || '');
       if (targetTitle.includes('Backup') || String(details.summary || '').includes('نسخة احتياطية')) {

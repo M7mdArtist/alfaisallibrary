@@ -1,5 +1,7 @@
 import express from 'express';
+import fs from 'fs';
 import path from 'path';
+import multer from 'multer';
 import bcrypt from 'bcryptjs';
 import dotenv from 'dotenv';
 import { createServer as createViteServer } from 'vite';
@@ -226,10 +228,38 @@ async function startServer() {
       }
 
       if (user.status === 'suspended') {
+        db.addLog({
+          action_type: 'user_login',
+          actor_id: user.id,
+          actor_name: user.full_name,
+          actor_role: user.role,
+          actor_identifier: user.username,
+          target_type: 'user',
+          target_id: user.id,
+          target_title: user.full_name,
+          details: {
+            summary: `محاولة تسجيل دخول مرفوضة لحساب موقوف: ${user.full_name} (${user.username}).`,
+            extra: { securityEvent: 'login_blocked_suspended' }
+          }
+        }).catch(() => {});
         return res.status(403).json({ error: 'الحساب موقوف حاليًا الرجاء مراجعة مسؤول المكتبة' });
       }
 
       if (user.login_enabled === false) {
+        db.addLog({
+          action_type: 'user_login',
+          actor_id: user.id,
+          actor_name: user.full_name,
+          actor_role: user.role,
+          actor_identifier: user.username,
+          target_type: 'user',
+          target_id: user.id,
+          target_title: user.full_name,
+          details: {
+            summary: `محاولة تسجيل دخول لحساب غير مفعّل للدخول: ${user.full_name} (${user.username}).`,
+            extra: { securityEvent: 'login_blocked_disabled' }
+          }
+        }).catch(() => {});
         return res.status(403).json({
           error: 'حسابك غير مفعّل لتسجيل الدخول حالياً. يرجى مراجعة إدارة المكتبة لتحديد بيانات الدخول من قائمة تنظيم حسابات الطلبة.'
         });
@@ -237,6 +267,20 @@ async function startServer() {
 
       const isMatch = await bcrypt.compare(password, user.password_hash);
       if (!isMatch) {
+        db.addLog({
+          action_type: 'user_login',
+          actor_id: user.id,
+          actor_name: user.full_name,
+          actor_role: user.role,
+          actor_identifier: user.username,
+          target_type: 'user',
+          target_id: user.id,
+          target_title: user.full_name,
+          details: {
+            summary: `محاولة تسجيل دخول فاشلة (كلمة مرور غير صحيحة) لحساب: ${user.full_name} (${user.username}).`,
+            extra: { securityEvent: 'login_failed_password' }
+          }
+        }).catch(() => {});
         return res.status(401).json({ error: 'اسم المستخدم أو كلمة المرور غير صحيحة' });
       }
 
@@ -769,6 +813,29 @@ async function startServer() {
       }
 
       const result = await db.toggleUserSavedBook(userId, bookId, listType);
+      const listLabel = listType === 'favorite' ? 'المفضلة' : 'قائمة القراءة لاحقاً';
+      db.addLog({
+        action_type: 'book_saved_toggled',
+        actor_id: user.id,
+        actor_name: user.full_name,
+        actor_role: user.role,
+        actor_identifier: user.username,
+        target_type: 'book',
+        target_id: book.id,
+        target_title: book.title,
+        details: {
+          book_title: book.title,
+          book_barcode: book.barcode,
+          summary: result.saved
+            ? `أضاف "${user.full_name}" كتاب "${book.title}" إلى ${listLabel}.`
+            : `أزال "${user.full_name}" كتاب "${book.title}" من ${listLabel}.`,
+          extra: {
+            list_type: listType,
+            saved: result.saved,
+          },
+        },
+      }).catch(() => {});
+
       res.json({
         success: true,
         saved: result.saved,
@@ -1170,6 +1237,23 @@ async function startServer() {
         `kiosk_device_id=${encodeURIComponent(kiosk.device_id)}; Path=/; Max-Age=315360000; SameSite=Lax`
       );
 
+      db.addLog({
+        action_type: 'kiosk_device_changed',
+        actor_id: kiosk.user_id,
+        actor_name: kiosk.user_full_name,
+        actor_role: 'search_only',
+        target_type: 'system',
+        target_id: kiosk.device_id,
+        target_title: 'تفعيل جهاز بحث آلي (Kiosk)',
+        details: {
+          summary: `تم قفل وتفعيل جهاز بحث آلي لحساب "${kiosk.user_full_name}" (Device ID: ${kiosk.device_id} · IP: ${clientIp || '—'}).`,
+          extra: {
+            securityEvent: 'kiosk_activated',
+            device_id: kiosk.device_id,
+          },
+        },
+      }).catch(() => {});
+
       res.json({
         success: true,
         message: 'تم قفل هذا الجهاز بنجاح كجهاز بحث مخصص ومستمر',
@@ -1205,15 +1289,16 @@ async function startServer() {
       res.setHeader('Set-Cookie', 'kiosk_device_id=; Path=/; Max-Age=0; SameSite=Lax');
 
       db.addLog({
-        action_type: 'settings_updated',
+        action_type: 'kiosk_device_changed',
         actor_id: supervisor.id,
         actor_name: supervisor.full_name,
         actor_role: supervisor.role,
         target_type: 'system',
-        target_title: 'Kiosk Unlock',
+        target_id: deviceId ? String(deviceId) : undefined,
+        target_title: 'فك قفل جهاز بحث آلي (Kiosk Unlock)',
         details: {
           summary: `قام (${supervisor.full_name}) بفك قفل وتسجيل الخروج من جهاز البحث الآلي (Device ID: ${deviceId || 'N/A'}, IP: ${clientIp}).`,
-          extra: { securityEvent: 'kiosk_unlocked' }
+          extra: { securityEvent: 'kiosk_unlocked', device_id: deviceId || 'N/A' }
         },
       }).catch(() => {});
 
@@ -1229,13 +1314,28 @@ async function startServer() {
   // 4. Remote Kiosk Device Deactivation (For supervisor in PatronsModule)
   app.post('/api/kiosk/deactivate-remote', async (req, res) => {
     try {
-      const callerRole = (req.headers['x-caller-role'] as string) || '';
-      if (callerRole !== 'admin' && callerRole !== 'manager' && callerRole !== 'librarian') {
+      const caller = getCaller(req);
+      if (caller.role !== 'admin' && caller.role !== 'manager' && caller.role !== 'librarian') {
         return res.status(403).json({ error: 'غير مصرح: الكادر الإداري فقط يملك هذه الصلاحية.' });
       }
 
       const { deviceId, ip } = req.body;
       const ok = await db.deactivateKioskDevice(deviceId, ip);
+      if (ok) {
+        db.addLog({
+          action_type: 'kiosk_device_changed',
+          actor_id: caller.id,
+          actor_name: caller.name,
+          actor_role: caller.role,
+          target_type: 'system',
+          target_id: deviceId ? String(deviceId) : undefined,
+          target_title: 'إلغاء قفل جهاز بحث آلي عن بُعد',
+          details: {
+            summary: `قام (${caller.name}) بإلغاء قفل جهاز البحث الآلي عن بُعد (Device ID: ${deviceId || 'N/A'}${ip ? ` · IP: ${ip}` : ''}).`,
+            extra: { securityEvent: 'kiosk_deactivated_remote', device_id: deviceId || 'N/A' },
+          },
+        }).catch(() => {});
+      }
       res.json({ success: ok, message: 'تم إلغاء قفل جهاز البحث بنجاح.' });
     } catch (err: any) {
       res.status(500).json({ error: err.message });
@@ -1364,6 +1464,26 @@ async function startServer() {
           return res.status(400).json({ error: 'تنسيق إعدادات الخطوط غير صالح.' });
         }
       }
+
+      if ('magazines_enabled' in payload) {
+        payload.magazines_enabled =
+          payload.magazines_enabled === false || payload.magazines_enabled === 'false' ? 'false' : 'true';
+      }
+
+      if ('magazines_upload_roles' in payload) {
+        const rawRoles = Array.isArray(payload.magazines_upload_roles)
+          ? payload.magazines_upload_roles
+          : String(payload.magazines_upload_roles || '').split(',');
+        const allowedSet = new Set<string>(['admin']);
+        for (const r of rawRoles) {
+          const cleaned = String(r).trim();
+          if (cleaned === 'manager' || cleaned === 'librarian') {
+            allowedSet.add(cleaned);
+          }
+        }
+        payload.magazines_upload_roles = Array.from(allowedSet).join(',');
+      }
+
       const updated = await db.updateSettings(payload, caller, { skipLog: silentLog });
       if ('discord_bot_token' in payload) {
         syncDiscordGateway(updated.discord_bot_token);
@@ -1422,6 +1542,23 @@ async function startServer() {
       res.setHeader('Content-Type', 'application/json; charset=utf-8');
       if (req.query.download === '1' || req.query.download === 'true') {
         res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+        db.addLog({
+          action_type: 'backup_exported',
+          actor_id: caller.id,
+          actor_name: caller.name || 'المشرف العام',
+          actor_role: 'admin',
+          target_type: 'system',
+          target_title: filename,
+          details: {
+            summary: `تم تصدير وتنزيل نسخة احتياطية كاملة للنظام (${filename}) بواسطة (${caller.name || 'المشرف العام'}) — الكتب: ${books.length}، المستعيرون: ${patrons.length}، الإعارات: ${loans.length}.`,
+            extra: {
+              filename,
+              books_count: books.length,
+              patrons_count: patrons.length,
+              loans_count: loans.length,
+            },
+          },
+        }).catch(() => {});
       }
       res.json(backupData);
     } catch (err: any) {
@@ -1819,11 +1956,20 @@ async function startServer() {
         return res.status(400).json({ error: avatarCheck.error || 'صورة الملف الشخصي غير صالحة' });
       }
 
+      const actorUser = verifiedToken.userId === targetId
+        ? user
+        : (await db.getUserById(verifiedToken.userId)) || user;
+
       const updateResult = await db.updatePatron(
         targetId,
         { avatar_url: avatarCheck.value },
         verifiedToken.role,
-        { id: user.id, name: user.full_name, role: verifiedToken.role }
+        {
+          id: actorUser.id,
+          name: actorUser.full_name,
+          role: verifiedToken.role,
+          selfService: verifiedToken.userId === targetId,
+        }
       );
       if (!updateResult.success) {
         return res.status(400).json({ error: updateResult.error || 'تعذر حفظ الصورة الشخصية' });
@@ -1887,10 +2033,15 @@ async function startServer() {
         updatePayload.avatar_url = avatarCheck.value;
       }
 
+      const actorUser = verifiedToken.userId === targetId
+        ? user
+        : (await db.getUserById(verifiedToken.userId)) || user;
+
       const updateResult = await db.updatePatron(targetId, updatePayload, verifiedToken.role, {
-        id: user.id,
-        name: user.full_name,
+        id: actorUser.id,
+        name: actorUser.full_name,
         role: verifiedToken.role,
+        selfService: verifiedToken.userId === targetId,
       });
 
       if (!updateResult.success) {
@@ -1903,6 +2054,436 @@ async function startServer() {
       }
       const { password_hash, ...safeUser } = updatedUser;
       res.json({ success: true, message: 'تم تحديث بياناتك بنجاح!', user: safeUser });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // ============================================================================
+  // Al-Faisal Weekly Magazine (مجلة الفيصل الأسبوعية) — Secure PDF Upload & Stream
+  // ============================================================================
+  const MAGAZINES_UPLOAD_DIR = path.resolve(process.cwd(), 'uploads', 'magazines');
+  fs.mkdirSync(MAGAZINES_UPLOAD_DIR, { recursive: true });
+  const MAX_MAGAZINE_PDF_BYTES = 250 * 1024 * 1024; // 250 MB
+
+  const uploadMagazinePdf = multer({
+    storage: multer.diskStorage({
+      destination: (_req, _file, cb) => {
+        fs.mkdirSync(MAGAZINES_UPLOAD_DIR, { recursive: true });
+        cb(null, MAGAZINES_UPLOAD_DIR);
+      },
+      filename: (_req, _file, cb) => {
+        cb(null, `${crypto.randomUUID()}.pdf`);
+      },
+    }),
+    limits: { fileSize: MAX_MAGAZINE_PDF_BYTES },
+    fileFilter: (_req, file, cb) => {
+      const mimeOk = file.mimetype === 'application/pdf' || file.mimetype === 'application/x-pdf';
+      const extOk = file.originalname.toLowerCase().endsWith('.pdf');
+      if (mimeOk || extOk) {
+        cb(null, true);
+      } else {
+        cb(new Error('يُسمح برفع ملفات PDF فقط'));
+      }
+    },
+  });
+
+  const toPublicMagazine = (m: any) => {
+    const { stored_file_name, ...rest } = m || {};
+    return rest;
+  };
+
+  const resolveSafeMagazineFilePath = (storedFileName: string): string | null => {
+    if (!storedFileName) return null;
+    const baseName = path.basename(storedFileName);
+    if (!baseName || baseName !== storedFileName) return null;
+    const resolved = path.resolve(MAGAZINES_UPLOAD_DIR, baseName);
+    if (!resolved.startsWith(MAGAZINES_UPLOAD_DIR + path.sep)) return null;
+    return resolved;
+  };
+
+  const computeHijriFromGregorian = (dateStr: string): string => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return '';
+    try {
+      const dt = new Date(`${dateStr}T12:00:00`);
+      if (Number.isNaN(dt.getTime())) return '';
+      return new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura-nu-latn', {
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+      }).format(dt);
+    } catch {
+      return '';
+    }
+  };
+
+  const verifyMagazineStaffPermission = async (req: express.Request) => {
+    const authHeader = req.headers['authorization'] as string;
+    const tokenFromHeader =
+      authHeader && authHeader.startsWith('Bearer ')
+        ? authHeader.substring(7)
+        : (req.headers['x-auth-token'] as string);
+    const verifiedToken = verifySecureAuthToken(tokenFromHeader);
+    if (!verifiedToken) {
+      return { ok: false as const, status: 401, error: 'يرجى تسجيل الدخول بحساب إداري مفوض لإدارة المجلة' };
+    }
+    const liveUser = await db.getUserById(verifiedToken.userId);
+    if (!liveUser || liveUser.status === 'suspended') {
+      return { ok: false as const, status: 403, error: 'الحساب غير نشط أو غير مصرح له' };
+    }
+    const allowedRoles = await db.getMagazineUploadRoles();
+    if (!allowedRoles.includes(liveUser.role)) {
+      return {
+        ok: false as const,
+        status: 403,
+        error: 'عذراً، رتبتك الحالية غير مخولة برفع أو تعديل إصدارات مجلة الفيصل حسب إعدادات المشرف العام.',
+      };
+    }
+    return {
+      ok: true as const,
+      user: liveUser,
+      allowedRoles,
+    };
+  };
+
+  // List magazines (Public when enabled; management scope allowed for authorized staff)
+  app.get('/api/magazines', async (req, res) => {
+    try {
+      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+      const enabled = await db.isMagazinesEnabled();
+      const uploadRoles = await db.getMagazineUploadRoles();
+      const scope = String(req.query?.scope || '');
+
+      if (scope === 'manage') {
+        const perm = await verifyMagazineStaffPermission(req);
+        if (!perm.ok) {
+          return res.status(perm.status).json({ error: perm.error });
+        }
+        const list = await db.getMagazines();
+        return res.json({
+          enabled,
+          uploadRoles,
+          magazines: list.map(toPublicMagazine),
+        });
+      }
+
+      if (!enabled) {
+        return res.status(403).json({
+          enabled: false,
+          error: 'قسم مجلة الفيصل الأسبوعية معطّل حالياً.',
+          magazines: [],
+        });
+      }
+
+      const list = await db.getMagazines();
+      return res.json({
+        enabled: true,
+        magazines: list.map(toPublicMagazine),
+      });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // Stream / Download magazine PDF safely
+  app.get('/api/magazines/:id/pdf', async (req, res) => {
+    try {
+      const id = Number(req.params.id);
+      if (!Number.isInteger(id) || id <= 0) {
+        return res.status(400).json({ error: 'معرف الإصدار غير صالح' });
+      }
+
+      const enabled = await db.isMagazinesEnabled();
+      const isStaffPreview = req.query?.preview === '1';
+      if (!enabled) {
+        if (isStaffPreview) {
+          const perm = await verifyMagazineStaffPermission(req);
+          if (!perm.ok) {
+            return res.status(403).json({ error: 'قسم مجلة الفيصل معطّل حالياً.' });
+          }
+        } else {
+          return res.status(403).json({ error: 'قسم مجلة الفيصل الأسبوعية معطّل حالياً ولا يمكن الوصول إلى هذا الرابط.' });
+        }
+      }
+
+      const issue = await db.getMagazineById(id);
+      if (!issue) {
+        return res.status(404).json({ error: 'لم يتم العثور على هذا الإصدار' });
+      }
+
+      const safePath = resolveSafeMagazineFilePath(issue.stored_file_name);
+      if (!safePath || !fs.existsSync(safePath)) {
+        return res.status(404).json({ error: 'ملف PDF غير موجود على الخادم' });
+      }
+
+      const isDownload = req.query?.download === '1';
+      const cleanName = (issue.file_name || `alfaisal-issue-${issue.issue_number || issue.id}.pdf`).replace(/[\r\n"]/g, '_');
+      const fallbackAsciiName = `alfaisal-magazine-${issue.id}.pdf`;
+
+      if (isDownload && !req.headers.range) {
+        const authHeader = req.headers['authorization'] as string;
+        const tokenFromHeader =
+          authHeader && authHeader.startsWith('Bearer ')
+            ? authHeader.substring(7)
+            : (req.headers['x-auth-token'] as string);
+        const verifiedDownloader = verifySecureAuthToken(tokenFromHeader);
+        const downloader = verifiedDownloader ? await db.getUserById(verifiedDownloader.userId) : null;
+        const downloaderName = downloader?.full_name || 'زائر / قارئ المجلة';
+        const downloaderRole = downloader?.role || 'system';
+        db.addLog({
+          action_type: 'magazine_downloaded',
+          actor_id: downloader?.id,
+          actor_name: downloaderName,
+          actor_role: downloaderRole,
+          target_type: 'magazine',
+          target_id: issue.id,
+          target_title: issue.title,
+          details: {
+            summary: `تم تحميل ملف PDF لإصدار مجلة الفيصل "${issue.title}" (الإصدار ${issue.issue_number}) بواسطة (${downloaderName}).`,
+            extra: {
+              issue_number: issue.issue_number,
+              issue_date: issue.issue_date,
+              file_name: cleanName,
+              is_staff_preview: isStaffPreview,
+            },
+          },
+        }).catch(() => {});
+      }
+
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader('Cache-Control', 'private, max-age=300');
+      res.setHeader(
+        'Content-Disposition',
+        `${isDownload ? 'attachment' : 'inline'}; filename="${fallbackAsciiName}"; filename*=UTF-8''${encodeURIComponent(cleanName)}`
+      );
+
+      const stream = fs.createReadStream(safePath);
+      stream.on('error', () => {
+        if (!res.headersSent) {
+          res.status(500).json({ error: 'تعذر قراءة ملف المجلة' });
+        }
+      });
+      stream.pipe(res);
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // Upload a new Magazine PDF issue (Authorized staff roles selected by Super Admin)
+  app.post('/api/magazines', async (req, res) => {
+    try {
+      const perm = await verifyMagazineStaffPermission(req);
+      if (!perm.ok) {
+        return res.status(perm.status).json({ error: perm.error });
+      }
+
+      uploadMagazinePdf.single('pdf')(req, res, async (uploadErr: any) => {
+        const uploadedPath = req.file?.path;
+        const cleanupUploadedFile = () => {
+          if (uploadedPath) {
+            fs.promises.unlink(uploadedPath).catch(() => {});
+          }
+        };
+
+        if (uploadErr) {
+          cleanupUploadedFile();
+          const msg =
+            uploadErr.code === 'LIMIT_FILE_SIZE'
+              ? 'حجم ملف PDF يتجاوز الحد الأقصى المسموح به (250 ميجابايت).'
+              : uploadErr.message || 'تعذر رفع ملف PDF';
+          return res.status(400).json({ error: msg });
+        }
+
+        try {
+          const file = req.file;
+          if (!file || !file.path || file.size < 5) {
+            cleanupUploadedFile();
+            return res.status(400).json({ error: 'يرجى إرفاق ملف PDF صالح للمجلة.' });
+          }
+
+          // Strict PDF magic bytes verification (%PDF-)
+          const fh = await fs.promises.open(file.path, 'r');
+          const magicBuf = Buffer.alloc(5);
+          try {
+            await fh.read(magicBuf, 0, 5, 0);
+          } finally {
+            await fh.close();
+          }
+          if (magicBuf.toString('ascii') !== '%PDF-') {
+            cleanupUploadedFile();
+            return res.status(400).json({ error: 'الملف المرفق ليس بصيغة PDF حقيقية صالحة.' });
+          }
+
+          const title = String(req.body?.title || '').trim();
+          const issueNumber = String(req.body?.issue_number || '').trim();
+          const issueDate = String(req.body?.issue_date || '').trim();
+          let hijriDate = String(req.body?.hijri_date || '').trim();
+          const topic = String(req.body?.topic || '').trim();
+          const summary = String(req.body?.summary || '').trim();
+          const isFeatured = req.body?.is_featured === 'true' || req.body?.is_featured === true || req.body?.is_featured === '1';
+
+          if (!title) {
+            cleanupUploadedFile();
+            return res.status(400).json({ error: 'يرجى إدخال عنوان إصدار المجلة.' });
+          }
+          if (!issueNumber) {
+            cleanupUploadedFile();
+            return res.status(400).json({ error: 'يرجى إدخال رقم الإصدار.' });
+          }
+          if (!/^\d{4}-\d{2}-\d{2}$/.test(issueDate)) {
+            cleanupUploadedFile();
+            return res.status(400).json({ error: 'يرجى تحديد تاريخ الإصدار بصيغة صحيحة (YYYY-MM-DD).' });
+          }
+          if (!hijriDate) {
+            hijriDate = computeHijriFromGregorian(issueDate);
+          }
+
+          let decodedOriginalName = file.originalname || `issue-${issueNumber}.pdf`;
+          try {
+            // Handle UTF-8 filename encoding from multipart headers cleanly
+            const maybeUtf8 = Buffer.from(decodedOriginalName, 'latin1').toString('utf8');
+            if (/[\u0600-\u06FF]/.test(maybeUtf8)) {
+              decodedOriginalName = maybeUtf8;
+            }
+          } catch {}
+          decodedOriginalName = decodedOriginalName.replace(/[\\/:*?"<>|\r\n]/g, '_').slice(0, 180);
+          if (!decodedOriginalName.toLowerCase().endsWith('.pdf')) {
+            decodedOriginalName += '.pdf';
+          }
+
+          const storedFileName = path.basename(file.path);
+
+          try {
+            const created = await db.createMagazine(
+              {
+                title: title.slice(0, 240),
+                issue_number: issueNumber.slice(0, 60),
+                issue_date: issueDate,
+                hijri_date: hijriDate.slice(0, 80),
+                topic: topic.slice(0, 150),
+                summary: summary.slice(0, 2000),
+                file_name: decodedOriginalName,
+                stored_file_name: storedFileName,
+                file_size: file.size,
+                is_featured: isFeatured,
+              },
+              {
+                id: perm.user.id,
+                name: perm.user.full_name || perm.user.username,
+                role: perm.user.role,
+              }
+            );
+
+            return res.status(201).json({
+              success: true,
+              message: 'تم رفع إصدار مجلة الفيصل ونشر بياناته بنجاح!',
+              magazine: toPublicMagazine(created),
+            });
+          } catch (dbErr) {
+            cleanupUploadedFile();
+            throw dbErr;
+          }
+        } catch (err: any) {
+          cleanupUploadedFile();
+          res.status(500).json({ error: err.message || 'حدث خطأ أثناء رفع الإصدار' });
+        }
+      });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message || 'حدث خطأ أثناء رفع الإصدار' });
+    }
+  });
+
+  // Update Magazine Issue Metadata
+  app.put('/api/magazines/:id', async (req, res) => {
+    try {
+      const perm = await verifyMagazineStaffPermission(req);
+      if (!perm.ok) {
+        return res.status(perm.status).json({ error: perm.error });
+      }
+
+      const id = Number(req.params.id);
+      if (!Number.isInteger(id) || id <= 0) {
+        return res.status(400).json({ error: 'معرف الإصدار غير صالح' });
+      }
+
+      const updates: Record<string, any> = {};
+      if (req.body?.title !== undefined) {
+        const title = String(req.body.title).trim();
+        if (!title) return res.status(400).json({ error: 'عنوان الإصدار مطلوب' });
+        updates.title = title.slice(0, 240);
+      }
+      if (req.body?.issue_number !== undefined) {
+        const num = String(req.body.issue_number).trim();
+        if (!num) return res.status(400).json({ error: 'رقم الإصدار مطلوب' });
+        updates.issue_number = num.slice(0, 60);
+      }
+      if (req.body?.issue_date !== undefined) {
+        const dt = String(req.body.issue_date).trim();
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(dt)) {
+          return res.status(400).json({ error: 'صيغة تاريخ الإصدار غير صحيحة' });
+        }
+        updates.issue_date = dt;
+      }
+      if (req.body?.hijri_date !== undefined) {
+        const h = String(req.body.hijri_date).trim().slice(0, 80);
+        updates.hijri_date = h || (updates.issue_date ? computeHijriFromGregorian(updates.issue_date) : '');
+      } else if (updates.issue_date) {
+        updates.hijri_date = computeHijriFromGregorian(updates.issue_date);
+      }
+      if (req.body?.topic !== undefined) updates.topic = String(req.body.topic).trim().slice(0, 150);
+      if (req.body?.summary !== undefined) updates.summary = String(req.body.summary).trim().slice(0, 2000);
+      if (req.body?.is_featured !== undefined) updates.is_featured = Boolean(req.body.is_featured);
+
+      const updated = await db.updateMagazine(id, updates, {
+        id: perm.user.id,
+        name: perm.user.full_name || perm.user.username,
+        role: perm.user.role,
+      });
+
+      if (!updated) {
+        return res.status(404).json({ error: 'لم يتم العثور على الإصدار المطلوب' });
+      }
+
+      res.json({
+        success: true,
+        message: 'تم تحديث بيانات الإصدار بنجاح!',
+        magazine: toPublicMagazine(updated),
+      });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // Delete Magazine Issue & Stored PDF
+  app.delete('/api/magazines/:id', async (req, res) => {
+    try {
+      const perm = await verifyMagazineStaffPermission(req);
+      if (!perm.ok) {
+        return res.status(perm.status).json({ error: perm.error });
+      }
+
+      const id = Number(req.params.id);
+      if (!Number.isInteger(id) || id <= 0) {
+        return res.status(400).json({ error: 'معرف الإصدار غير صالح' });
+      }
+
+      const result = await db.deleteMagazine(id, {
+        id: perm.user.id,
+        name: perm.user.full_name || perm.user.username,
+        role: perm.user.role,
+      });
+
+      if (!result.success || !result.deleted) {
+        return res.status(404).json({ error: 'لم يتم العثور على الإصدار المطلوب' });
+      }
+
+      const safePath = resolveSafeMagazineFilePath(result.deleted.stored_file_name);
+      if (safePath && fs.existsSync(safePath)) {
+        fs.promises.unlink(safePath).catch(() => {});
+      }
+
+      res.json({ success: true, message: 'تم حذف الإصدار وملفه بنجاح.' });
     } catch (err: any) {
       res.status(500).json({ error: err.message });
     }

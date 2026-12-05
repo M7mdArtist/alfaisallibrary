@@ -121,15 +121,43 @@ export type DBLogActionType =
   | 'book_updated'             // تعديل بيانات كتاب
   | 'book_deleted'             // حذف كتاب من الفهرس
   | 'books_bulk_imported'      // استيراد كتب جماعي من قوقل شيت
+  | 'book_saved_toggled'       // حفظ أو إزالة كتاب في المفضلة / القراءة لاحقاً
   | 'user_created'             // تسجيل مستخدم/طالب جديد
   | 'user_updated'             // تعديل بيانات مستخدم
+  | 'user_profile_updated'     // تعديل بيانات الحساب الشخصي
+  | 'user_avatar_updated'      // تحديث أو حذف الصورة الشخصية للحساب
   | 'user_status_changed'      // تجميد / تنشيط حساب مستخدم
   | 'user_deleted'             // حذف حساب مستخدم
   | 'category_created'         // إنشاء تصنيف/قسم جديد
   | 'category_updated'         // تعديل بيانات تصنيف/قسم
   | 'category_deleted'         // حذف تصنيف/قسم
   | 'settings_updated'         // تعديل قواعد وإعدادات النظام
+  | 'kiosk_device_changed'     // تفعيل أو فك قفل جهاز بحث آلي
+  | 'backup_exported'          // تصدير نسخة احتياطية للنظام
+  | 'magazine_uploaded'        // رفع إصدار جديد من مجلة الفيصل
+  | 'magazine_updated'         // تعديل بيانات إصدار من مجلة الفيصل
+  | 'magazine_featured'        // تمييز أو إلغاء تمييز إصدار مجلة الفيصل
+  | 'magazine_deleted'         // حذف إصدار من مجلة الفيصل
+  | 'magazine_downloaded'      // تحميل ملف PDF لإصدار مجلة الفيصل
   | 'user_login';              // تسجيل دخول إلى النظام
+
+export interface DBMagazineIssue {
+  id: number;
+  title: string;
+  issue_number: string;
+  issue_date: string;
+  hijri_date?: string;
+  topic?: string;
+  summary?: string;
+  file_name: string;
+  stored_file_name: string;
+  file_size: number;
+  is_featured: boolean;
+  uploaded_by?: string;
+  uploaded_by_id?: number;
+  created_at: string;
+  updated_at?: string;
+}
 
 export interface DBLog {
   id: string;
@@ -139,7 +167,7 @@ export interface DBLog {
   actor_name: string;
   actor_role: 'admin' | 'manager' | 'librarian' | 'student' | 'teacher' | 'search_only' | 'system';
   actor_identifier?: string;
-  target_type?: 'circulation' | 'request' | 'book' | 'user' | 'category' | 'system';
+  target_type?: 'circulation' | 'request' | 'book' | 'user' | 'category' | 'system' | 'magazine';
   target_id?: string | number;
   target_title?: string;
   details: {
@@ -200,6 +228,7 @@ class DatabaseManager {
   private localLogs: DBLog[] = [];
   private localKioskDevices: DBKioskDevice[] = [];
   private localSavedBooks: DBSavedBook[] = [];
+  private localMagazines: DBMagazineIssue[] = [];
   private localSettings: Record<string, string> = {
     school_name: 'ثانوية الفيصل',
     library_name: 'مكتبة ثانوية الفيصل',
@@ -244,7 +273,9 @@ class DatabaseManager {
     discord_channel_backups: '',
     theme_colors_light: '',
     theme_colors_dark: '',
-    site_typography_config: ''
+    site_typography_config: '',
+    magazines_enabled: 'true',
+    magazines_upload_roles: 'admin,manager'
   };
 
   private storageFile = path.join(process.cwd(), 'local-library-db.json');
@@ -334,6 +365,7 @@ class DatabaseManager {
         this.localLogs = data.logs || [];
         this.localKioskDevices = data.kioskDevices || [];
         this.localSavedBooks = data.savedBooks || [];
+        this.localMagazines = Array.isArray(data.magazines) ? data.magazines : [];
         this.localSettings = { ...this.localSettings, ...data.settings };
         this.lastLoadedTime = stats.mtimeMs;
       }
@@ -368,6 +400,7 @@ class DatabaseManager {
           this.localLogs = data.logs || [];
           this.localKioskDevices = data.kioskDevices || [];
           this.localSavedBooks = data.savedBooks || [];
+          this.localMagazines = Array.isArray(data.magazines) ? data.magazines : [];
           this.localSettings = { ...this.localSettings, ...data.settings };
           this.lastLoadedTime = fs.statSync(this.storageFile).mtimeMs;
           return;
@@ -389,6 +422,7 @@ class DatabaseManager {
     this.localRequests = INITIAL_BORROW_REQUESTS.map((r) => ({ ...r }));
     this.localLogs = [];
     this.localSavedBooks = [];
+    this.localMagazines = [];
     this.saveLocalStore();
   }
 
@@ -441,7 +475,7 @@ class DatabaseManager {
     actor_name: string;
     actor_role: 'admin' | 'manager' | 'librarian' | 'student' | 'teacher' | 'search_only' | 'system';
     actor_identifier?: string;
-    target_type?: 'circulation' | 'request' | 'book' | 'user' | 'category' | 'system';
+    target_type?: 'circulation' | 'request' | 'book' | 'user' | 'category' | 'system' | 'magazine';
     target_id?: string | number;
     target_title?: string;
     details: {
@@ -641,6 +675,7 @@ class DatabaseManager {
           logs: this.localLogs,
           kioskDevices: this.localKioskDevices,
           savedBooks: this.localSavedBooks,
+          magazines: this.localMagazines,
           settings: this.localSettings
         }),
         'utf-8'
@@ -749,6 +784,31 @@ class DatabaseManager {
           }
           this.localSettings = { ...this.localSettings, ...loaded };
         }
+      } catch (_) {}
+
+      // Ensure magazines table exists for Al-Faisal Weekly Magazine PDFs
+      try {
+        await this.pool.query(`
+          CREATE TABLE IF NOT EXISTS magazines (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            title VARCHAR(255) NOT NULL,
+            issue_number VARCHAR(60) NOT NULL,
+            issue_date DATE NOT NULL,
+            hijri_date VARCHAR(80) NULL,
+            topic VARCHAR(160) NULL,
+            summary TEXT NULL,
+            file_name VARCHAR(255) NOT NULL,
+            stored_file_name VARCHAR(255) NOT NULL UNIQUE,
+            file_size BIGINT NOT NULL DEFAULT 0,
+            is_featured TINYINT(1) NOT NULL DEFAULT 0,
+            uploaded_by VARCHAR(120) NULL,
+            uploaded_by_id INT NULL,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+            INDEX idx_magazine_issue_date (issue_date),
+            INDEX idx_magazine_featured (is_featured)
+          ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+        `);
       } catch (_) {}
     } catch (e) {
       console.error('[DB] Error verifying MySQL tables:', e);
@@ -1019,7 +1079,7 @@ class DatabaseManager {
     id: number,
     data: Partial<DBUser>,
     callerRole?: string,
-    callerInfo?: { name?: string; role?: any; id?: number }
+    callerInfo?: { name?: string; role?: any; id?: number; selfService?: boolean }
   ): Promise<{ success: boolean; user?: DBUser; error?: string }> {
     await this.init();
     const existing = await this.getUserById(id);
@@ -1073,6 +1133,36 @@ class DatabaseManager {
     const effectiveGradeSection = (nextRole === 'teacher' || nextIsTeacher)
       ? ''
       : (data.grade_section !== undefined ? data.grade_section : existing.grade_section);
+
+    // Track exact diffs for detailed audit trail before mutating
+    const prevAvatar = (existing.avatar_url || '').trim();
+    const nextAvatar = data.avatar_url !== undefined ? String(data.avatar_url || '').trim() : prevAvatar;
+    const avatarChanged = data.avatar_url !== undefined && nextAvatar !== prevAvatar;
+
+    const changedFields: string[] = [];
+    if (data.full_name !== undefined && data.full_name !== existing.full_name) changedFields.push('الاسم الكامل');
+    if (data.username !== undefined && data.username !== existing.username) changedFields.push('اسم المستخدم');
+    if (normalizedStudentId !== undefined && normalizedStudentId !== (existing.student_id || '').trim()) changedFields.push('السجل المدني / الرقم الأكاديمي');
+    if ((effectiveGradeSection || '') !== (existing.grade_section || '')) changedFields.push('الصف / الشعبة');
+    if (data.phone !== undefined && data.phone !== (existing.phone || '')) changedFields.push('رقم الجوال');
+    if (data.email !== undefined && data.email !== (existing.email || '')) changedFields.push('البريد الإلكتروني');
+    if (data.role !== undefined && data.role !== existing.role) {
+      changedFields.push(`الرتبة (${this.getBorrowerRoleLabel(existing)} ← ${this.getBorrowerRoleLabel({ role: nextRole, is_teacher: nextIsTeacher })})`);
+    }
+    if (nextIsTeacher !== Boolean(existing.is_teacher)) {
+      changedFields.push(nextIsTeacher ? 'تفعيل صفة المعلم' : 'إلغاء صفة المعلم');
+    }
+    if (data.status !== undefined && data.status !== existing.status) changedFields.push('حالة الحساب');
+    if (data.password_hash !== undefined) changedFields.push('كلمة المرور');
+    if (data.max_borrow_limit !== undefined && Number(data.max_borrow_limit) !== Number(existing.max_borrow_limit)) {
+      changedFields.push(`حد الاستعارة (${data.max_borrow_limit})`);
+    }
+    if (data.login_enabled !== undefined && Boolean(data.login_enabled) !== Boolean(existing.login_enabled)) {
+      changedFields.push(data.login_enabled ? 'تفعيل تسجيل الدخول' : 'تعطيل تسجيل الدخول');
+    }
+    if (data.is_search_only !== undefined && Boolean(data.is_search_only) !== Boolean(existing.is_search_only)) {
+      changedFields.push(data.is_search_only ? 'تعيين كحساب بحث فقط' : 'إلغاء وضع البحث فقط');
+    }
 
     let updatedUser: DBUser | undefined;
     if (this.dbType === 'mysql' && this.pool) {
@@ -1134,24 +1224,74 @@ class DatabaseManager {
       updatedUser = this.normalizeUser(user);
     }
 
-    if (updatedUser) {
+    if (updatedUser && callerInfo) {
       const updatedRoleLabel = this.getBorrowerRoleLabel(updatedUser);
-      this.addLog({
-        action_type: 'user_updated',
-        actor_id: callerInfo?.id,
-        actor_name: callerInfo?.name || (callerRole === 'admin' ? 'المشرف العام' : 'مسؤول المكتبة'),
-        actor_role: (callerRole as any) || 'manager',
-        target_type: 'user',
-        target_id: id,
-        target_title: updatedUser.full_name,
-        details: {
-          borrower_name: updatedUser.full_name,
-          borrower_id: updatedUser.student_id,
-          borrower_role: updatedRoleLabel,
-          borrower_grade: this.isTeacherAccount(updatedUser) ? undefined : updatedUser.grade_section,
-          summary: `تم تحديث بيانات المستخدم "${updatedUser.full_name}" (${updatedRoleLabel}${updatedUser.is_search_only ? ' - حساب بحث فقط' : ''}) بواسطة (${callerInfo?.name || 'مسؤول المكتبة'}).`
-        }
-      }).catch(() => {});
+      const actorName = callerInfo.name || (callerRole === 'admin' ? 'المشرف العام' : 'مسؤول المكتبة');
+      const resolvedActorRole = (callerInfo.role || callerRole || 'manager') as any;
+      const isSelf = Boolean(callerInfo.selfService || (callerInfo.id && callerInfo.id === id));
+
+      if (avatarChanged) {
+        const avatarAction = nextAvatar ? (prevAvatar ? 'updated' : 'uploaded') : 'removed';
+        const avatarSummary = isSelf
+          ? avatarAction === 'removed'
+            ? `قام "${updatedUser.full_name}" (${updatedRoleLabel}) بإزالة الصورة الشخصية من حسابه.`
+            : avatarAction === 'uploaded'
+            ? `قام "${updatedUser.full_name}" (${updatedRoleLabel}) برفع صورة شخصية جديدة لحسابه.`
+            : `قام "${updatedUser.full_name}" (${updatedRoleLabel}) بتغيير الصورة الشخصية لحسابه.`
+          : avatarAction === 'removed'
+          ? `تمت إزالة الصورة الشخصية لحساب "${updatedUser.full_name}" (${updatedRoleLabel}) بواسطة (${actorName}).`
+          : `تم تحديث الصورة الشخصية لحساب "${updatedUser.full_name}" (${updatedRoleLabel}) بواسطة (${actorName}).`;
+
+        this.addLog({
+          action_type: 'user_avatar_updated',
+          actor_id: callerInfo.id,
+          actor_name: actorName,
+          actor_role: resolvedActorRole,
+          target_type: 'user',
+          target_id: id,
+          target_title: updatedUser.full_name,
+          details: {
+            borrower_name: updatedUser.full_name,
+            borrower_id: updatedUser.student_id,
+            borrower_role: updatedRoleLabel,
+            borrower_grade: this.isTeacherAccount(updatedUser) ? undefined : updatedUser.grade_section,
+            summary: avatarSummary,
+            extra: {
+              avatar_action: avatarAction,
+              has_avatar: Boolean(nextAvatar),
+              avatar_source: nextAvatar ? (nextAvatar.startsWith('data:image/') ? 'uploaded_image' : 'external_url') : 'none',
+              self_service: isSelf,
+            },
+          },
+        }).catch(() => {});
+      }
+
+      if (changedFields.length > 0 || !avatarChanged) {
+        const fieldsText = changedFields.length > 0 ? ` — التغييرات: [${changedFields.join('، ')}]` : '';
+        this.addLog({
+          action_type: isSelf ? 'user_profile_updated' : 'user_updated',
+          actor_id: callerInfo.id,
+          actor_name: actorName,
+          actor_role: resolvedActorRole,
+          target_type: 'user',
+          target_id: id,
+          target_title: updatedUser.full_name,
+          details: {
+            borrower_name: updatedUser.full_name,
+            borrower_id: updatedUser.student_id,
+            borrower_role: updatedRoleLabel,
+            borrower_grade: this.isTeacherAccount(updatedUser) ? undefined : updatedUser.grade_section,
+            summary: isSelf
+              ? `قام "${updatedUser.full_name}" (${updatedRoleLabel}) بتحديث بيانات حسابه الشخصي${fieldsText}.`
+              : `تم تحديث بيانات المستخدم "${updatedUser.full_name}" (${updatedRoleLabel}${updatedUser.is_search_only ? ' - حساب بحث فقط' : ''})${fieldsText} بواسطة (${actorName}).`,
+            extra: {
+              changed_fields: changedFields,
+              self_service: isSelf,
+              is_teacher: this.isTeacherAccount(updatedUser),
+            },
+          },
+        }).catch(() => {});
+      }
     }
 
     return { success: true, user: updatedUser };
@@ -3178,6 +3318,42 @@ class DatabaseManager {
       sanitizedEntries[k] = v === undefined || v === null ? '' : String(v);
     }
 
+    const SETTING_LABELS: Record<string, string> = {
+      school_name: 'اسم المدرسة',
+      library_name: 'اسم المكتبة',
+      default_loan_days: 'مدة الإعارة الافتراضية',
+      max_books_per_student: 'الحد الأقصى للكتب المستعارة',
+      max_renewals: 'الحد الأقصى للتجديد',
+      fine_per_day: 'غرامة التأخير اليومية',
+      magazines_enabled: 'تفعيل/تعطيل مجلة الفيصل',
+      magazines_upload_roles: 'رتب رفع مجلة الفيصل',
+      site_typography_config: 'إعدادات الخطوط (بما فيها خط عنوان المكتبة)',
+      site_theme_config: 'ألوان وهوية الموقع',
+      portal_allow_card_print: 'طباعة بطاقة المكتبة',
+      portal_allow_ratings: 'تقييمات الكتب',
+      portal_allow_recommendations: 'التوصيات والاقتراحات',
+      portal_allow_student_requests: 'طلبات استعارة الطلاب',
+      discord_bot_token: 'توكن بوت ديسكورد',
+      discord_guild_id: 'معرف سيرفر ديسكورد',
+      discord_send_logs: 'إرسال السجلات إلى ديسكورد',
+    };
+
+    const changedKeys: string[] = [];
+    const changedLabels: string[] = [];
+    for (const [k, nextVal] of Object.entries(sanitizedEntries)) {
+      const prevVal = this.localSettings[k] ?? '';
+      if (nextVal !== prevVal) {
+        changedKeys.push(k);
+        if (k === 'magazines_enabled') {
+          changedLabels.push(nextVal === 'false' ? 'تعطيل مجلة الفيصل الأسبوعية' : 'تفعيل مجلة الفيصل الأسبوعية');
+        } else if (k === 'magazines_upload_roles') {
+          changedLabels.push(`تحديث رتب رفع المجلة (${nextVal})`);
+        } else {
+          changedLabels.push(SETTING_LABELS[k] || k);
+        }
+      }
+    }
+
     this.localSettings = { ...this.localSettings, ...sanitizedEntries };
 
     if (this.dbType === 'mysql' && this.pool) {
@@ -3193,16 +3369,25 @@ class DatabaseManager {
 
     this.saveLocalStore();
 
-    if (callerInfo && !options?.skipLog) {
+    if (callerInfo && !options?.skipLog && changedKeys.length > 0) {
+      const actorName = callerInfo.name || 'المشرف العام';
+      const detailSuffix = changedLabels.length > 0 ? ` — البنود المحدّثة: [${changedLabels.join('، ')}]` : '';
       this.addLog({
         action_type: 'settings_updated',
         actor_id: callerInfo.id,
-        actor_name: callerInfo.name || 'المشرف العام',
+        actor_name: actorName,
         actor_role: callerInfo.role && callerInfo.role !== 'system' ? callerInfo.role : 'admin',
         target_type: 'system',
+        target_title: changedLabels.slice(0, 3).join('، '),
         details: {
-          summary: `تم تحديث وضبط إعدادات وقواعد المكتبة بواسطة (${callerInfo.name || 'المشرف العام'}).`
-        }
+          summary: `تم تحديث وضبط إعدادات وقواعد المكتبة${detailSuffix} بواسطة (${actorName}).`,
+          extra: {
+            changed_keys: changedKeys,
+            changed_labels: changedLabels,
+            ...(sanitizedEntries.magazines_enabled !== undefined ? { magazines_enabled: sanitizedEntries.magazines_enabled } : {}),
+            ...(sanitizedEntries.magazines_upload_roles !== undefined ? { magazines_upload_roles: sanitizedEntries.magazines_upload_roles } : {}),
+          },
+        },
       }).catch(() => {});
     }
 
@@ -3420,6 +3605,350 @@ class DatabaseManager {
     this.saveLocalStore();
     const items = await this.getUserSavedBooks(userId);
     return { saved, items };
+  }
+
+  // --- Al-Faisal Weekly Magazine (مجلة الفيصل الأسبوعية) ---
+  private normalizeMagazineRow(row: any): DBMagazineIssue {
+    let cleanIssueDate = '';
+    if (row?.issue_date instanceof Date) {
+      cleanIssueDate = row.issue_date.toISOString().split('T')[0];
+    } else if (row?.issue_date) {
+      cleanIssueDate = String(row.issue_date).split('T')[0];
+    }
+    return {
+      id: Number(row.id),
+      title: String(row.title || ''),
+      issue_number: String(row.issue_number || ''),
+      issue_date: cleanIssueDate,
+      hijri_date: row.hijri_date ? String(row.hijri_date) : '',
+      topic: row.topic ? String(row.topic) : '',
+      summary: row.summary ? String(row.summary) : '',
+      file_name: String(row.file_name || 'magazine.pdf'),
+      stored_file_name: String(row.stored_file_name || ''),
+      file_size: Number(row.file_size || 0),
+      is_featured: Boolean(row.is_featured),
+      uploaded_by: row.uploaded_by ? String(row.uploaded_by) : undefined,
+      uploaded_by_id: row.uploaded_by_id ? Number(row.uploaded_by_id) : undefined,
+      created_at: row.created_at instanceof Date ? row.created_at.toISOString() : String(row.created_at || new Date().toISOString()),
+      updated_at: row.updated_at instanceof Date ? row.updated_at.toISOString() : (row.updated_at ? String(row.updated_at) : undefined),
+    };
+  }
+
+  private sortMagazinesList(list: DBMagazineIssue[]): DBMagazineIssue[] {
+    return [...list].sort((a, b) => {
+      if (a.is_featured !== b.is_featured) return a.is_featured ? -1 : 1;
+      const dateCmp = String(b.issue_date || '').localeCompare(String(a.issue_date || ''));
+      if (dateCmp !== 0) return dateCmp;
+      return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+    });
+  }
+
+  async getMagazineUploadRoles(): Promise<string[]> {
+    const settings = await this.getSettings();
+    const raw = String(settings.magazines_upload_roles || 'admin,manager');
+    const parsed = raw
+      .split(',')
+      .map((r) => r.trim())
+      .filter((r) => r === 'admin' || r === 'manager' || r === 'librarian');
+    if (!parsed.includes('admin')) {
+      parsed.unshift('admin');
+    }
+    return Array.from(new Set(parsed));
+  }
+
+  async isMagazinesEnabled(): Promise<boolean> {
+    const settings = await this.getSettings();
+    return String(settings.magazines_enabled ?? 'true') !== 'false';
+  }
+
+  async getMagazines(): Promise<DBMagazineIssue[]> {
+    await this.init();
+    if (this.dbType === 'mysql' && this.pool) {
+      const [rows] = await this.pool.query<any[]>(
+        'SELECT * FROM magazines ORDER BY is_featured DESC, issue_date DESC, created_at DESC'
+      );
+      return (rows || []).map((r) => this.normalizeMagazineRow(r));
+    }
+    this.reloadLocalStore();
+    return this.sortMagazinesList(this.localMagazines.map((m) => this.normalizeMagazineRow(m)));
+  }
+
+  async getMagazineById(id: number): Promise<DBMagazineIssue | null> {
+    await this.init();
+    if (!Number.isInteger(id) || id <= 0) return null;
+    if (this.dbType === 'mysql' && this.pool) {
+      const [rows] = await this.pool.query<any[]>('SELECT * FROM magazines WHERE id = ? LIMIT 1', [id]);
+      return rows[0] ? this.normalizeMagazineRow(rows[0]) : null;
+    }
+    this.reloadLocalStore();
+    const found = this.localMagazines.find((m) => m.id === id);
+    return found ? this.normalizeMagazineRow(found) : null;
+  }
+
+  async createMagazine(
+    data: {
+      title: string;
+      issue_number: string;
+      issue_date: string;
+      hijri_date?: string;
+      topic?: string;
+      summary?: string;
+      file_name: string;
+      stored_file_name: string;
+      file_size: number;
+      is_featured?: boolean;
+    },
+    callerInfo?: { id?: number; name?: string; role?: any }
+  ): Promise<DBMagazineIssue> {
+    await this.init();
+    const nowIso = new Date().toISOString();
+    const shouldFeature = Boolean(data.is_featured);
+
+    let created: DBMagazineIssue;
+    if (this.dbType === 'mysql' && this.pool) {
+      if (shouldFeature) {
+        await this.pool.query('UPDATE magazines SET is_featured = 0 WHERE is_featured = 1');
+      }
+      const [res]: any = await this.pool.query(
+        `INSERT INTO magazines (title, issue_number, issue_date, hijri_date, topic, summary, file_name, stored_file_name, file_size, is_featured, uploaded_by, uploaded_by_id)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          data.title,
+          data.issue_number,
+          data.issue_date,
+          data.hijri_date || null,
+          data.topic || null,
+          data.summary || null,
+          data.file_name,
+          data.stored_file_name,
+          data.file_size,
+          shouldFeature ? 1 : 0,
+          callerInfo?.name || 'مسؤول المكتبة',
+          callerInfo?.id || null,
+        ]
+      );
+      const inserted = await this.getMagazineById(Number(res.insertId));
+      created = inserted || this.normalizeMagazineRow({
+        id: Number(res.insertId),
+        ...data,
+        is_featured: shouldFeature,
+        uploaded_by: callerInfo?.name || 'مسؤول المكتبة',
+        uploaded_by_id: callerInfo?.id,
+        created_at: nowIso,
+      });
+    } else {
+      if (shouldFeature) {
+        this.localMagazines = this.localMagazines.map((m) => ({ ...m, is_featured: false }));
+      }
+      const nextId = this.localMagazines.reduce((max, m) => Math.max(max, m.id || 0), 0) + 1;
+      created = {
+        id: nextId,
+        title: data.title,
+        issue_number: data.issue_number,
+        issue_date: data.issue_date,
+        hijri_date: data.hijri_date || '',
+        topic: data.topic || '',
+        summary: data.summary || '',
+        file_name: data.file_name,
+        stored_file_name: data.stored_file_name,
+        file_size: data.file_size,
+        is_featured: shouldFeature,
+        uploaded_by: callerInfo?.name || 'مسؤول المكتبة',
+        uploaded_by_id: callerInfo?.id,
+        created_at: nowIso,
+        updated_at: nowIso,
+      };
+      this.localMagazines.unshift(created);
+      this.saveLocalStore();
+    }
+
+    if (callerInfo) {
+      this.addLog({
+        action_type: 'magazine_uploaded',
+        actor_id: callerInfo.id,
+        actor_name: callerInfo.name || 'مسؤول المكتبة',
+        actor_role: callerInfo.role || 'manager',
+        target_type: 'magazine',
+        target_id: created.id,
+        target_title: created.title,
+        details: {
+          summary: `تم رفع إصدار جديد من مجلة الفيصل: "${created.title}" (الإصدار ${created.issue_number} · تاريخ الإصدار: ${created.issue_date}${created.hijri_date ? ` · ${created.hijri_date}` : ''}${created.is_featured ? ' · بارز' : ''}) بواسطة (${callerInfo.name || 'مسؤول المكتبة'}).`,
+          extra: {
+            issue_number: created.issue_number,
+            issue_date: created.issue_date,
+            hijri_date: created.hijri_date || '',
+            topic: created.topic || '',
+            is_featured: Boolean(created.is_featured),
+            file_name: created.file_name,
+            file_size: created.file_size,
+          },
+        },
+      }).catch(() => {});
+    }
+
+    return created;
+  }
+
+  async updateMagazine(
+    id: number,
+    updates: {
+      title?: string;
+      issue_number?: string;
+      issue_date?: string;
+      hijri_date?: string;
+      topic?: string;
+      summary?: string;
+      is_featured?: boolean;
+    },
+    callerInfo?: { id?: number; name?: string; role?: any }
+  ): Promise<DBMagazineIssue | null> {
+    await this.init();
+    const existing = await this.getMagazineById(id);
+    if (!existing) return null;
+
+    const merged = {
+      title: updates.title !== undefined ? updates.title : existing.title,
+      issue_number: updates.issue_number !== undefined ? updates.issue_number : existing.issue_number,
+      issue_date: updates.issue_date !== undefined ? updates.issue_date : existing.issue_date,
+      hijri_date: updates.hijri_date !== undefined ? updates.hijri_date : (existing.hijri_date || ''),
+      topic: updates.topic !== undefined ? updates.topic : (existing.topic || ''),
+      summary: updates.summary !== undefined ? updates.summary : (existing.summary || ''),
+      is_featured: updates.is_featured !== undefined ? Boolean(updates.is_featured) : existing.is_featured,
+    };
+
+    const changedFields: string[] = [];
+    if (updates.title !== undefined && merged.title !== existing.title) changedFields.push('العنوان');
+    if (updates.issue_number !== undefined && merged.issue_number !== existing.issue_number) changedFields.push('رقم الإصدار');
+    if (updates.issue_date !== undefined && merged.issue_date !== existing.issue_date) changedFields.push('تاريخ الإصدار');
+    if (updates.hijri_date !== undefined && merged.hijri_date !== (existing.hijri_date || '')) changedFields.push('التاريخ الهجري');
+    if (updates.topic !== undefined && merged.topic !== (existing.topic || '')) changedFields.push('المحور / الموضوع');
+    if (updates.summary !== undefined && merged.summary !== (existing.summary || '')) changedFields.push('النبذة والتفاصيل');
+    const featuredToggled = updates.is_featured !== undefined && Boolean(merged.is_featured) !== Boolean(existing.is_featured);
+    if (featuredToggled) changedFields.push(merged.is_featured ? 'تمييز كالإصدار البارز' : 'إلغاء التمييز');
+    const isOnlyFeatureToggle = featuredToggled && changedFields.length === 1;
+
+    if (this.dbType === 'mysql' && this.pool) {
+      if (merged.is_featured) {
+        await this.pool.query('UPDATE magazines SET is_featured = 0 WHERE id <> ?', [id]);
+      }
+      await this.pool.query(
+        `UPDATE magazines
+         SET title = ?, issue_number = ?, issue_date = ?, hijri_date = ?, topic = ?, summary = ?, is_featured = ?
+         WHERE id = ?`,
+        [
+          merged.title,
+          merged.issue_number,
+          merged.issue_date,
+          merged.hijri_date || null,
+          merged.topic || null,
+          merged.summary || null,
+          merged.is_featured ? 1 : 0,
+          id,
+        ]
+      );
+      const updated = await this.getMagazineById(id);
+      if (updated && callerInfo) {
+        const actorName = callerInfo.name || 'مسؤول المكتبة';
+        this.addLog({
+          action_type: isOnlyFeatureToggle ? 'magazine_featured' : 'magazine_updated',
+          actor_id: callerInfo.id,
+          actor_name: actorName,
+          actor_role: callerInfo.role || 'manager',
+          target_type: 'magazine',
+          target_id: id,
+          target_title: updated.title,
+          details: {
+            summary: isOnlyFeatureToggle
+              ? `تم ${updated.is_featured ? 'تمييز' : 'إلغاء تمييز'} إصدار مجلة الفيصل "${updated.title}" (الإصدار ${updated.issue_number}) بواسطة (${actorName}).`
+              : `تم تعديل بيانات إصدار مجلة الفيصل "${updated.title}" (الإصدار ${updated.issue_number})${changedFields.length ? ` — [${changedFields.join('، ')}]` : ''} بواسطة (${actorName}).`,
+            extra: {
+              issue_number: updated.issue_number,
+              issue_date: updated.issue_date,
+              is_featured: Boolean(updated.is_featured),
+              changed_fields: changedFields,
+            },
+          },
+        }).catch(() => {});
+      }
+      return updated;
+    }
+
+    if (merged.is_featured) {
+      this.localMagazines = this.localMagazines.map((m) => (m.id === id ? m : { ...m, is_featured: false }));
+    }
+    const idx = this.localMagazines.findIndex((m) => m.id === id);
+    if (idx === -1) return null;
+    this.localMagazines[idx] = {
+      ...this.localMagazines[idx],
+      ...merged,
+      updated_at: new Date().toISOString(),
+    };
+    this.saveLocalStore();
+
+    if (callerInfo) {
+      const updatedLocal = this.localMagazines[idx];
+      const actorName = callerInfo.name || 'مسؤول المكتبة';
+      this.addLog({
+        action_type: isOnlyFeatureToggle ? 'magazine_featured' : 'magazine_updated',
+        actor_id: callerInfo.id,
+        actor_name: actorName,
+        actor_role: callerInfo.role || 'manager',
+        target_type: 'magazine',
+        target_id: id,
+        target_title: updatedLocal.title,
+        details: {
+          summary: isOnlyFeatureToggle
+            ? `تم ${updatedLocal.is_featured ? 'تمييز' : 'إلغاء تمييز'} إصدار مجلة الفيصل "${updatedLocal.title}" (الإصدار ${updatedLocal.issue_number}) بواسطة (${actorName}).`
+            : `تم تعديل بيانات إصدار مجلة الفيصل "${updatedLocal.title}" (الإصدار ${updatedLocal.issue_number})${changedFields.length ? ` — [${changedFields.join('، ')}]` : ''} بواسطة (${actorName}).`,
+          extra: {
+            issue_number: updatedLocal.issue_number,
+            issue_date: updatedLocal.issue_date,
+            is_featured: Boolean(updatedLocal.is_featured),
+            changed_fields: changedFields,
+          },
+        },
+      }).catch(() => {});
+    }
+
+    return this.normalizeMagazineRow(this.localMagazines[idx]);
+  }
+
+  async deleteMagazine(
+    id: number,
+    callerInfo?: { id?: number; name?: string; role?: any }
+  ): Promise<{ success: boolean; deleted?: DBMagazineIssue }> {
+    await this.init();
+    const existing = await this.getMagazineById(id);
+    if (!existing) return { success: false };
+
+    if (this.dbType === 'mysql' && this.pool) {
+      await this.pool.query('DELETE FROM magazines WHERE id = ?', [id]);
+    } else {
+      this.localMagazines = this.localMagazines.filter((m) => m.id !== id);
+      this.saveLocalStore();
+    }
+
+    if (callerInfo) {
+      this.addLog({
+        action_type: 'magazine_deleted',
+        actor_id: callerInfo.id,
+        actor_name: callerInfo.name || 'مسؤول المكتبة',
+        actor_role: callerInfo.role || 'manager',
+        target_type: 'magazine',
+        target_id: existing.id,
+        target_title: existing.title,
+        details: {
+          summary: `تم حذف إصدار مجلة الفيصل "${existing.title}" (الإصدار ${existing.issue_number} · ${existing.issue_date}) بواسطة (${callerInfo.name || 'مسؤول المكتبة'}).`,
+          extra: {
+            issue_number: existing.issue_number,
+            issue_date: existing.issue_date,
+            file_name: existing.file_name,
+          },
+        },
+      }).catch(() => {});
+    }
+
+    return { success: true, deleted: existing };
   }
 }
 

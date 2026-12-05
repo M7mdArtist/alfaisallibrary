@@ -56,7 +56,8 @@ import {
   Bot,
   Hash,
   FolderTree,
-  ExternalLink
+  ExternalLink,
+  Newspaper
 } from 'lucide-react';
 import { User as UserType } from '../types';
 import { getStoredAuthHeaders } from '../utils/authInterceptor';
@@ -88,7 +89,7 @@ interface SettingsModuleProps {
 
 export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onRefreshData }) => {
   const [activeSubTab, setActiveSubTab] = useState<
-    'circulation' | 'branding' | 'colors' | 'typography' | 'portal_control' | 'student_settings' | 'registration' | 'schedule' | 'overdue' | 'templates' | 'labels' | 'backup'
+    'circulation' | 'branding' | 'colors' | 'typography' | 'magazines' | 'portal_control' | 'student_settings' | 'registration' | 'schedule' | 'overdue' | 'templates' | 'labels' | 'backup'
   >('circulation');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -261,6 +262,11 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
   const [portalSoundEffects, setPortalSoundEffects] = useState('true');
   const [portalShowShelfLocation, setPortalShowShelfLocation] = useState('true');
   const [portalShowCopiesCount, setPortalShowCopiesCount] = useState('true');
+
+  // 3b. Al-Faisal Weekly Magazine Controls (Super Admin Only)
+  const [magazinesEnabled, setMagazinesEnabled] = useState('true');
+  const [magazinesUploadRoles, setMagazinesUploadRoles] = useState<string[]>(['admin', 'manager']);
+  const [magazinesSyncStatus, setMagazinesSyncStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
 
   // Student Settings Visibility & Detailed Permissions (Controlled by Admins!)
   const [studentShowSettingsBtn, setStudentShowSettingsBtn] = useState('true');
@@ -587,6 +593,17 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
         if (data.discord_webhook_url !== undefined) setDiscordWebhookUrl(data.discord_webhook_url);
         if (data.discord_daily_backup_enabled !== undefined) setDiscordDailyBackupEnabled(String(data.discord_daily_backup_enabled));
         if (data.discord_send_logs !== undefined) setDiscordSendLogs(String(data.discord_send_logs));
+        if (data.magazines_enabled !== undefined) {
+          setMagazinesEnabled(String(data.magazines_enabled) === 'false' ? 'false' : 'true');
+        }
+        if (data.magazines_upload_roles !== undefined) {
+          const parsedRoles = String(data.magazines_upload_roles || 'admin,manager')
+            .split(',')
+            .map((r: string) => r.trim())
+            .filter((r: string) => r === 'admin' || r === 'manager' || r === 'librarian');
+          if (!parsedRoles.includes('admin')) parsedRoles.unshift('admin');
+          setMagazinesUploadRoles(Array.from(new Set(parsedRoles)));
+        }
       })
       .catch((err) => {
         console.error('Error fetching settings:', err);
@@ -723,6 +740,8 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
             theme_colors_light: JSON.stringify(themeColorsLight),
             theme_colors_dark: JSON.stringify(themeColorsDark),
             site_typography_config: JSON.stringify(siteTypography),
+            magazines_enabled: magazinesEnabled,
+            magazines_upload_roles: Array.from(new Set(['admin', ...magazinesUploadRoles])).join(','),
           }
         : {}),
     };
@@ -759,6 +778,52 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
     } finally {
       setSaving(false);
     }
+  };
+
+  const persistMagazinesSettings = async (nextEnabled: string, nextRoles: string[]) => {
+    if (currentUser?.role !== 'admin') return;
+    setMagazinesSyncStatus('saving');
+    const normalizedRoles = Array.from(new Set(['admin', ...nextRoles]));
+    try {
+      const res = await fetch('/api/settings', {
+        method: 'PUT',
+        headers: {
+          ...getStoredAuthHeaders(),
+          'Content-Type': 'application/json',
+          'x-caller-name': encodeURIComponent(currentUser?.full_name || currentUser?.username || 'مشرف المكتبة'),
+          'x-caller-role': currentUser?.role || 'admin',
+          'x-caller-id': String(currentUser?.id || 0),
+        },
+        body: JSON.stringify({
+          magazines_enabled: nextEnabled,
+          magazines_upload_roles: normalizedRoles.join(','),
+        }),
+      });
+      if (!res.ok) {
+        setMagazinesSyncStatus('error');
+        return;
+      }
+      setMagazinesSyncStatus('saved');
+      if (onRefreshData) onRefreshData();
+      setTimeout(() => setMagazinesSyncStatus('idle'), 2500);
+    } catch {
+      setMagazinesSyncStatus('error');
+    }
+  };
+
+  const handleToggleMagazineEnabled = (nextVal: 'true' | 'false') => {
+    setMagazinesEnabled(nextVal);
+    persistMagazinesSettings(nextVal, magazinesUploadRoles);
+  };
+
+  const handleToggleMagazineRole = (roleKey: 'manager' | 'librarian') => {
+    const exists = magazinesUploadRoles.includes(roleKey);
+    const nextRoles = exists
+      ? magazinesUploadRoles.filter((r) => r !== roleKey)
+      : [...magazinesUploadRoles, roleKey];
+    const finalRoles = Array.from(new Set(['admin', ...nextRoles]));
+    setMagazinesUploadRoles(finalRoles);
+    persistMagazinesSettings(magazinesEnabled, finalRoles);
   };
 
   const fetchLatestBackupData = async () => {
@@ -1329,6 +1394,19 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
               <FileText className="w-4 h-4" />
               <span>خطوط الموقع والتخصيص</span>
             </button>
+
+            <button
+              id="settings-subtab-magazines"
+              onClick={() => setActiveSubTab('magazines')}
+              className={`flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-bold transition whitespace-nowrap cursor-pointer ${
+                activeSubTab === 'magazines'
+                  ? 'bg-blue-600 text-white shadow-xs'
+                  : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
+              }`}
+            >
+              <Newspaper className="w-4 h-4" />
+              <span>مجلة الفيصل الأسبوعية</span>
+            </button>
           </>
         )}
 
@@ -1797,6 +1875,144 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
           saving={saving}
           autoSyncStatus={typographyAutoSyncStatus}
         />
+      )}
+
+      {/* SUB-TAB: Al-Faisal Weekly Magazine Toggle & Upload Roles (Super Admin Only) */}
+      {activeSubTab === 'magazines' && currentUser?.role === 'admin' && (
+        <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm space-y-6">
+          <div className="border-b border-slate-100 dark:border-slate-800 pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h3 className="text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+                <Newspaper className="w-5 h-5 text-blue-600 dark:text-blue-400" />
+                <span>إعدادات مجلة الفيصل الأسبوعية (/magazines)</span>
+              </h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                تحكم في تفعيل أو تعطيل قسم مجلة الفيصل في القائمة الرئيسية والرابط الخاص، وحدد الرتب المخولة برفع وإدارة إصدارات PDF.
+              </p>
+            </div>
+            {magazinesSyncStatus !== 'idle' && (
+              <span
+                className={`text-xs font-bold ${
+                  magazinesSyncStatus === 'saving'
+                    ? 'text-blue-600 dark:text-blue-400'
+                    : magazinesSyncStatus === 'saved'
+                    ? 'text-emerald-600 dark:text-emerald-400'
+                    : 'text-rose-600 dark:text-rose-400'
+                }`}
+              >
+                {magazinesSyncStatus === 'saving'
+                  ? 'جاري الحفظ...'
+                  : magazinesSyncStatus === 'saved'
+                  ? 'تم الحفظ والمزامنة فوراً'
+                  : 'تعذر حفظ التغيير'}
+              </span>
+            )}
+          </div>
+
+          {/* 1. Enable / Disable Section */}
+          <div className="bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="space-y-1">
+              <strong className="text-sm font-bold text-slate-900 dark:text-slate-100 block">
+                حالة تفعيل مجلة الفيصل الأسبوعية
+              </strong>
+              <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                عند التفعيل يظهر زر «مجلة الفيصل» في الشاشة الرئيسية ويعمل الرابط <span className="font-mono">/magazines</span> للجميع؛ وعند التعطيل يختفي الزر تماماً ويتوقف الرابط عن العمل.
+              </p>
+            </div>
+            <div className="flex items-center gap-2 bg-white dark:bg-slate-900 p-1 rounded-xl border border-slate-200 dark:border-slate-700 shrink-0">
+              <button
+                type="button"
+                onClick={() => handleToggleMagazineEnabled('true')}
+                className={`px-4 py-2 rounded-lg text-xs font-bold transition cursor-pointer whitespace-nowrap ${
+                  magazinesEnabled === 'true'
+                    ? 'bg-emerald-600 text-white shadow-xs'
+                    : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                }`}
+              >
+                مفعّلة
+              </button>
+              <button
+                type="button"
+                onClick={() => handleToggleMagazineEnabled('false')}
+                className={`px-4 py-2 rounded-lg text-xs font-bold transition cursor-pointer whitespace-nowrap ${
+                  magazinesEnabled === 'false'
+                    ? 'bg-rose-600 text-white shadow-xs'
+                    : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                }`}
+              >
+                معطّلة
+              </button>
+            </div>
+          </div>
+
+          {/* 2. Role Permissions for Uploading & Managing Magazines */}
+          <div className="space-y-3">
+            <div>
+              <h4 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                الرتب الإدارية المسموح لها برفع وإدارة إصدارات المجلة
+              </h4>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                حدد الرتب التي يظهر لها تبويب «مجلة الفيصل» داخل لوحة الإدارة وتستطيع رفع ملفات PDF وتعديلها أو حذفها.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              {/* Super Admin (Always Active) */}
+              <div className="p-4 rounded-2xl border border-blue-200 dark:border-blue-800/70 bg-blue-50/60 dark:bg-blue-950/30 flex items-start gap-3">
+                <input
+                  type="checkbox"
+                  checked={true}
+                  disabled
+                  className="mt-1 w-4 h-4 rounded text-blue-600"
+                />
+                <div>
+                  <strong className="text-xs font-bold text-slate-900 dark:text-slate-100 block">
+                    المشرف العام (admin)
+                  </strong>
+                  <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                    صلاحية دائمة للرفع والإدارة وضبط الإعدادات.
+                  </span>
+                </div>
+              </div>
+
+              {/* Library Manager */}
+              <label className="p-4 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 hover:border-blue-400 transition flex items-start gap-3 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={magazinesUploadRoles.includes('manager')}
+                  onChange={() => handleToggleMagazineRole('manager')}
+                  className="mt-1 w-4 h-4 rounded text-blue-600 cursor-pointer"
+                />
+                <div>
+                  <strong className="text-xs font-bold text-slate-900 dark:text-slate-100 block">
+                    مسؤول المكتبة (manager)
+                  </strong>
+                  <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                    يستطيع رفع إصدارات المجلة الأسبوعية وتعديل بياناتها وحذفها.
+                  </span>
+                </div>
+              </label>
+
+              {/* Circulation Librarian */}
+              <label className="p-4 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 hover:border-blue-400 transition flex items-start gap-3 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={magazinesUploadRoles.includes('librarian')}
+                  onChange={() => handleToggleMagazineRole('librarian')}
+                  className="mt-1 w-4 h-4 rounded text-blue-600 cursor-pointer"
+                />
+                <div>
+                  <strong className="text-xs font-bold text-slate-900 dark:text-slate-100 block">
+                    موظف الإعارة / أمين المكتبة (librarian)
+                  </strong>
+                  <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                    السماح لموظف الإعارة برفع وإدارة إصدارات مجلة الفيصل.
+                  </span>
+                </div>
+              </label>
+            </div>
+          </div>
+        </div>
       )}
 
       {/* SUB-TAB 3: Student Portal Control & Permissions Freedom (NEW!) */}
