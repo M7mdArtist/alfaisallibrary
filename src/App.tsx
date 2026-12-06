@@ -1513,20 +1513,64 @@ export default function App() {
       )}
 
       {/* Global Footer */}
-      <footer className="bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 py-6 text-xs text-slate-500 dark:text-slate-400 transition-colors duration-200">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-center text-center">
-          <div className="flex items-center gap-2">
-            <img
-              src="/logo.png"
-              alt="شعار مكتبة الفيصل"
-              className="w-6 h-6 object-contain rounded-md bg-white p-0.5 border border-slate-200 dark:border-slate-700 shrink-0"
-            />
-            <span className="font-bold text-slate-700 dark:text-slate-200">مكتبة ثانوية الفيصل</span>
-            <span>-</span>
-            <span>بوابة الفهرسة والبحث والاستعارة المدرسية المباشرة</span>
-          </div>
-        </div>
-      </footer>
+      {(() => {
+        const creatorAr = String(rawSiteSettings?.footer_creator_ar || '').trim();
+        const creatorEn = String(rawSiteSettings?.footer_creator_en || '').trim();
+        const showBothPlaceholders = !creatorAr && !creatorEn;
+        return (
+          <footer className="bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 py-5 text-xs text-slate-500 dark:text-slate-400 transition-colors duration-200">
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-3">
+              <div className="flex items-center justify-center text-center">
+                <div className="flex items-center gap-2">
+                  <img
+                    src="/logo.png"
+                    alt="شعار مكتبة الفيصل"
+                    className="w-6 h-6 object-contain rounded-md bg-white p-0.5 border border-slate-200 dark:border-slate-700 shrink-0"
+                  />
+                  <span className="font-bold text-slate-700 dark:text-slate-200">مكتبة ثانوية الفيصل</span>
+                  <span>-</span>
+                  <span>بوابة الفهرسة والبحث والاستعارة المدرسية المباشرة</span>
+                </div>
+              </div>
+
+              <div
+                dir="rtl"
+                className="pt-3 border-t border-slate-100 dark:border-slate-800/80 flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 text-[11px] sm:text-xs"
+              >
+                {/* يمين: الاسم بالعربي */}
+                <div dir="rtl" className="text-right text-slate-500 dark:text-slate-400">
+                  {(showBothPlaceholders || creatorAr) && (
+                    <span>
+                      تم إنشاؤه بواسطة
+                      {creatorAr ? (
+                        <>
+                          {' '}
+                          <span className="font-bold text-slate-700 dark:text-slate-200">{creatorAr}</span>
+                        </>
+                      ) : null}
+                    </span>
+                  )}
+                </div>
+
+                {/* يسار: الاسم بالإنجليزي */}
+                <div dir="ltr" className="text-left text-slate-500 dark:text-slate-400">
+                  {(showBothPlaceholders || creatorEn) && (
+                    <span>
+                      Created by
+                      {creatorEn ? (
+                        <>
+                          {' '}
+                          <span className="font-bold text-slate-700 dark:text-slate-200">{creatorEn}</span>
+                        </>
+                      ) : null}
+                    </span>
+                  )}
+                </div>
+              </div>
+            </div>
+          </footer>
+        );
+      })()}
 
       {/* Supervisor Profile & Avatar Modal */}
       {isSupervisorProfileOpen && (

@@ -278,7 +278,9 @@ class DatabaseManager {
     theme_colors_dark: '',
     site_typography_config: '',
     magazines_enabled: 'true',
-    magazines_upload_roles: 'admin,manager'
+    magazines_upload_roles: 'admin,manager',
+    footer_creator_ar: '',
+    footer_creator_en: ''
   };
 
   private storageFile = path.join(process.cwd(), 'local-library-db.json');
@@ -3364,6 +3366,8 @@ class DatabaseManager {
       discord_bot_token: 'توكن بوت ديسكورد',
       discord_guild_id: 'معرف سيرفر ديسكورد',
       discord_send_logs: 'إرسال السجلات إلى ديسكورد',
+      footer_creator_ar: 'اسم المنشئ في التذييل (عربي)',
+      footer_creator_en: 'اسم المنشئ في التذييل (إنجليزي)',
     };
 
     const changedKeys: string[] = [];

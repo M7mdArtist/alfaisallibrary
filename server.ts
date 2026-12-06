@@ -1464,6 +1464,8 @@ async function startServer() {
       const payload = { ...(req.body || {}) };
       const silentLog = payload.silent_log === true || payload.silent_log === 'true';
       delete payload.silent_log;
+      delete payload.footer_creator_ar;
+      delete payload.footer_creator_en;
 
       if ('site_typography_config' in payload && typeof payload.site_typography_config === 'string' && payload.site_typography_config.trim()) {
         try {
