@@ -57,10 +57,23 @@ import {
   Hash,
   FolderTree,
   ExternalLink,
-  Newspaper
+  Newspaper,
+  Globe,
+  Plus,
+  Trash2,
+  Edit3
 } from 'lucide-react';
 import { User as UserType } from '../types';
 import { getStoredAuthHeaders } from '../utils/authInterceptor';
+import {
+  BackupScheduleItem,
+  getAvailableContinents,
+  filterTimezones,
+  getContinentLabelAr,
+  getTimezoneDisplayLabel,
+  formatLiveClockInTimezone,
+  formatTime24ToArabic12,
+} from '../utils/timezones';
 import { ThemeColorsCustomizer } from './ThemeColorsCustomizer';
 import { TypographyCustomizer } from './TypographyCustomizer';
 import {
@@ -431,6 +444,18 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
   const [discordChannelBackups, setDiscordChannelBackups] = useState('');
   const [discordWebhookUrl, setDiscordWebhookUrl] = useState('');
   const [discordDailyBackupEnabled, setDiscordDailyBackupEnabled] = useState('false');
+  const [discordDailyBackupHour, setDiscordDailyBackupHour] = useState('03');
+  const [backupSchedules, setBackupSchedules] = useState<BackupScheduleItem[]>([]);
+  const [isScheduleEditorOpen, setIsScheduleEditorOpen] = useState(false);
+  const [editingScheduleId, setEditingScheduleId] = useState<string | null>(null);
+  const [schedNameInput, setSchedNameInput] = useState('');
+  const [schedTimeInput, setSchedTimeInput] = useState('03:00');
+  const [schedContinentInput, setSchedContinentInput] = useState('Asia');
+  const [schedTimezoneInput, setSchedTimezoneInput] = useState('Asia/Riyadh');
+  const [schedTimezoneSearch, setSchedTimezoneSearch] = useState('');
+  const [schedFormError, setSchedFormError] = useState<string | null>(null);
+  const [isSavingSchedule, setIsSavingSchedule] = useState(false);
+  const [scheduleStatusMsg, setScheduleStatusMsg] = useState<string | null>(null);
   const [discordSendLogs, setDiscordSendLogs] = useState('true');
   const [isSettingUpDiscordBot, setIsSettingUpDiscordBot] = useState(false);
   const [discordSetupResult, setDiscordSetupResult] = useState<any | null>(null);
@@ -607,6 +632,22 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
         if (data.discord_channel_backups !== undefined) setDiscordChannelBackups(data.discord_channel_backups);
         if (data.discord_webhook_url !== undefined) setDiscordWebhookUrl(data.discord_webhook_url);
         if (data.discord_daily_backup_enabled !== undefined) setDiscordDailyBackupEnabled(String(data.discord_daily_backup_enabled));
+        if (data.discord_daily_backup_hour !== undefined) {
+          const parsedHour = Number.parseInt(String(data.discord_daily_backup_hour), 10);
+          if (Number.isInteger(parsedHour) && parsedHour >= 0 && parsedHour <= 23) {
+            setDiscordDailyBackupHour(String(parsedHour).padStart(2, '0'));
+          }
+        }
+        if (data.discord_backup_schedules !== undefined) {
+          try {
+            const parsed = JSON.parse(String(data.discord_backup_schedules || '[]'));
+            if (Array.isArray(parsed)) {
+              setBackupSchedules(parsed);
+            }
+          } catch {
+            setBackupSchedules([]);
+          }
+        }
         if (data.discord_send_logs !== undefined) setDiscordSendLogs(String(data.discord_send_logs));
         if (data.magazines_enabled !== undefined) {
           setMagazinesEnabled(String(data.magazines_enabled) === 'false' ? 'false' : 'true');
@@ -752,6 +793,8 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
       discord_channel_backups: discordChannelBackups,
       discord_webhook_url: discordWebhookUrl.trim(),
       discord_daily_backup_enabled: discordDailyBackupEnabled,
+      discord_daily_backup_hour: discordDailyBackupHour,
+      discord_backup_schedules: JSON.stringify(backupSchedules),
       discord_send_logs: discordSendLogs,
       ...(currentUser?.role === 'admin'
         ? {
@@ -1143,6 +1186,166 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
     } finally {
       setIsSendingDiscordBackup(false);
     }
+  };
+
+  const availableContinents = getAvailableContinents();
+  const filteredTimezones = filterTimezones(schedContinentInput, schedTimezoneSearch);
+
+  const persistBackupSchedules = async (
+    nextSchedules: BackupScheduleItem[],
+    nextEnabled?: string,
+    successNotice?: string
+  ): Promise<boolean> => {
+    setIsSavingSchedule(true);
+    setSchedFormError(null);
+    setScheduleStatusMsg(null);
+    try {
+      const res = await fetch('/api/settings', {
+        method: 'PUT',
+        headers: {
+          ...getStoredAuthHeaders(),
+          'Content-Type': 'application/json',
+          'x-caller-name': encodeURIComponent(currentUser?.full_name || currentUser?.username || 'مشرف المكتبة'),
+          'x-caller-role': currentUser?.role || 'admin',
+          'x-caller-id': String(currentUser?.id || 0),
+        },
+        body: JSON.stringify({
+          discord_backup_schedules: JSON.stringify(nextSchedules),
+          ...(nextEnabled !== undefined ? { discord_daily_backup_enabled: nextEnabled } : {}),
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setSchedFormError(data.error || 'تعذر حفظ مواعيد النسخ التلقائي.');
+        return false;
+      }
+      setBackupSchedules(nextSchedules);
+      if (nextEnabled !== undefined) {
+        setDiscordDailyBackupEnabled(nextEnabled);
+      }
+      if (successNotice) {
+        setScheduleStatusMsg(successNotice);
+      }
+      if (onRefreshData) onRefreshData();
+      return true;
+    } catch (err: any) {
+      setSchedFormError(err?.message || 'حدث خطأ أثناء حفظ موعد النسخ التلقائي.');
+      return false;
+    } finally {
+      setIsSavingSchedule(false);
+    }
+  };
+
+  const openNewScheduleEditor = () => {
+    setEditingScheduleId(null);
+    setSchedNameInput('');
+    setSchedTimeInput(`${discordDailyBackupHour || '03'}:00`);
+    setSchedContinentInput('Asia');
+    setSchedTimezoneInput('Asia/Riyadh');
+    setSchedTimezoneSearch('');
+    setSchedFormError(null);
+    setScheduleStatusMsg(null);
+    setIsScheduleEditorOpen(true);
+  };
+
+  const openEditScheduleEditor = (item: BackupScheduleItem) => {
+    setEditingScheduleId(item.id);
+    setSchedNameInput(item.name);
+    setSchedTimeInput(item.time);
+    setSchedContinentInput(item.continent || item.timezone.split('/')[0] || 'Asia');
+    setSchedTimezoneInput(item.timezone);
+    setSchedTimezoneSearch('');
+    setSchedFormError(null);
+    setScheduleStatusMsg(null);
+    setIsScheduleEditorOpen(true);
+  };
+
+  const handleContinentSelectChange = (nextContinent: string) => {
+    setSchedContinentInput(nextContinent);
+    const matches = filterTimezones(nextContinent, schedTimezoneSearch);
+    if (matches.length > 0 && !matches.some((m) => m.timezone === schedTimezoneInput)) {
+      const riyadh = matches.find((m) => m.timezone === 'Asia/Riyadh');
+      setSchedTimezoneInput(riyadh ? riyadh.timezone : matches[0].timezone);
+    }
+  };
+
+  const handleTimezoneSearchChange = (q: string) => {
+    setSchedTimezoneSearch(q);
+    const matches = filterTimezones(schedContinentInput, q);
+    if (matches.length > 0 && !matches.some((m) => m.timezone === schedTimezoneInput)) {
+      setSchedTimezoneInput(matches[0].timezone);
+    }
+  };
+
+  const handleSaveScheduleItem = async () => {
+    const cleanName = schedNameInput.trim();
+    if (!cleanName) {
+      setSchedFormError('يرجى كتابة اسم للموعد (مثال: نسخة نهاية الدوام).');
+      return;
+    }
+    if (!/^([01]\d|2[0-3]):([0-5]\d)$/.test(schedTimeInput)) {
+      setSchedFormError('يرجى تحديد الوقت بشكل صحيح.');
+      return;
+    }
+    if (!schedTimezoneInput) {
+      setSchedFormError('يرجى اختيار المنطقة الزمنية.');
+      return;
+    }
+
+    const derivedContinent =
+      schedContinentInput && schedContinentInput !== 'all'
+        ? schedContinentInput
+        : schedTimezoneInput.split('/')[0] || 'Asia';
+
+    let nextList: BackupScheduleItem[];
+    if (editingScheduleId) {
+      nextList = backupSchedules.map((s) =>
+        s.id === editingScheduleId
+          ? {
+              ...s,
+              name: cleanName,
+              time: schedTimeInput,
+              continent: derivedContinent,
+              timezone: schedTimezoneInput,
+            }
+          : s
+      );
+    } else {
+      const newItem: BackupScheduleItem = {
+        id: `sched_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        name: cleanName,
+        time: schedTimeInput,
+        continent: derivedContinent,
+        timezone: schedTimezoneInput,
+        enabled: true,
+      };
+      nextList = [...backupSchedules, newItem];
+    }
+
+    const ok = await persistBackupSchedules(
+      nextList,
+      discordDailyBackupEnabled === 'false' ? 'true' : undefined,
+      editingScheduleId ? `تم تحديث موعد "${cleanName}" بنجاح.` : `تمت إضافة موعد "${cleanName}" وحفظه بنجاح.`
+    );
+    if (ok) {
+      setIsScheduleEditorOpen(false);
+      setEditingScheduleId(null);
+    }
+  };
+
+  const handleToggleScheduleItem = async (id: string) => {
+    const nextList = backupSchedules.map((s) => (s.id === id ? { ...s, enabled: !s.enabled } : s));
+    await persistBackupSchedules(nextList);
+  };
+
+  const handleDeleteScheduleItem = async (id: string) => {
+    const target = backupSchedules.find((s) => s.id === id);
+    const nextList = backupSchedules.filter((s) => s.id !== id);
+    await persistBackupSchedules(
+      nextList,
+      undefined,
+      target ? `تم حذف موعد "${target.name}".` : 'تم حذف الموعد.'
+    );
   };
 
   const handleRunHealthCheck = async () => {
@@ -3593,23 +3796,8 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
                 </div>
               </div>
 
-              {/* Toggles */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
-                <div className="bg-white dark:bg-slate-900 border border-indigo-100 dark:border-indigo-900/80 rounded-2xl p-3.5 space-y-2">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-slate-800 dark:text-slate-200">النسخ الاحتياطي اليومي التلقائي</span>
-                    <input
-                      type="checkbox"
-                      checked={discordDailyBackupEnabled === 'true'}
-                      onChange={(e) => setDiscordDailyBackupEnabled(e.target.checked ? 'true' : 'false')}
-                      className="w-4 h-4 text-indigo-600 rounded cursor-pointer"
-                    />
-                  </div>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug">
-                    تصدير نسخة احتياطية (JSON) يومياً كل 24 ساعة وإرسالها تلقائياً إلى قناة #النسخ-الاحتياطي في ديسكورد.
-                  </p>
-                </div>
-
+              {/* Toggles & Multi-Timezone Auto Backup Schedules */}
+              <div className="space-y-4 pt-1">
                 <div className="bg-white dark:bg-slate-900 border border-indigo-100 dark:border-indigo-900/80 rounded-2xl p-3.5 space-y-2">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-bold text-slate-800 dark:text-slate-200">التوجيه اللحظي للسجلات (Live Logs)</span>
@@ -3623,6 +3811,310 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
                   <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug">
                     توجيه فوري لكل عملية (إعارات، طلبات، إرجاع، كتب، تصنيفات، مستعيرين، أمان، إعدادات) إلى قناتها المخصصة في ديسكورد.
                   </p>
+                </div>
+
+                <div className="bg-white dark:bg-slate-900 border border-indigo-100 dark:border-indigo-900/80 rounded-2xl p-4 space-y-3.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2.5">
+                      <input
+                        id="toggle-auto-backup"
+                        type="checkbox"
+                        checked={discordDailyBackupEnabled === 'true'}
+                        onChange={(e) => setDiscordDailyBackupEnabled(e.target.checked ? 'true' : 'false')}
+                        className="w-4 h-4 text-indigo-600 rounded cursor-pointer"
+                      />
+                      <label htmlFor="toggle-auto-backup" className="text-xs font-bold text-slate-800 dark:text-slate-200 cursor-pointer">
+                        النسخ الاحتياطي التلقائي المجدول
+                      </label>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={openNewScheduleEditor}
+                      className="bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold px-3 py-1.5 rounded-xl transition flex items-center gap-1.5 cursor-pointer shadow-2xs"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>إنشاء وقت جديد</span>
+                    </button>
+                  </div>
+
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug">
+                    يمكنك إنشاء وقت أو أكثر للنسخ الاحتياطي التلقائي مع تسمية كل موعد واختيار القارة والمنطقة الزمنية ليتم إرسال النسخة تلقائياً إلى قناة #النسخ-الاحتياطي في ديسكورد.
+                  </p>
+
+                  {scheduleStatusMsg && (
+                    <div className="p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-[11px] font-semibold text-emerald-800 dark:text-emerald-200 flex items-center gap-2">
+                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                      <span>{scheduleStatusMsg}</span>
+                    </div>
+                  )}
+
+                  {schedFormError && !isScheduleEditorOpen && (
+                    <div className="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-[11px] font-semibold text-rose-800 dark:text-rose-200 flex items-center gap-2">
+                      <AlertCircle className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400 shrink-0" />
+                      <span>{schedFormError}</span>
+                    </div>
+                  )}
+
+                  {/* Configured Schedules List */}
+                  {backupSchedules.length === 0 ? (
+                    <div className="bg-slate-50 dark:bg-slate-800/50 border border-dashed border-slate-300 dark:border-slate-700 rounded-xl p-4 text-center space-y-2">
+                      <p className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                        لم تقم بإنشاء أي مواعيد مخصصة للنسخ التلقائي بعد.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={openNewScheduleEditor}
+                        className="inline-flex items-center gap-1.5 text-[11px] font-bold text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 border border-indigo-200 dark:border-indigo-800 px-3 py-1.5 rounded-lg transition cursor-pointer"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>أضف أول موعد الآن</span>
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                      {backupSchedules.map((sched) => (
+                        <div
+                          key={sched.id}
+                          className={`rounded-xl p-3 border transition flex items-start justify-between gap-2.5 ${
+                            sched.enabled
+                              ? 'bg-slate-50 dark:bg-slate-800/70 border-indigo-200 dark:border-indigo-800/80'
+                              : 'bg-slate-100/60 dark:bg-slate-800/30 border-slate-200 dark:border-slate-700 opacity-70'
+                          }`}
+                        >
+                          <div className="space-y-1 min-w-0">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="text-xs font-bold text-slate-900 dark:text-slate-100 truncate">
+                                {sched.name}
+                              </span>
+                              <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded-md bg-indigo-100 dark:bg-indigo-950/70 text-indigo-800 dark:text-indigo-200">
+                                {formatTime24ToArabic12(sched.time)} ({sched.time})
+                              </span>
+                            </div>
+                            <p className="text-[11px] text-slate-600 dark:text-slate-300 flex items-center gap-1 truncate">
+                              <Globe className="w-3 h-3 text-indigo-500 shrink-0" />
+                              <span className="truncate">
+                                {getContinentLabelAr(sched.continent)} · {getTimezoneDisplayLabel(sched.timezone)}
+                              </span>
+                            </p>
+                            <p className="text-[10px] text-slate-500 dark:text-slate-400 flex items-center gap-1">
+                              <Clock className="w-3 h-3 shrink-0" />
+                              <span>الوقت الآن هناك: {formatLiveClockInTimezone(sched.timezone)}</span>
+                            </p>
+                          </div>
+
+                          <div className="flex items-center gap-1 shrink-0">
+                            <input
+                              type="checkbox"
+                              checked={sched.enabled}
+                              onChange={() => handleToggleScheduleItem(sched.id)}
+                              disabled={isSavingSchedule}
+                              title={sched.enabled ? 'تعطيل هذا الموعد مؤقتاً' : 'تفعيل هذا الموعد'}
+                              className="w-4 h-4 text-indigo-600 rounded cursor-pointer me-1"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => openEditScheduleEditor(sched)}
+                              disabled={isSavingSchedule}
+                              className="p-1.5 text-slate-500 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 rounded-lg transition cursor-pointer"
+                              title="تعديل الموعد"
+                            >
+                              <Edit3 className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteScheduleItem(sched.id)}
+                              disabled={isSavingSchedule}
+                              className="p-1.5 text-slate-500 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg transition cursor-pointer"
+                              title="حذف الموعد"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* Create / Edit Schedule Panel */}
+                  {isScheduleEditorOpen && (
+                    <div className="bg-indigo-50/60 dark:bg-slate-800/80 border border-indigo-200 dark:border-indigo-800 rounded-2xl p-4 space-y-3.5 animate-in fade-in duration-150">
+                      <div className="flex items-center justify-between border-b border-indigo-200/70 dark:border-slate-700 pb-2">
+                        <h4 className="text-xs font-bold text-indigo-950 dark:text-indigo-200 flex items-center gap-1.5">
+                          <Clock className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+                          <span>{editingScheduleId ? 'تعديل موعد النسخ التلقائي' : 'إنشاء وقت جديد للنسخ التلقائي'}</span>
+                        </h4>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsScheduleEditorOpen(false);
+                            setEditingScheduleId(null);
+                            setSchedFormError(null);
+                          }}
+                          className="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 p-1 rounded-lg cursor-pointer"
+                        >
+                          <X className="w-4 h-4" />
+                        </button>
+                      </div>
+
+                      {schedFormError && (
+                        <div className="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 text-[11px] font-semibold text-rose-800 dark:text-rose-200 flex items-center gap-2">
+                          <AlertCircle className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400 shrink-0" />
+                          <span>{schedFormError}</span>
+                        </div>
+                      )}
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                          <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+                            اسم الموعد *
+                          </label>
+                          <input
+                            type="text"
+                            value={schedNameInput}
+                            onChange={(e) => setSchedNameInput(e.target.value)}
+                            placeholder="مثال: نسخة نهاية الدوام، نسخة منتصف الليل..."
+                            maxLength={80}
+                            className="w-full bg-white dark:bg-slate-900 border border-indigo-200 dark:border-slate-600 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 outline-none focus:ring-2 focus:ring-indigo-500"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+                            وقت التنفيذ اليومي *
+                          </label>
+                          <input
+                            type="time"
+                            dir="ltr"
+                            value={schedTimeInput}
+                            onChange={(e) => setSchedTimeInput(e.target.value)}
+                            className="w-full bg-white dark:bg-slate-900 border border-indigo-200 dark:border-slate-600 rounded-xl px-3 py-2 text-xs font-mono font-bold text-slate-900 dark:text-slate-100 outline-none focus:ring-2 focus:ring-indigo-500"
+                          />
+                        </div>
+                      </div>
+
+                      {/* Search Box for Continent / Timezone */}
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+                          بحث سريع عن المدينة أو الدولة أو المنطقة الزمنية
+                        </label>
+                        <div className="relative">
+                          <Search className="w-3.5 h-3.5 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                          <input
+                            type="text"
+                            value={schedTimezoneSearch}
+                            onChange={(e) => handleTimezoneSearchChange(e.target.value)}
+                            placeholder="ابحث بالعربي أو الإنجليزي: الرياض، دبي، القاهرة، لندن، Riyadh، London، GMT+3..."
+                            className="w-full bg-white dark:bg-slate-900 border border-indigo-200 dark:border-slate-600 rounded-xl ps-9 pe-8 py-2 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 outline-none focus:ring-2 focus:ring-indigo-500"
+                          />
+                          {schedTimezoneSearch && (
+                            <button
+                              type="button"
+                              onClick={() => handleTimezoneSearchChange('')}
+                              className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 absolute left-2.5 top-1/2 -translate-y-1/2 cursor-pointer"
+                              title="مسح البحث"
+                            >
+                              <X className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Step 1: Continent -> Step 2: Timezone */}
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                          <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+                            1. اختر القارة
+                          </label>
+                          <select
+                            value={schedContinentInput}
+                            onChange={(e) => handleContinentSelectChange(e.target.value)}
+                            className="w-full bg-white dark:bg-slate-900 border border-indigo-200 dark:border-slate-600 rounded-xl px-3 py-2 text-xs font-semibold text-slate-900 dark:text-slate-100 outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer"
+                          >
+                            <option value="all">جميع القارات</option>
+                            {availableContinents.map((c) => (
+                              <option key={c.id} value={c.id}>
+                                {c.labelAr} ({c.labelEn})
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+
+                        <div>
+                          <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+                            2. اختر المنطقة الزمنية ({filteredTimezones.length})
+                          </label>
+                          {filteredTimezones.length > 0 ? (
+                            <select
+                              value={
+                                filteredTimezones.some((z) => z.timezone === schedTimezoneInput)
+                                  ? schedTimezoneInput
+                                  : filteredTimezones[0].timezone
+                              }
+                              onChange={(e) => setSchedTimezoneInput(e.target.value)}
+                              className="w-full bg-white dark:bg-slate-900 border border-indigo-200 dark:border-slate-600 rounded-xl px-3 py-2 text-xs font-semibold text-slate-900 dark:text-slate-100 outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer"
+                            >
+                              {filteredTimezones.map((tz) => (
+                                <option key={tz.timezone} value={tz.timezone}>
+                                  {tz.labelAr !== tz.cityLabelEn
+                                    ? `${tz.labelAr} — ${tz.timezone} (${tz.offsetLabel})`
+                                    : `${tz.cityLabelEn} — ${tz.timezone} (${tz.offsetLabel})`}
+                                </option>
+                              ))}
+                            </select>
+                          ) : (
+                            <div className="bg-white dark:bg-slate-900 border border-amber-300 dark:border-amber-700 rounded-xl px-3 py-2 text-[11px] text-amber-800 dark:text-amber-200 flex items-center justify-between gap-2">
+                              <span>لا توجد نتائج في هذه القارة</span>
+                              <button
+                                type="button"
+                                onClick={() => handleContinentSelectChange('all')}
+                                className="text-indigo-600 dark:text-indigo-400 font-bold underline cursor-pointer shrink-0"
+                              >
+                                بحث في كل القارات
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+
+                      {schedTimezoneInput && (
+                        <div className="bg-white/90 dark:bg-slate-900/90 border border-indigo-100 dark:border-slate-700 rounded-xl px-3 py-2 text-[11px] text-slate-700 dark:text-slate-200 flex flex-wrap items-center justify-between gap-2">
+                          <span className="flex items-center gap-1.5">
+                            <Globe className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 shrink-0" />
+                            <span>
+                              المحدد: <strong>{getTimezoneDisplayLabel(schedTimezoneInput)}</strong>
+                            </span>
+                          </span>
+                          <span className="font-semibold text-indigo-700 dark:text-indigo-300">
+                            الوقت الآن هناك: {formatLiveClockInTimezone(schedTimezoneInput)}
+                          </span>
+                        </div>
+                      )}
+
+                      <div className="flex items-center justify-end gap-2 pt-1">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsScheduleEditorOpen(false);
+                            setEditingScheduleId(null);
+                            setSchedFormError(null);
+                          }}
+                          className="bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-slate-600 text-xs font-bold px-3.5 py-2 rounded-xl transition cursor-pointer"
+                        >
+                          إلغاء
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleSaveScheduleItem}
+                          disabled={isSavingSchedule || filteredTimezones.length === 0}
+                          className="bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-xs font-bold px-4 py-2 rounded-xl transition flex items-center gap-1.5 cursor-pointer shadow-xs"
+                        >
+                          <Save className="w-3.5 h-3.5" />
+                          <span>{isSavingSchedule ? 'جاري الحفظ...' : editingScheduleId ? 'حفظ التعديل' : 'إضافة وحفظ الموعد'}</span>
+                        </button>
+                      </div>
+                    </div>
+                  )}
                 </div>
               </div>
             </div>

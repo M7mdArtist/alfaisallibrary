@@ -255,6 +255,13 @@ export const AuditLogsModule: React.FC<AuditLogsModuleProps> = ({ currentUser })
           bgColor: 'bg-violet-50 text-violet-800 border-violet-200 dark:bg-violet-900/40 dark:text-violet-300 dark:border-violet-700',
           dotColor: 'bg-violet-500',
         };
+      case 'catalog_recalculated':
+        return {
+          label: 'إعادة حساب الأقسام والإحصائيات',
+          icon: RefreshCw,
+          bgColor: 'bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-900/40 dark:text-emerald-300 dark:border-emerald-700',
+          dotColor: 'bg-emerald-500',
+        };
       case 'settings_updated':
         return {
           label: 'تحديث قواعد وإعدادات النظام',
@@ -380,6 +387,7 @@ export const AuditLogsModule: React.FC<AuditLogsModuleProps> = ({ currentUser })
           'category_created',
           'category_updated',
           'category_deleted',
+          'catalog_recalculated',
         ].includes(l.action_type)
       );
     } else if (categoryFilter === 'users') {

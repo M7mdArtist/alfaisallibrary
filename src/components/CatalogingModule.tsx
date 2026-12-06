@@ -18,6 +18,7 @@ interface CatalogingModuleProps {
   onBulkImportBooks?: (books: Partial<BookType>[]) => Promise<{ success: boolean; count: number; message?: string }>;
   onRefreshCategories?: () => void;
   onClearAllBooks?: () => Promise<boolean>;
+  onRecalculateLibrary?: () => Promise<any>;
 }
 
 export const CatalogingModule: React.FC<CatalogingModuleProps> = ({
@@ -29,6 +30,7 @@ export const CatalogingModule: React.FC<CatalogingModuleProps> = ({
   onBulkImportBooks,
   onRefreshCategories,
   onClearAllBooks,
+  onRecalculateLibrary,
 }) => {
   const [isAddingNew, setIsAddingNew] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
@@ -45,6 +47,7 @@ export const CatalogingModule: React.FC<CatalogingModuleProps> = ({
   const [catDescInput, setCatDescInput] = useState('');
   const [editingCat, setEditingCat] = useState<Category | null>(null);
   const [isCatSubmitting, setIsCatSubmitting] = useState(false);
+  const [isRecalculatingCats, setIsRecalculatingCats] = useState(false);
   const [catMsg, setCatMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   // Form State
@@ -371,6 +374,33 @@ export const CatalogingModule: React.FC<CatalogingModuleProps> = ({
     setCatNameInput('');
     setCatColorInput('#2563eb');
     setCatDescInput('');
+  };
+
+  const handleRecalculateCats = async () => {
+    if (!onRecalculateLibrary || isRecalculatingCats) return;
+    setIsRecalculatingCats(true);
+    setCatMsg(null);
+    try {
+      const res = await onRecalculateLibrary();
+      if (!res || res.success === false) {
+        setCatMsg({ type: 'error', text: res?.error || 'تعذر إعادة حساب الأقسام والإحصائيات' });
+        return;
+      }
+      const details: string[] = [];
+      if ((res.createdCategories || 0) > 0) details.push(`استعادة/إنشاء ${res.createdCategories} قسم`);
+      if ((res.mergedCategories || 0) > 0) details.push(`دمج ${res.mergedCategories} قسم مكرر`);
+      if ((res.repairedBooks || 0) > 0) details.push(`ربط ${res.repairedBooks} كتاب`);
+      setCatMsg({
+        type: 'success',
+        text: `تمت إعادة حساب الأقسام والإحصائيات بنجاح (${res.totalCategories ?? categories.length} قسم)${
+          details.length > 0 ? `: ${details.join('، ')}` : ' — جميع الأقسام متطابقة.'
+        }`,
+      });
+    } catch (err: any) {
+      setCatMsg({ type: 'error', text: err?.message || 'حدث خطأ أثناء إعادة حساب الأقسام' });
+    } finally {
+      setIsRecalculatingCats(false);
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -1616,14 +1646,28 @@ export const CatalogingModule: React.FC<CatalogingModuleProps> = ({
 
               {/* Current Categories List */}
               <div className="space-y-3">
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <h4 className="text-xs font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
                     <Layers className="w-4 h-4 text-slate-600 dark:text-slate-400" />
                     <span>أقسام وتصنيفات المكتبة الحالية ({categories.length})</span>
                   </h4>
-                  <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                    إجمالي الكتب المفهرسة: {books.length} كتاب
-                  </span>
+                  <div className="flex items-center gap-2">
+                    <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                      إجمالي الكتب المفهرسة: {books.length} كتاب
+                    </span>
+                    {onRecalculateLibrary && (
+                      <button
+                        type="button"
+                        onClick={handleRecalculateCats}
+                        disabled={isRecalculatingCats}
+                        className="bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-[11px] font-bold px-3 py-1.5 rounded-lg transition flex items-center gap-1.5 cursor-pointer shadow-2xs"
+                        title="فحص الكتب وإعادة ربط الأقسام المفقودة وإعادة حساب الإحصائيات"
+                      >
+                        <RefreshCw className={`w-3.5 h-3.5 ${isRecalculatingCats ? 'animate-spin' : ''}`} />
+                        <span>{isRecalculatingCats ? 'جاري إعادة الحساب...' : 'إعادة حساب الأقسام والإحصائيات'}</span>
+                      </button>
+                    )}
+                  </div>
                 </div>
 
                 {categories.length === 0 ? (

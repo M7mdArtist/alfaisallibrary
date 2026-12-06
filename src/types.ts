@@ -110,11 +110,30 @@ export interface SystemSettings {
 export interface DashboardStats {
   total_titles: number;
   total_copies: number;
+  available_copies?: number;
   active_loans: number;
   overdue_loans: number;
   total_patrons: number;
   active_students: number;
   total_categories: number;
+  uncategorized_books?: number;
+  mismatched_category_books?: number;
+  last_recalculated_at?: string;
+}
+
+export interface LibraryRecalculationResult {
+  success: boolean;
+  createdCategories: number;
+  mergedCategories: number;
+  repairedBooks: number;
+  syncedBookNames: number;
+  repairedCopies: number;
+  totalCategories: number;
+  totalBooks: number;
+  uncategorizedBooks: number;
+  recalculatedAt: string;
+  message?: string;
+  error?: string;
 }
 
 export interface DatabaseStatus {
@@ -196,6 +215,7 @@ export type LogActionType =
   | 'category_created'         // إنشاء تصنيف/قسم جديد
   | 'category_updated'         // تعديل بيانات تصنيف/قسم
   | 'category_deleted'         // حذف تصنيف/قسم
+  | 'catalog_recalculated'     // إعادة حساب الأقسام والإحصائيات
   | 'settings_updated'         // تعديل قواعد وإعدادات النظام
   | 'kiosk_device_changed'     // تفعيل أو فك قفل جهاز بحث آلي
   | 'backup_exported'          // تصدير نسخة احتياطية للنظام

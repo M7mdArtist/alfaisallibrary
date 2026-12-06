@@ -1481,6 +1481,25 @@ async function startServer() {
     }
   });
 
+  // Recalculate Categories & Library Statistics
+  app.post('/api/library/recalculate', async (req, res) => {
+    try {
+      const caller = getCaller(req);
+      if (caller.role !== 'admin' && caller.role !== 'manager' && caller.role !== 'librarian') {
+        return res.status(403).json({
+          error: 'غير مصرح: إعادة حساب الأقسام والإحصائيات مقتصرة على الكادر الإداري فقط.'
+        });
+      }
+      const result = await db.recalculateCategoriesAndStats(caller);
+      res.json({
+        ...result,
+        message: 'تمت إعادة حساب الأقسام وإحصائيات المكتبة بنجاح.'
+      });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message || 'تعذر إعادة حساب الأقسام والإحصائيات' });
+    }
+  });
+
   // System Settings
   app.get('/api/settings', async (req, res) => {
     try {
@@ -1566,6 +1585,108 @@ async function startServer() {
           }
         }
         payload.magazines_upload_roles = Array.from(allowedSet).join(',');
+      }
+
+      delete payload.discord_daily_backup_last_date;
+      delete payload.discord_daily_backup_last_runs;
+
+      if ('discord_daily_backup_hour' in payload) {
+        const parsedHour = Number.parseInt(String(payload.discord_daily_backup_hour ?? '').trim(), 10);
+        if (!Number.isInteger(parsedHour) || parsedHour < 0 || parsedHour > 23) {
+          return res.status(400).json({ error: 'ساعة النسخ الاحتياطي التلقائي يجب أن تكون بين 00 و 23 بتوقيت الرياض.' });
+        }
+        const currentSettings = await db.getSettings();
+        const normalizedHour = String(parsedHour).padStart(2, '0');
+        payload.discord_daily_backup_hour = normalizedHour;
+        if (currentSettings.discord_daily_backup_hour !== normalizedHour) {
+          payload.discord_daily_backup_last_date = '';
+        }
+      }
+
+      if ('discord_backup_schedules' in payload) {
+        let rawList: any[] = [];
+        try {
+          rawList =
+            typeof payload.discord_backup_schedules === 'string'
+              ? JSON.parse(payload.discord_backup_schedules || '[]')
+              : Array.isArray(payload.discord_backup_schedules)
+              ? payload.discord_backup_schedules
+              : [];
+        } catch {
+          return res.status(400).json({ error: 'صيغة مواعيد النسخ التلقائي غير صالحة.' });
+        }
+
+        if (!Array.isArray(rawList)) {
+          return res.status(400).json({ error: 'قائمة مواعيد النسخ التلقائي يجب أن تكون مصفوفة صالحة.' });
+        }
+
+        const currentSettings = await db.getSettings();
+        let prevSchedules: any[] = [];
+        let prevLastRuns: Record<string, string> = {};
+        try {
+          prevSchedules = JSON.parse(currentSettings.discord_backup_schedules || '[]');
+        } catch {}
+        try {
+          prevLastRuns = JSON.parse(currentSettings.discord_daily_backup_last_runs || '{}');
+        } catch {}
+        const prevMap = new Map(
+          (Array.isArray(prevSchedules) ? prevSchedules : []).map((s: any) => [String(s?.id || ''), s])
+        );
+
+        const cleanedSchedules: Array<{
+          id: string;
+          name: string;
+          time: string;
+          continent: string;
+          timezone: string;
+          enabled: boolean;
+        }> = [];
+        const seenIds = new Set<string>();
+
+        for (let idx = 0; idx < Math.min(rawList.length, 20); idx++) {
+          const item = rawList[idx];
+          if (!item || typeof item !== 'object') continue;
+          const name = String(item.name || '').trim().slice(0, 80);
+          const time = String(item.time || '').trim();
+          const timezone = String(item.timezone || '').trim();
+          if (!name) {
+            return res.status(400).json({ error: 'يرجى إدخال اسم لكل موعد نسخ احتياطي.' });
+          }
+          if (!/^([01]\d|2[0-3]):([0-5]\d)$/.test(time)) {
+            return res.status(400).json({ error: `صيغة الوقت غير صالحة للموعد "${name}".` });
+          }
+          try {
+            new Intl.DateTimeFormat('en-US', { timeZone: timezone }).format(new Date());
+          } catch {
+            return res.status(400).json({ error: `المنطقة الزمنية غير صالحة للموعد "${name}".` });
+          }
+          let id = String(item.id || `sched_${Date.now()}_${idx}`).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64);
+          if (!id || seenIds.has(id)) {
+            id = `sched_${Date.now()}_${idx}`;
+          }
+          seenIds.add(id);
+          const continent = String(item.continent || timezone.split('/')[0] || 'Asia').trim().slice(0, 40);
+          cleanedSchedules.push({
+            id,
+            name,
+            time,
+            continent,
+            timezone,
+            enabled: item.enabled !== false,
+          });
+        }
+
+        // Preserve last_runs only for unchanged schedules so edited time/zone can run today
+        const nextLastRuns: Record<string, string> = {};
+        for (const s of cleanedSchedules) {
+          const prev = prevMap.get(s.id);
+          if (prev && prev.time === s.time && prev.timezone === s.timezone && prevLastRuns[s.id]) {
+            nextLastRuns[s.id] = prevLastRuns[s.id];
+          }
+        }
+
+        payload.discord_backup_schedules = JSON.stringify(cleanedSchedules);
+        payload.discord_daily_backup_last_runs = JSON.stringify(nextLastRuns);
       }
 
       const updated = await db.updateSettings(payload, caller, { skipLog: silentLog });
@@ -2657,92 +2778,241 @@ async function startServer() {
       console.warn('[DISCORD_GATEWAY] Boot sync skipped:', err?.message);
     }
 
-    // Automated Daily Backup Cron / Interval (Runs every 24 hours, plus 30s after boot check)
+    // Automated Multi-Timezone Daily Backup Scheduler (Checks every minute across custom schedules)
+    const getZonedDateTimeParts = (timeZone: string, date = new Date()) => {
+      const parts = new Intl.DateTimeFormat('en-CA', {
+        timeZone,
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        hourCycle: 'h23',
+      }).formatToParts(date);
+      const getPart = (type: string) => parts.find((p) => p.type === type)?.value || '';
+      const dateStr = `${getPart('year')}-${getPart('month')}-${getPart('day')}`;
+      const hourNum = Number.parseInt(getPart('hour'), 10) % 24;
+      const minuteNum = Number.parseInt(getPart('minute'), 10) % 60;
+      const hour = Number.isInteger(hourNum) ? hourNum : 0;
+      const minute = Number.isInteger(minuteNum) ? minuteNum : 0;
+      return {
+        dateStr,
+        hour,
+        minute,
+        totalMinutes: hour * 60 + minute,
+        formatted: `${dateStr} ${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`,
+      };
+    };
+
+    let isBackupDispatchRunning = false;
+    const dispatchedRunKeys = new Set<string>();
+
+    const dispatchBackupForSchedule = async (
+      settings: Record<string, string>,
+      botToken: string,
+      backupChannelId: string,
+      webhookUrl: string,
+      schedule: { id: string; name: string; time: string; timezone: string },
+      zonedNow: { dateStr: string; formatted: string }
+    ): Promise<boolean> => {
+      console.log(
+        `[BACKUP] Starting scheduled Discord backup "${schedule.name}" (${zonedNow.formatted} ${schedule.timezone})...`
+      );
+      const books = await db.getBooks();
+      const categories = await db.getCategories();
+      const rawPatrons = await db.getPatrons(undefined, 'admin');
+      const patrons = rawPatrons.map(({ password_hash, ...safe }) => safe);
+      const loans = await db.getAllLoans();
+      const requests = await db.getBorrowRequests();
+      const recentLogs = await db.getLogs('admin', { limit: 15 });
+
+      const backupData = {
+        app: 'Koha School Library ILS',
+        version: '2.0.0',
+        export_date: new Date().toISOString(),
+        schedule_name: schedule.name,
+        schedule_time: schedule.time,
+        schedule_timezone: schedule.timezone,
+        schedule_local_date: zonedNow.dateStr,
+        exported_by: `النظام (النسخ التلقائي: ${schedule.name})`,
+        system_stats: {
+          books_count: books.length,
+          patrons_count: patrons.length,
+          categories_count: categories.length,
+          loans_count: loans.length,
+          active_loans_count: loans.filter((l) => l.status === 'active' || l.status === 'overdue' || l.status === 'renewed').length,
+          requests_count: requests.length,
+        },
+        settings,
+        categories,
+        books,
+        patrons,
+        loans,
+        requests,
+      };
+
+      const filename = `koha-daily-backup-${zonedNow.dateStr}.json`;
+      const jsonContent = JSON.stringify(backupData, null, 2);
+      const localTimeDisplay = new Date().toLocaleString('ar-SA', { timeZone: schedule.timezone });
+
+      const embed = {
+        title: `🕒 النسخة الاحتياطية التلقائية — ${schedule.name}`,
+        description: `تم تصدير وحفظ النسخة الاحتياطية بنجاح وفق الموعد المجدول (${schedule.time} • ${schedule.timezone}).`,
+        color: 0x3b82f6,
+        fields: [
+          { name: '🏷️ اسم الموعد', value: schedule.name, inline: true },
+          { name: '🌍 المنطقة الزمنية', value: schedule.timezone, inline: true },
+          { name: '⏰ التوقيت المحلي للمنطقة', value: localTimeDisplay, inline: true },
+          { name: '📚 عدد الكتب', value: `${books.length}`, inline: true },
+          { name: '👥 عدد المستعيرين', value: `${patrons.length}`, inline: true },
+          {
+            name: '📖 الإعارات النشطة',
+            value: `${loans.filter((l) => l.status === 'active' || l.status === 'overdue').length}`,
+            inline: true,
+          },
+          {
+            name: '📋 أحدث الحركات المسجلة',
+            value:
+              recentLogs
+                .slice(0, 4)
+                .map((l, i) => `${i + 1}. ${l.details?.summary || l.action_type}`)
+                .join('\n') || 'لا توجد حركات',
+            inline: false,
+          },
+        ],
+        footer: { text: `النسخ الاحتياطي التلقائي المجدول (${schedule.timezone}) • بوت ديسكورد` },
+        timestamp: new Date().toISOString(),
+      };
+
+      if (botToken && backupChannelId) {
+        const res = await sendBotChannelMessage(
+          botToken,
+          backupChannelId,
+          `🔄 **النسخة الاحتياطية التلقائية: ${schedule.name}**`,
+          [embed],
+          { filename, content: jsonContent }
+        );
+        return res.success;
+      }
+      if (webhookUrl) {
+        const res = await sendDiscordNotification(
+          webhookUrl,
+          `🔄 **النسخة الاحتياطية التلقائية: ${schedule.name}**`,
+          [embed],
+          { filename, content: jsonContent }
+        );
+        return Boolean(res?.success);
+      }
+      return false;
+    };
+
     const runAutoDiscordBackup = async () => {
+      if (isBackupDispatchRunning) return;
+      isBackupDispatchRunning = true;
       try {
         const settings = await db.getSettings();
         const webhookUrl = (settings.discord_webhook_url || process.env.DISCORD_WEBHOOK_URL || '').trim();
         const isEnabled = settings.discord_daily_backup_enabled === 'true';
+        if (!isEnabled) return;
 
         const botToken = (settings.discord_bot_token || '').trim();
         const backupChannelId = (settings.discord_channel_backups || '').trim();
+        if (!((botToken && backupChannelId) || webhookUrl)) return;
 
-        if (isEnabled && (botToken && backupChannelId || webhookUrl)) {
-          console.log('[BACKUP] Starting automated daily Discord backup dispatch...');
-          const books = await db.getBooks();
-          const categories = await db.getCategories();
-          const rawPatrons = await db.getPatrons(undefined, 'admin');
-          const patrons = rawPatrons.map(({ password_hash, ...safe }) => safe);
-          const loans = await db.getAllLoans();
-          const requests = await db.getBorrowRequests();
-          const recentLogs = await db.getLogs('admin', { limit: 15 });
+        let schedules: Array<{ id: string; name: string; time: string; timezone: string; enabled: boolean }> = [];
+        let hasCustomConfig = false;
+        if (settings.discord_backup_schedules && settings.discord_backup_schedules.trim()) {
+          try {
+            const parsed = JSON.parse(settings.discord_backup_schedules);
+            if (Array.isArray(parsed)) {
+              hasCustomConfig = parsed.length > 0;
+              schedules = parsed.filter((s: any) => s && s.enabled !== false);
+            }
+          } catch {}
+        }
 
-          const backupData = {
-            app: 'Koha School Library ILS',
-            version: '2.0.0',
-            export_date: new Date().toISOString(),
-            exported_by: 'النظام (الجدولة اليومية التلقائية)',
-            system_stats: {
-              books_count: books.length,
-              patrons_count: patrons.length,
-              categories_count: categories.length,
-              loans_count: loans.length,
-              active_loans_count: loans.filter((l) => l.status === 'active' || l.status === 'overdue' || l.status === 'renewed').length,
-              requests_count: requests.length,
+        // Legacy fallback only when no custom schedules array has been created yet
+        if (!hasCustomConfig && settings.discord_backup_schedules === undefined) {
+          const parsedHour = Number.parseInt(String(settings.discord_daily_backup_hour ?? '3').trim(), 10);
+          const targetHour = Number.isInteger(parsedHour) && parsedHour >= 0 && parsedHour <= 23 ? parsedHour : 3;
+          schedules = [
+            {
+              id: 'legacy_riyadh',
+              name: 'النسخة اليومية (الرياض)',
+              time: `${String(targetHour).padStart(2, '0')}:00`,
+              timezone: 'Asia/Riyadh',
+              enabled: true,
             },
-            settings,
-            categories,
-            books,
-            patrons,
-            loans,
-            requests,
-          };
+          ];
+        }
 
-          const dateStr = new Date().toISOString().split('T')[0];
-          const filename = `koha-daily-backup-${dateStr}.json`;
-          const jsonContent = JSON.stringify(backupData, null, 2);
+        if (schedules.length === 0) return;
 
-          const embed = {
-            title: '🕒 النسخة الاحتياطية اليومية المجدولة - مكتبة ثانوية الفيصل',
-            description: 'تم تصدير وحفظ النسخة الاحتياطية اليومية بنجاح وإرسالها إلى أرشيف السيرفر المعتمد.',
-            color: 0x3b82f6, // Blue
-            fields: [
-              { name: '📚 عدد الكتب', value: `${books.length}`, inline: true },
-              { name: '👥 عدد المستعيرين', value: `${patrons.length}`, inline: true },
-              { name: '📖 الإعارات النشطة', value: `${loans.filter((l) => l.status === 'active' || l.status === 'overdue').length}`, inline: true },
-              { name: '⏰ وقت الإجراء', value: new Date().toLocaleString('ar-SA'), inline: true },
-              { name: '📋 أحدث الحركات المسجلة', value: recentLogs.slice(0, 4).map((l, i) => `${i + 1}. ${l.details?.summary || l.action_type}`).join('\n') || 'لا توجد حركات', inline: false }
-            ],
-            footer: { text: 'النسخ الاحتياطي التلقائي اليومي • بوت ديسكورد' },
-            timestamp: new Date().toISOString()
-          };
+        let lastRuns: Record<string, string> = {};
+        try {
+          lastRuns = JSON.parse(settings.discord_daily_backup_last_runs || '{}') || {};
+        } catch {
+          lastRuns = {};
+        }
 
-          if (botToken && backupChannelId) {
-            await sendBotChannelMessage(
-              botToken,
-              backupChannelId,
-              '🔄 **تقرير النسخ الاحتياطي اليومي المجدول**',
-              [embed],
-              { filename, content: jsonContent }
-            );
-          } else if (webhookUrl) {
-            await sendDiscordNotification(
-              webhookUrl,
-              '🔄 **تقرير النسخ الاحتياطي اليومي المجدول**',
-              [embed],
-              { filename, content: jsonContent }
-            );
+        let runsUpdated = false;
+        for (const sched of schedules) {
+          const timeMatch = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(String(sched.time || '').trim());
+          if (!timeMatch) continue;
+          const targetTotalMinutes = Number(timeMatch[1]) * 60 + Number(timeMatch[2]);
+
+          let zonedNow;
+          try {
+            zonedNow = getZonedDateTimeParts(sched.timezone);
+          } catch {
+            continue;
           }
-          console.log('[BACKUP] Daily Discord backup dispatched successfully.');
+
+          const diffMinutes = zonedNow.totalMinutes - targetTotalMinutes;
+          if (diffMinutes < 0 || diffMinutes > 2) continue;
+
+          const runKey = `${sched.id}:${zonedNow.dateStr}`;
+          if (dispatchedRunKeys.has(runKey) || lastRuns[sched.id] === zonedNow.dateStr) {
+            continue;
+          }
+
+          dispatchedRunKeys.add(runKey);
+          const ok = await dispatchBackupForSchedule(
+            settings,
+            botToken,
+            backupChannelId,
+            webhookUrl,
+            sched,
+            zonedNow
+          );
+
+          if (ok) {
+            lastRuns[sched.id] = zonedNow.dateStr;
+            runsUpdated = true;
+            console.log(`[BACKUP] Dispatched "${sched.name}" (${zonedNow.formatted} ${sched.timezone}).`);
+          } else {
+            dispatchedRunKeys.delete(runKey);
+            console.warn(`[BACKUP] Dispatch warning for "${sched.name}"; will retry on next tick.`);
+          }
+        }
+
+        if (runsUpdated) {
+          await db.updateSettings(
+            { discord_daily_backup_last_runs: JSON.stringify(lastRuns) },
+            undefined,
+            { skipLog: true }
+          );
         }
       } catch (err: any) {
-        console.error('[BACKUP] Error running daily Discord backup:', err.message);
+        console.error('[BACKUP] Error running scheduled Discord backup:', err.message);
+      } finally {
+        isBackupDispatchRunning = false;
       }
     };
 
-    // Run 1 minute after server boot, then every 24 hours
-    setTimeout(runAutoDiscordBackup, 60 * 1000);
-    setInterval(runAutoDiscordBackup, 24 * 60 * 60 * 1000);
+    // Check 15 seconds after server boot, then every minute across all scheduled timezones
+    setTimeout(runAutoDiscordBackup, 15 * 1000);
+    setInterval(runAutoDiscordBackup, 60 * 1000);
   });
 }
 

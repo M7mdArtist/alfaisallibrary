@@ -919,6 +919,37 @@ export default function App() {
     }
   };
 
+  const handleRecalculateLibrary = async () => {
+    try {
+      const res = await fetch('/api/library/recalculate', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...getAuthHeaders(),
+        },
+        body: JSON.stringify({
+          caller_name: currentUser?.full_name || currentUser?.username,
+          caller_role: currentUser?.role,
+          caller_id: currentUser?.id,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        return {
+          success: false,
+          error: data.error || 'تعذر إعادة حساب الأقسام والإحصائيات',
+        };
+      }
+      await refreshData();
+      return data;
+    } catch (err: any) {
+      return {
+        success: false,
+        error: err?.message || 'حدث خطأ في الاتصال بالخادم أثناء إعادة الحساب',
+      };
+    }
+  };
+
   // Patron status toggling
   const handleTogglePatronStatus = async (patronId: number, status: 'active' | 'suspended') => {
     try {
@@ -1421,6 +1452,7 @@ export default function App() {
                     onBulkImportBooks={handleBulkImportBooks}
                     onRefreshCategories={refreshData}
                     onClearAllBooks={handleClearAllBooks}
+                    onRecalculateLibrary={handleRecalculateLibrary}
                   />
                 )}
 
@@ -1451,7 +1483,12 @@ export default function App() {
 
                 {/* 6. Reports & Statistics */}
                 {supervisorTab === 'stats' && (
-                  <StatsModule stats={stats} categories={categories} books={books} />
+                  <StatsModule
+                    stats={stats}
+                    categories={categories}
+                    books={books}
+                    onRecalculateLibrary={handleRecalculateLibrary}
+                  />
                 )}
 
                 {/* 7. VPS & MySQL Setup */}

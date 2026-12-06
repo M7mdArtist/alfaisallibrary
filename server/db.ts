@@ -132,6 +132,7 @@ export type DBLogActionType =
   | 'category_created'         // إنشاء تصنيف/قسم جديد
   | 'category_updated'         // تعديل بيانات تصنيف/قسم
   | 'category_deleted'         // حذف تصنيف/قسم
+  | 'catalog_recalculated'     // إعادة حساب الأقسام والإحصائيات
   | 'settings_updated'         // تعديل قواعد وإعدادات النظام
   | 'kiosk_device_changed'     // تفعيل أو فك قفل جهاز بحث آلي
   | 'backup_exported'          // تصدير نسخة احتياطية للنظام
@@ -262,6 +263,10 @@ class DatabaseManager {
     student_allow_password_change: 'true',
     discord_webhook_url: '',
     discord_daily_backup_enabled: 'false',
+    discord_daily_backup_hour: '03',
+    discord_daily_backup_last_date: '',
+    discord_backup_schedules: '[]',
+    discord_daily_backup_last_runs: '{}',
     discord_send_logs: 'true',
     discord_bot_token: '',
     discord_guild_id: '',
@@ -390,17 +395,8 @@ class DatabaseManager {
         if (!hasLegacyNames && data.requests) {
           this.localUsers = (data.users || []).map((u: any) => this.normalizeUser(u));
           this.localBooks = sortBooksByShelfLocation(data.books || []);
-          // Load supervisor-defined categories, ignoring any legacy hardcoded dewey categories
-          const rawCats = data.categories || [];
-          this.localCategories = rawCats.filter(
-            (c: any) =>
-              c.dewey_code !== '000' &&
-              c.dewey_code !== '100' &&
-              c.dewey_code !== '200' &&
-              c.dewey_code !== '300' &&
-              !c.name?.includes('المعارف العامة') &&
-              !c.name?.includes('ديوي')
-          );
+          const rawCats = Array.isArray(data.categories) ? data.categories : [];
+          this.localCategories = rawCats.filter((c: any) => c && c.id && c.name && String(c.name).trim());
           this.localLoans = data.loans || [];
           this.localRequests = data.requests || [];
           this.localLogs = data.logs || [];
@@ -1539,17 +1535,20 @@ class DatabaseManager {
     return this.localCategories;
   }
 
-  async findOrCreateCategory(name: string): Promise<{ id: number; name: string; color: string } | null> {
+  async findOrCreateCategory(name: string, deweyCode = ''): Promise<{ id: number; name: string; color: string } | null> {
     const cleanName = (name || '').trim();
     if (!cleanName) return null;
 
-    // حماية فائقة: إذا كان الاسم طويلاً جداً (أكثر من 35 حرف أو أكثر من 4 كلمات) فهو بالتأكيد عنوان كتاب وليس قسماً
+    await this.init();
+
+    // حماية فائقة: إذا كان الاسم طويلاً جداً (أكثر من 35 حرف أو أكثر من 5 كلمات) فهو بالتأكيد عنوان كتاب وليس قسماً
     if (cleanName.length > 35 || cleanName.split(/\s+/).length > 5) {
-      const fallback = this.localCategories.find(c => c.name === 'المعارف العامة' || c.name === 'العلوم الدينية' || c.name === 'عام') || this.localCategories[0];
+      const allCats = await this.getCategories();
+      const fallback =
+        allCats.find((c: any) => c.name === 'المعارف العامة' || c.name === 'العلوم الدينية' || c.name === 'عام') ||
+        allCats[0];
       return fallback ? { id: fallback.id, name: fallback.name, color: fallback.color || '#2563eb' } : null;
     }
-
-    await this.init();
 
     const CATEGORY_PALETTE = [
       '#2563eb', // الأزرق الملكي
@@ -1564,42 +1563,47 @@ class DatabaseManager {
       '#475569', // الرمادي الصخري
     ];
 
+    const normTarget = normalizeArabic(cleanName);
+
     if (this.dbType === 'mysql' && this.pool) {
-      const [rows] = await this.pool.query<any[]>(
-        'SELECT id, name, color FROM categories WHERE LOWER(TRIM(name)) = LOWER(?) LIMIT 1',
-        [cleanName]
-      );
-      if (rows.length > 0) {
-        // إذا كان موجوداً: تخطى وتجاوز الإنشاء وأرجع القسم الحالي
-        return rows[0];
+      const [rows] = await this.pool.query<any[]>('SELECT id, name, color FROM categories ORDER BY id ASC');
+      const exactMatch = rows.find((c) => String(c.name || '').trim().toLowerCase() === cleanName.toLowerCase());
+      if (exactMatch) {
+        return exactMatch;
       }
-      // غير موجود: حطه قسم جديد
-      const [allCats] = await this.pool.query<any[]>('SELECT COUNT(*) as cnt FROM categories');
-      const color = CATEGORY_PALETTE[(allCats[0]?.cnt || 0) % CATEGORY_PALETTE.length];
+      const normalizedMatch = rows.find((c) => normalizeArabic(c.name) === normTarget);
+      if (normalizedMatch) {
+        return normalizedMatch;
+      }
+      const color = CATEGORY_PALETTE[rows.length % CATEGORY_PALETTE.length];
       const [res]: any = await this.pool.query(
         'INSERT INTO categories (name, dewey_code, color, description) VALUES (?, ?, ?, ?)',
-        [cleanName, '', color, 'تم إنشاؤه تلقائياً من استيراد قوقل شيت']
+        [cleanName, deweyCode, color, 'تم إنشاؤه تلقائياً']
       );
       return { id: res.insertId, name: cleanName, color };
     }
 
-    // Local storage: فحص هل القسم موجود مسبقاً
-    const existing = this.localCategories.find(
-      (c) => c.name.trim().toLowerCase() === cleanName.toLowerCase()
+    // Local storage: فحص هل القسم موجود مسبقاً (مطابقة مباشرة أو بعد تطبيع الحروف العربية)
+    const exactLocal = this.localCategories.find(
+      (c) => String(c.name || '').trim().toLowerCase() === cleanName.toLowerCase()
     );
-    if (existing) {
-      // إذا كان موجوداً: تخطى وتجاوز الإنشاء
-      return existing;
+    if (exactLocal) {
+      return exactLocal;
+    }
+    const normalizedLocal = this.localCategories.find((c) => normalizeArabic(c.name) === normTarget);
+    if (normalizedLocal) {
+      return normalizedLocal;
     }
 
     // إذا لم يكن موجوداً: حطه قسم جديد
     const color = CATEGORY_PALETTE[this.localCategories.length % CATEGORY_PALETTE.length];
-    const newId = this.localCategories.length > 0 ? Math.max(...this.localCategories.map((c) => c.id)) + 1 : 1;
+    const newId = this.localCategories.length > 0 ? Math.max(...this.localCategories.map((c) => Number(c.id) || 0)) + 1 : 1;
     const newCat = {
       id: newId,
       name: cleanName,
+      ...(deweyCode ? { dewey_code: deweyCode } : {}),
       color,
-      description: 'تم إنشاؤه تلقائياً من استيراد قوقل شيت'
+      description: 'تم إنشاؤه تلقائياً'
     };
     this.localCategories.push(newCat);
     this.saveLocalStore();
@@ -1894,7 +1898,19 @@ class DatabaseManager {
     const title = (data.title || 'كتاب بدون عنوان').trim().slice(0, 255);
     const author = (data.author?.trim() || 'المكتبة المدرسية').slice(0, 150);
     const barcode = await this.ensureUniqueBarcode(data.barcode || `BK-${Math.floor(100000 + Math.random() * 900000)}`);
-    const category = this.localCategories.find((c) => c.id === Number(data.category_id));
+    const allCategories = await this.getCategories();
+    let resolvedCategoryId = data.category_id ? Number(data.category_id) : undefined;
+    let category = resolvedCategoryId
+      ? allCategories.find((c: any) => Number(c.id) === resolvedCategoryId)
+      : undefined;
+
+    if (!category && data.category_name && data.category_name.trim()) {
+      const foundOrCreated = await this.findOrCreateCategory(data.category_name.trim());
+      if (foundOrCreated) {
+        resolvedCategoryId = foundOrCreated.id;
+        category = foundOrCreated;
+      }
+    }
 
     // Automatically search closest cover matching the title if not provided or generic
     let finalCoverUrl = data.cover_url?.trim();
@@ -1922,7 +1938,7 @@ class DatabaseManager {
           author,
           data.publisher ? data.publisher.slice(0, 150) : null,
           data.publish_year ? Number(data.publish_year) : null,
-          data.category_id ? Number(data.category_id) : null,
+          resolvedCategoryId || null,
           (data.dewey_code || category?.dewey_code || null)?.toString().slice(0, 50) || null,
           (data.shelf_location || 'المكتبة المدرسية').slice(0, 100),
           total,
@@ -1944,8 +1960,8 @@ class DatabaseManager {
         author,
         publisher: data.publisher ? data.publisher.slice(0, 150) : undefined,
         publish_year: data.publish_year ? Number(data.publish_year) : undefined,
-        category_id: data.category_id ? Number(data.category_id) : undefined,
-        category_name: category?.name,
+        category_id: resolvedCategoryId,
+        category_name: category?.name || data.category_name,
         dewey_code: data.dewey_code || category?.dewey_code,
         shelf_location: (data.shelf_location || 'المكتبة المدرسية').slice(0, 100),
         total_copies: total,
@@ -2024,6 +2040,7 @@ class DatabaseManager {
     }
 
     // Cache to prevent duplicate category creation in the same batch
+    const existingCatsSnapshot = await this.getCategories();
     const categoryCache = new Map<string, { id: number; name: string }>();
     const batchBarcodes = new Set<string>();
 
@@ -2038,7 +2055,7 @@ class DatabaseManager {
         if (categoryName && typeof categoryName === 'string' && categoryName.trim()) {
           const cleanName = categoryName.trim().slice(0, 100);
           // حماية إضافية: إذا كان اسم القسم مطابقاً تماماً لعنوان الكتاب أو مؤلفه أو طويلاً جداً، فهو خطأ قراءة وليس قسماً
-          const isTitleOrAuthor = 
+          const isTitleOrAuthor =
             cleanName.toLowerCase() === (data.title || '').trim().toLowerCase() ||
             cleanName.toLowerCase() === (data.author || '').trim().toLowerCase();
           const isTooLong = cleanName.length > 35 || cleanName.split(/\s+/).length > 5;
@@ -2047,11 +2064,11 @@ class DatabaseManager {
             // الاستعانة برقم ديوي لتحديد القسم الصحيح
             const dewey = String(data.dewey_code || '').trim();
             if (dewey.startsWith('2')) {
-              const relCat = this.localCategories.find(c => c.name === 'العلوم الدينية' || c.name === 'دين');
+              const relCat = existingCatsSnapshot.find((c: any) => c.name === 'العلوم الدينية' || c.name === 'دين');
               categoryId = relCat?.id;
               categoryName = relCat?.name || 'العلوم الدينية';
             } else if (dewey.startsWith('0') || /^[1-9]$|^[1-9][0-9]$/.test(dewey) || dewey.startsWith('1')) {
-              const genCat = this.localCategories.find(c => c.name === 'المعارف العامة' || c.name === 'عام');
+              const genCat = existingCatsSnapshot.find((c: any) => c.name === 'المعارف العامة' || c.name === 'عام');
               categoryId = genCat?.id;
               categoryName = genCat?.name || 'المعارف العامة';
             } else {
@@ -2063,7 +2080,7 @@ class DatabaseManager {
 
         if (categoryName && typeof categoryName === 'string' && categoryName.trim()) {
           const cleanName = categoryName.trim().slice(0, 100);
-          const key = cleanName.toLowerCase();
+          const key = normalizeArabic(cleanName);
           if (categoryCache.has(key)) {
             const cached = categoryCache.get(key)!;
             categoryId = cached.id;
@@ -2082,7 +2099,7 @@ class DatabaseManager {
             }
           }
         } else if (categoryId && !categoryName) {
-          const existing = this.localCategories.find((c) => c.id === categoryId);
+          const existing = existingCatsSnapshot.find((c: any) => Number(c.id) === categoryId);
           if (existing) categoryName = existing.name;
         }
 
@@ -2925,27 +2942,317 @@ class DatabaseManager {
     });
   }
 
+  // --- Dashboard Statistics & Library Recalculation ---
+  private inferCategoryFromDeweyNumber(rawCode?: string | null, rawDesc?: string | null): { name: string; dewey: string } | null {
+    const candidates = [rawCode, rawDesc].filter(Boolean).map((v) => String(v));
+    let numericStr = '';
+    for (const c of candidates) {
+      const match = c.match(/(?:^|\D)(\d{1,3})(?:\.\d+)?(?:\D|$)/);
+      if (match && match[1]) {
+        numericStr = match[1];
+        break;
+      }
+    }
+    if (!numericStr) return null;
+    const padded = numericStr.length <= 2 ? numericStr.padStart(3, '0') : numericStr;
+    const num = Number(padded);
+    if (isNaN(num)) return null;
+
+    if (num >= 0 && num < 100) return { name: 'المعارف العامة', dewey: '000' };
+    if (num >= 100 && num < 200) return { name: 'الفلسفة وعلم النفس', dewey: '100' };
+    if (num >= 200 && num < 300) return { name: 'العلوم الدينية', dewey: '200' };
+    if (num >= 300 && num < 400) return { name: 'العلوم الاجتماعية', dewey: '300' };
+    if (num >= 400 && num < 500) return { name: 'اللغة العربية واللغات', dewey: '400' };
+    if (num >= 500 && num < 600) return { name: 'العلوم الطبيعية والرياضيات', dewey: '500' };
+    if (num >= 600 && num < 700) return { name: 'العلوم التطبيقية والتقنية', dewey: '600' };
+    if (num >= 700 && num < 800) return { name: 'الفنون والرياضة', dewey: '700' };
+    if (num >= 800 && num < 900) return { name: 'الأدب والبلاغة', dewey: '800' };
+    if (num >= 900 && num < 1000) return { name: 'التاريخ والجغرافيا', dewey: '900' };
+    return null;
+  }
+
+  private extractValidBookCategoryName(book: any): string | null {
+    const raw = (book?.category_name || book?.categoryRaw || book?.category_raw || '').toString().trim();
+    if (!raw) return null;
+    const ignored = new Set(['غير محدد', 'بدون', 'بدون قسم', 'لا يوجد', '-', '—', 'null', 'undefined', 'n/a']);
+    if (ignored.has(raw.toLowerCase())) return null;
+    const normTitle = (book?.title || '').trim().toLowerCase();
+    const normAuthor = (book?.author || '').trim().toLowerCase();
+    if (raw.toLowerCase() === normTitle || (normAuthor && raw.toLowerCase() === normAuthor)) {
+      return null;
+    }
+    if (raw.length > 35 || raw.split(/\s+/).length > 5) {
+      return null;
+    }
+    return raw.slice(0, 100);
+  }
+
+  async recalculateCategoriesAndStats(
+    callerInfo?: { name?: string; role?: any; id?: number }
+  ): Promise<{
+    success: boolean;
+    createdCategories: number;
+    mergedCategories: number;
+    repairedBooks: number;
+    syncedBookNames: number;
+    repairedCopies: number;
+    totalCategories: number;
+    totalBooks: number;
+    uncategorizedBooks: number;
+    categories: any[];
+    stats: any;
+    recalculatedAt: string;
+  }> {
+    await this.init();
+
+    let createdCategories = 0;
+    let mergedCategories = 0;
+    let repairedBooks = 0;
+    let syncedBookNames = 0;
+    let repairedCopies = 0;
+
+    // 1. Deduplicate categories sharing the exact same normalized Arabic name
+    let categories = [...(await this.getCategories())];
+    const primaryByNorm = new Map<string, any>();
+    const duplicateToPrimaryId = new Map<number, number>();
+
+    for (const cat of categories.sort((a: any, b: any) => Number(a.id) - Number(b.id))) {
+      const normName = normalizeArabic(cat.name);
+      if (!normName) continue;
+      if (primaryByNorm.has(normName)) {
+        const primary = primaryByNorm.get(normName)!;
+        duplicateToPrimaryId.set(Number(cat.id), Number(primary.id));
+      } else {
+        primaryByNorm.set(normName, cat);
+      }
+    }
+
+    if (duplicateToPrimaryId.size > 0) {
+      if (this.dbType === 'mysql' && this.pool) {
+        for (const [dupId, primaryId] of duplicateToPrimaryId.entries()) {
+          await this.pool.query('UPDATE books SET category_id = ? WHERE category_id = ?', [primaryId, dupId]);
+          await this.pool.query('DELETE FROM categories WHERE id = ?', [dupId]);
+          mergedCategories++;
+        }
+      } else {
+        for (const b of this.localBooks) {
+          if (b.category_id && duplicateToPrimaryId.has(Number(b.category_id))) {
+            const primaryId = duplicateToPrimaryId.get(Number(b.category_id))!;
+            const primaryCat = categories.find((c: any) => Number(c.id) === primaryId);
+            b.category_id = primaryId;
+            if (primaryCat) b.category_name = primaryCat.name;
+            repairedBooks++;
+          }
+        }
+        this.localCategories = this.localCategories.filter(
+          (c: any) => !duplicateToPrimaryId.has(Number(c.id))
+        );
+        mergedCategories = duplicateToPrimaryId.size;
+      }
+      categories = [...(await this.getCategories())];
+    }
+
+    const catById = new Map<number, any>();
+    const catByNormName = new Map<string, any>();
+    for (const c of categories) {
+      catById.set(Number(c.id), c);
+      const norm = normalizeArabic(c.name);
+      if (norm && !catByNormName.has(norm)) {
+        catByNormName.set(norm, c);
+      }
+    }
+
+    const findMatchingExistingByDewey = (dewey: string, inferredName: string): any | null => {
+      const normInferred = normalizeArabic(inferredName);
+      if (catByNormName.has(normInferred)) return catByNormName.get(normInferred);
+
+      const hundreds = dewey.charAt(0);
+      const byDewey = categories.find((c: any) => String(c.dewey_code || '').trim().startsWith(hundreds));
+      if (byDewey) return byDewey;
+
+      // Keyword fallback for custom names matching standard Dewey domains
+      if (hundreds === '0') {
+        return categories.find((c: any) => normalizeArabic(c.name).includes('معارف')) || null;
+      }
+      if (hundreds === '2') {
+        return (
+          categories.find((c: any) => {
+            const n = normalizeArabic(c.name);
+            return n.includes('دين') || n.includes('اسلام');
+          }) || null
+        );
+      }
+      return null;
+    };
+
+    const resolveOrCreateCategory = async (targetName: string, deweyHint = ''): Promise<any | null> => {
+      const clean = targetName.trim();
+      if (!clean) return null;
+      const norm = normalizeArabic(clean);
+      if (catByNormName.has(norm)) {
+        return catByNormName.get(norm);
+      }
+      const created = await this.findOrCreateCategory(clean, deweyHint);
+      if (created) {
+        if (!catById.has(Number(created.id))) {
+          createdCategories++;
+        }
+        catById.set(Number(created.id), created);
+        catByNormName.set(normalizeArabic(created.name), created);
+      }
+      return created;
+    };
+
+    // 2. Scan all books & repair/link categories + verify available_copies against active loans
+    const activeLoans = await this.getActiveLoans();
+    const activeLoansCountByBookId = new Map<number, number>();
+    for (const loan of activeLoans) {
+      const bId = Number(loan.book_id);
+      activeLoansCountByBookId.set(bId, (activeLoansCountByBookId.get(bId) || 0) + 1);
+    }
+
+    const booksList = this.dbType === 'mysql' ? await this.getBooks() : this.localBooks;
+
+    for (const book of booksList) {
+      const currentCatId = book.category_id ? Number(book.category_id) : undefined;
+      const validCat = currentCatId ? catById.get(currentCatId) : undefined;
+
+      if (validCat) {
+        if (this.dbType !== 'mysql' && book.category_name !== validCat.name) {
+          book.category_name = validCat.name;
+          syncedBookNames++;
+        }
+      } else {
+        // Book has missing or broken category_id -> resolve from category_name or Dewey code
+        const explicitName = this.extractValidBookCategoryName(book);
+        const deweyGuess = this.inferCategoryFromDeweyNumber(book.dewey_code, book.description);
+
+        let targetCat: any | null = null;
+        if (explicitName && explicitName !== 'عام') {
+          targetCat = await resolveOrCreateCategory(explicitName, deweyGuess?.dewey || '');
+        } else if (deweyGuess) {
+          targetCat =
+            findMatchingExistingByDewey(deweyGuess.dewey, deweyGuess.name) ||
+            (await resolveOrCreateCategory(deweyGuess.name, deweyGuess.dewey));
+        } else if (explicitName === 'عام') {
+          targetCat = await resolveOrCreateCategory('عام');
+        }
+
+        if (targetCat) {
+          if (this.dbType === 'mysql' && this.pool) {
+            await this.pool.query('UPDATE books SET category_id = ? WHERE id = ?', [targetCat.id, book.id]);
+          } else {
+            book.category_id = Number(targetCat.id);
+            book.category_name = targetCat.name;
+          }
+          repairedBooks++;
+        }
+      }
+
+      // Check available_copies integrity vs active loans
+      const totalCopies = Math.max(1, Number(book.total_copies) || 1);
+      const activeCount = activeLoansCountByBookId.get(Number(book.id)) || 0;
+      const expectedAvailable = Math.max(0, totalCopies - activeCount);
+      if (Number(book.available_copies) !== expectedAvailable) {
+        if (this.dbType === 'mysql' && this.pool) {
+          await this.pool.query('UPDATE books SET available_copies = ? WHERE id = ?', [expectedAvailable, book.id]);
+        } else {
+          book.available_copies = expectedAvailable;
+        }
+        repairedCopies++;
+      }
+    }
+
+    if (this.dbType !== 'mysql') {
+      this.saveLocalStore();
+    }
+
+    const freshCategories = await this.getCategories();
+    const freshStats = await this.getDashboardStats();
+    const recalculatedAt = new Date().toISOString();
+
+    const actorName = callerInfo?.name || 'مسؤول المكتبة';
+    const actorRole = callerInfo?.role && callerInfo.role !== 'system' ? callerInfo.role : 'manager';
+
+    this.addLog({
+      action_type: 'catalog_recalculated',
+      actor_id: callerInfo?.id,
+      actor_name: actorName,
+      actor_role: actorRole,
+      target_type: 'system',
+      target_title: 'إعادة حساب الأقسام والإحصائيات',
+      details: {
+        summary: `تمت إعادة حساب الأقسام والإحصائيات بواسطة (${actorName}): ${freshCategories.length} قسم، ${freshStats.total_titles} عنوان كتاب (تم إنشاء/استعادة ${createdCategories} قسم، ربط ${repairedBooks} كتاب، ومزامنة ${syncedBookNames} اسم قسم، وتصحيح ${repairedCopies} رصيد نسخ).`,
+        extra: {
+          createdCategories,
+          mergedCategories,
+          repairedBooks,
+          syncedBookNames,
+          repairedCopies,
+          totalCategories: freshCategories.length,
+          totalBooks: freshStats.total_titles,
+          uncategorizedBooks: freshStats.uncategorized_books || 0,
+        },
+      },
+    }).catch(() => {});
+
+    return {
+      success: true,
+      createdCategories,
+      mergedCategories,
+      repairedBooks,
+      syncedBookNames,
+      repairedCopies,
+      totalCategories: freshCategories.length,
+      totalBooks: freshStats.total_titles,
+      uncategorizedBooks: freshStats.uncategorized_books || 0,
+      categories: freshCategories,
+      stats: { ...freshStats, last_recalculated_at: recalculatedAt },
+      recalculatedAt,
+    };
+  }
+
   // --- Dashboard Statistics ---
   async getDashboardStats() {
     await this.init();
-    const books = await this.getBooks();
-    const activeLoans = await this.getActiveLoans();
-    const patrons = await this.getPatrons();
+    const [books, categories, activeLoans, patrons] = await Promise.all([
+      this.getBooks(),
+      this.getCategories(),
+      this.getActiveLoans(),
+      this.getPatrons()
+    ]);
     const todayStr = new Date().toISOString().split('T')[0];
 
+    const categoryIds = new Set<number>(categories.map((c: any) => Number(c.id)));
     const totalTitles = books.length;
     const totalCopies = books.reduce((acc, b) => acc + (Number(b.total_copies) || 1), 0);
+    const availableCopies = books.reduce((acc, b) => acc + Math.max(0, Number(b.available_copies) || 0), 0);
     const overdueLoans = activeLoans.filter((l) => l.due_date < todayStr || l.status === 'overdue').length;
     const activeStudents = patrons.filter((p) => p.role === 'student' && p.active_loans_count > 0).length;
+
+    let uncategorizedBooks = 0;
+    let mismatchedCategoryBooks = 0;
+    for (const b of books) {
+      const catId = b.category_id ? Number(b.category_id) : undefined;
+      if (!catId || !categoryIds.has(catId)) {
+        uncategorizedBooks++;
+        if (this.extractValidBookCategoryName(b) || (b.dewey_code && String(b.dewey_code).trim())) {
+          mismatchedCategoryBooks++;
+        }
+      }
+    }
 
     return {
       total_titles: totalTitles,
       total_copies: totalCopies,
+      available_copies: availableCopies,
       active_loans: activeLoans.length,
       overdue_loans: overdueLoans,
       total_patrons: patrons.length,
       active_students: activeStudents,
-      total_categories: this.localCategories.length
+      total_categories: categories.length,
+      uncategorized_books: uncategorizedBooks,
+      mismatched_category_books: mismatchedCategoryBooks,
     };
   }
 

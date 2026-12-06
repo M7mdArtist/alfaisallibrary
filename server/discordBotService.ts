@@ -990,8 +990,8 @@ export async function routeLogToBotChannel(
       embedColor = 0xec4899;
       channelTitle = '🔖 تحديث المفضلة / القراءة لاحقاً';
     } else if (action.startsWith('book_') || action.startsWith('catalog_') || action === 'books_bulk_imported') {
-      targetChannelId = channels.books || '';
-      embedColor = action === 'book_deleted' ? 0xef4444 : action === 'books_bulk_imported' ? 0x4f46e5 : 0x06b6d4;
+      targetChannelId = action === 'catalog_recalculated' ? (channels.categories || channels.books || channels.system || '') : (channels.books || '');
+      embedColor = action === 'book_deleted' ? 0xef4444 : action === 'catalog_recalculated' ? 0x10b981 : action === 'books_bulk_imported' ? 0x4f46e5 : 0x06b6d4;
       channelTitle =
         action === 'book_created'
           ? '📚 فهرسة كتاب جديد'
@@ -999,6 +999,8 @@ export async function routeLogToBotChannel(
           ? '✏️ تعديل بيانات كتاب'
           : action === 'book_deleted'
           ? '🗑️ حذف كتاب من الفهرس'
+          : action === 'catalog_recalculated'
+          ? '🔄 إعادة حساب الأقسام والإحصائيات'
           : '📥 استيراد كتب جماعي';
     } else if (
       action === 'user_login' ||
