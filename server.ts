@@ -39,8 +39,11 @@ function resolveSessionSecret(): string {
 }
 const SERVER_SESSION_SECRET = resolveSessionSecret();
 
-const SAFE_AVATAR_DATA_REGEX = /^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/i;
+const SAFE_AVATAR_DATA_REGEX = /^data:image\/(png|jpeg|jpg|webp|gif);base64,([A-Za-z0-9+/=]+)$/i;
+const SAFE_LOCAL_AVATAR_PATH_REGEX = /^\/uploads\/avatars\/[a-zA-Z0-9._-]+$/;
 const MAX_AVATAR_DATA_URL_LENGTH = 450_000;
+const AVATARS_UPLOAD_DIR = path.resolve(process.cwd(), 'uploads', 'avatars');
+fs.mkdirSync(AVATARS_UPLOAD_DIR, { recursive: true });
 
 function sanitizeAvatarInput(raw: unknown): { valid: boolean; value: string; error?: string } {
   if (raw === null || raw === undefined) {
@@ -53,6 +56,19 @@ function sanitizeAvatarInput(raw: unknown): { valid: boolean; value: string; err
   if (!trimmed) {
     return { valid: true, value: '' };
   }
+  if (SAFE_LOCAL_AVATAR_PATH_REGEX.test(trimmed)) {
+    return { valid: true, value: trimmed };
+  }
+  if (/^https?:\/\//i.test(trimmed) && trimmed.length <= 2048) {
+    try {
+      const parsed = new URL(trimmed);
+      if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+        return { valid: true, value: parsed.toString() };
+      }
+    } catch {
+      return { valid: false, value: '', error: 'رابط الصورة غير صالح' };
+    }
+  }
   if (trimmed.length > MAX_AVATAR_DATA_URL_LENGTH) {
     return { valid: false, value: '', error: 'حجم الصورة يتجاوز الحد المسموح به' };
   }
@@ -60,6 +76,31 @@ function sanitizeAvatarInput(raw: unknown): { valid: boolean; value: string; err
     return { valid: false, value: '', error: 'يرجى رفع صورة صالحة بصيغة PNG أو JPG أو WebP أو GIF فقط' };
   }
   return { valid: true, value: trimmed };
+}
+
+function persistAvatarToUploadUrl(sanitizedValue: string, userId: number): string {
+  if (!sanitizedValue) return '';
+  const match = sanitizedValue.match(SAFE_AVATAR_DATA_REGEX);
+  if (!match) return sanitizedValue;
+  const rawSubtype = match[1].toLowerCase();
+  const ext = rawSubtype === 'jpeg' ? 'jpg' : rawSubtype;
+  const buffer = Buffer.from(match[2], 'base64');
+  fs.mkdirSync(AVATARS_UPLOAD_DIR, { recursive: true });
+  const fileName = `avatar-${userId}-${Date.now()}-${crypto.randomBytes(4).toString('hex')}.${ext}`;
+  const targetPath = path.join(AVATARS_UPLOAD_DIR, fileName);
+  fs.writeFileSync(targetPath, buffer);
+  return `/uploads/avatars/${fileName}`;
+}
+
+function resolvePublicBaseUrl(req?: express.Request): string {
+  const configured = (process.env.PUBLIC_URL || process.env.APP_URL || process.env.BASE_URL || '').trim();
+  if (configured) return configured.replace(/\/+$/, '');
+  if (!req) return '';
+  const forwardedProto = (req.headers['x-forwarded-proto'] as string)?.split(',')[0]?.trim();
+  const proto = forwardedProto || req.protocol || 'https';
+  const forwardedHost = (req.headers['x-forwarded-host'] as string)?.split(',')[0]?.trim();
+  const host = forwardedHost || req.get('host') || '';
+  return host ? `${proto}://${host}` : '';
 }
 
 export function createSecureAuthToken(userId: number, role: string, username: string): string {
@@ -1049,7 +1090,7 @@ async function startServer() {
         if (!avatarCheck.valid) {
           return res.status(400).json({ error: avatarCheck.error || 'صورة الملف الشخصي غير صالحة' });
         }
-        updateData.avatar_url = avatarCheck.value;
+        updateData.avatar_url = persistAvatarToUploadUrl(avatarCheck.value, id);
       }
       if (is_teacher !== undefined) {
         if (caller.role === 'admin' || caller.role === 'manager' || role === 'teacher' || role === 'student') {
@@ -1068,7 +1109,10 @@ async function startServer() {
         }
       }
 
-      const result = await db.updatePatron(id, updateData, caller.role, caller);
+      const result = await db.updatePatron(id, updateData, caller.role, {
+        ...caller,
+        publicBaseUrl: resolvePublicBaseUrl(req),
+      });
       if (!result.success) {
         return res.status(400).json({ error: result.error });
       }
@@ -2001,6 +2045,7 @@ async function startServer() {
       if (!avatarCheck.valid) {
         return res.status(400).json({ error: avatarCheck.error || 'صورة الملف الشخصي غير صالحة' });
       }
+      const persistedAvatarUrl = persistAvatarToUploadUrl(avatarCheck.value, targetId);
 
       const actorUser = verifiedToken.userId === targetId
         ? user
@@ -2008,13 +2053,14 @@ async function startServer() {
 
       const updateResult = await db.updatePatron(
         targetId,
-        { avatar_url: avatarCheck.value },
+        { avatar_url: persistedAvatarUrl },
         verifiedToken.role,
         {
           id: actorUser.id,
           name: actorUser.full_name,
           role: verifiedToken.role,
           selfService: verifiedToken.userId === targetId,
+          publicBaseUrl: resolvePublicBaseUrl(req),
         }
       );
       if (!updateResult.success) {
@@ -2028,11 +2074,43 @@ async function startServer() {
       const { password_hash, ...safeUser } = updatedUser;
       res.json({
         success: true,
-        message: avatarCheck.value ? 'تم تحديث صورتك الشخصية بنجاح!' : 'تمت إزالة الصورة الشخصية بنجاح.',
+        message: persistedAvatarUrl ? 'تم تحديث صورتك الشخصية بنجاح!' : 'تمت إزالة الصورة الشخصية بنجاح.',
         user: safeUser,
       });
     } catch (err: any) {
       res.status(500).json({ error: err.message });
+    }
+  });
+
+  // Public Avatar File Route (so browser & Discord image previews load cleanly)
+  app.get('/uploads/avatars/:filename', (req, res) => {
+    try {
+      const filename = String(req.params.filename || '').trim();
+      if (!/^[a-zA-Z0-9._-]+$/.test(filename)) {
+        return res.status(400).send('Invalid filename');
+      }
+      const resolved = path.resolve(AVATARS_UPLOAD_DIR, filename);
+      if (!resolved.startsWith(AVATARS_UPLOAD_DIR + path.sep) || !fs.existsSync(resolved)) {
+        return res.status(404).send('Not found');
+      }
+      const ext = path.extname(filename).toLowerCase();
+      const mimeMap: Record<string, string> = {
+        '.png': 'image/png',
+        '.jpg': 'image/jpeg',
+        '.jpeg': 'image/jpeg',
+        '.webp': 'image/webp',
+        '.gif': 'image/gif',
+      };
+      const contentType = mimeMap[ext];
+      if (!contentType) {
+        return res.status(404).send('Not found');
+      }
+      res.setHeader('Content-Type', contentType);
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+      res.sendFile(resolved);
+    } catch {
+      res.status(500).send('Error');
     }
   });
 
@@ -2091,7 +2169,7 @@ async function startServer() {
         if (!avatarCheck.valid) {
           return res.status(400).json({ error: avatarCheck.error || 'صورة الملف الشخصي غير صالحة' });
         }
-        updatePayload.avatar_url = avatarCheck.value;
+        updatePayload.avatar_url = persistAvatarToUploadUrl(avatarCheck.value, targetId);
       }
 
       const actorUser = verifiedToken.userId === targetId
@@ -2103,6 +2181,7 @@ async function startServer() {
         name: actorUser.full_name,
         role: verifiedToken.role,
         selfService: verifiedToken.userId === targetId,
+        publicBaseUrl: resolvePublicBaseUrl(req),
       });
 
       if (!updateResult.success) {

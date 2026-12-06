@@ -16,6 +16,8 @@ interface DiscordEmbed {
   url?: string;
   color?: number;
   fields?: DiscordEmbedField[];
+  image?: { url: string };
+  thumbnail?: { url: string };
   author?: { name: string; icon_url?: string };
   footer?: { text: string; icon_url?: string };
   timestamp?: string;

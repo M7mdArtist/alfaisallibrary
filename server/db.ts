@@ -6,6 +6,7 @@ import { matchesArabic, normalizeArabic, searchAndRankBooks } from './arabicSear
 import { searchBestBookCover, generateBookCoverSvg, buildCompactCoverUrl } from './coverFinder.ts';
 import { sortBooksByShelfLocation } from './shelfSorter.ts';
 import { routeLogToBotChannel } from './discordBotService.ts';
+import { sendDiscordNotification } from './discordService.ts';
 
 export interface DBUser {
   id: number;
@@ -511,7 +512,7 @@ class DatabaseManager {
       extra?: any;
     };
     timestamp?: string;
-  }): Promise<DBLog> {
+  }, discordExtra?: { avatar_url?: string }): Promise<DBLog> {
     await this.init();
     const newLog: DBLog = {
       id: `LOG-${Date.now()}-${Math.floor(Math.random() * 900 + 100)}`,
@@ -559,10 +560,30 @@ class DatabaseManager {
         });
     }
 
-    // Background asynchronous dispatch to Discord Bot channel if enabled and configured
+    // Background asynchronous dispatch to Discord Bot channel (or Webhook fallback for avatar updates)
     try {
       const botToken = this.localSettings.discord_bot_token;
       const sendLogsEnabled = this.localSettings.discord_send_logs !== 'false';
+      const hasAvatarBotChannel = Boolean(
+        this.localSettings.discord_channel_patrons ||
+          this.localSettings.discord_channel_security ||
+          this.localSettings.discord_channel_system ||
+          this.localSettings.discord_channel_loans
+      );
+
+      const discordLogPayload = discordExtra?.avatar_url
+        ? {
+            ...newLog,
+            details: {
+              ...(newLog.details || {}),
+              extra: {
+                ...(newLog.details?.extra || {}),
+                avatar_url: discordExtra.avatar_url,
+              },
+            },
+          }
+        : newLog;
+
       if (botToken && sendLogsEnabled) {
         routeLogToBotChannel(
           botToken,
@@ -577,8 +598,33 @@ class DatabaseManager {
             system: this.localSettings.discord_channel_system,
             backups: this.localSettings.discord_channel_backups,
           },
-          newLog
+          discordLogPayload
         ).catch(() => {});
+      }
+
+      if (newLog.action_type === 'user_avatar_updated' && sendLogsEnabled && (!botToken || !hasAvatarBotChannel)) {
+        const webhookUrl = (this.localSettings.discord_webhook_url || process.env.DISCORD_WEBHOOK_URL || '').trim();
+        const avatarLink = String(discordExtra?.avatar_url || '').trim();
+        const hasHttpAvatar = Boolean(avatarLink && /^https?:\/\//i.test(avatarLink));
+        if (webhookUrl) {
+          const isRemoved = newLog.details?.extra?.avatar_action === 'removed';
+          sendDiscordNotification(webhookUrl, '', [
+            {
+              title: isRemoved ? '🗑️ إزالة الصورة الشخصية للحساب' : '🖼️ تحديث الصورة الشخصية للحساب',
+              description: String(newLog.details?.summary || 'تحديث الصورة الشخصية').slice(0, 1900),
+              ...(hasHttpAvatar ? { url: avatarLink, image: { url: avatarLink } } : {}),
+              color: 0x06b6d4,
+              fields: [
+                { name: '👤 المنفذ', value: `${newLog.actor_name} (${newLog.actor_role})`, inline: true },
+                { name: '🎯 الهدف', value: String(newLog.target_title || '—').slice(0, 200), inline: true },
+                ...(hasHttpAvatar ? [{ name: '🔗 رابط الصورة', value: avatarLink.slice(0, 1000), inline: false }] : []),
+                { name: '🕒 التوقيت', value: new Date(newLog.timestamp).toLocaleString('ar-SA'), inline: true },
+              ],
+              footer: { text: `مركز مصادر التعلم • ثانوية الفيصل • ${newLog.id}` },
+              timestamp: newLog.timestamp,
+            },
+          ]).catch(() => {});
+        }
       }
     } catch {}
 
@@ -1084,7 +1130,7 @@ class DatabaseManager {
     id: number,
     data: Partial<DBUser>,
     callerRole?: string,
-    callerInfo?: { name?: string; role?: any; id?: number; selfService?: boolean }
+    callerInfo?: { name?: string; role?: any; id?: number; selfService?: boolean; publicBaseUrl?: string }
   ): Promise<{ success: boolean; user?: DBUser; error?: string }> {
     await this.init();
     const existing = await this.getUserById(id);
@@ -1237,6 +1283,20 @@ class DatabaseManager {
 
       if (avatarChanged) {
         const avatarAction = nextAvatar ? (prevAvatar ? 'updated' : 'uploaded') : 'removed';
+        const rawBase = (
+          callerInfo.publicBaseUrl ||
+          process.env.PUBLIC_URL ||
+          process.env.APP_URL ||
+          process.env.BASE_URL ||
+          ''
+        )
+          .trim()
+          .replace(/\/+$/, '');
+        const publicAvatarUrl = nextAvatar
+          ? nextAvatar.startsWith('/') && rawBase
+            ? `${rawBase}${nextAvatar}`
+            : nextAvatar
+          : '';
         const avatarSummary = isSelf
           ? avatarAction === 'removed'
             ? `قام "${updatedUser.full_name}" (${updatedRoleLabel}) بإزالة الصورة الشخصية من حسابه.`
@@ -1247,28 +1307,35 @@ class DatabaseManager {
           ? `تمت إزالة الصورة الشخصية لحساب "${updatedUser.full_name}" (${updatedRoleLabel}) بواسطة (${actorName}).`
           : `تم تحديث الصورة الشخصية لحساب "${updatedUser.full_name}" (${updatedRoleLabel}) بواسطة (${actorName}).`;
 
-        this.addLog({
-          action_type: 'user_avatar_updated',
-          actor_id: callerInfo.id,
-          actor_name: actorName,
-          actor_role: resolvedActorRole,
-          target_type: 'user',
-          target_id: id,
-          target_title: updatedUser.full_name,
-          details: {
-            borrower_name: updatedUser.full_name,
-            borrower_id: updatedUser.student_id,
-            borrower_role: updatedRoleLabel,
-            borrower_grade: this.isTeacherAccount(updatedUser) ? undefined : updatedUser.grade_section,
-            summary: avatarSummary,
-            extra: {
-              avatar_action: avatarAction,
-              has_avatar: Boolean(nextAvatar),
-              avatar_source: nextAvatar ? (nextAvatar.startsWith('data:image/') ? 'uploaded_image' : 'external_url') : 'none',
-              self_service: isSelf,
+        this.addLog(
+          {
+            action_type: 'user_avatar_updated',
+            actor_id: callerInfo.id,
+            actor_name: actorName,
+            actor_role: resolvedActorRole,
+            target_type: 'user',
+            target_id: id,
+            target_title: updatedUser.full_name,
+            details: {
+              borrower_name: updatedUser.full_name,
+              borrower_id: updatedUser.student_id,
+              borrower_role: updatedRoleLabel,
+              borrower_grade: this.isTeacherAccount(updatedUser) ? undefined : updatedUser.grade_section,
+              summary: avatarSummary,
+              extra: {
+                avatar_action: avatarAction,
+                has_avatar: Boolean(nextAvatar),
+                avatar_source: nextAvatar
+                  ? nextAvatar.startsWith('data:image/') || nextAvatar.startsWith('/uploads/')
+                    ? 'uploaded_image'
+                    : 'external_url'
+                  : 'none',
+                self_service: isSelf,
+              },
             },
           },
-        }).catch(() => {});
+          publicAvatarUrl ? { avatar_url: publicAvatarUrl } : undefined
+        ).catch(() => {});
       }
 
       if (changedFields.length > 0 || !avatarChanged) {

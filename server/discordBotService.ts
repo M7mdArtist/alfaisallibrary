@@ -19,6 +19,8 @@ export interface DiscordEmbed {
   url?: string;
   color?: number;
   fields?: DiscordEmbedField[];
+  image?: { url: string };
+  thumbnail?: { url: string };
   author?: { name: string; icon_url?: string };
   footer?: { text: string; icon_url?: string };
   timestamp?: string;
@@ -1014,7 +1016,10 @@ export async function routeLogToBotChannel(
           ? '🖥️ إدارة جهاز البحث الآلي (Kiosk)'
           : '🛡️ تنبيه أمان وحساب';
     } else if (action.startsWith('user_') || action.startsWith('patron_')) {
-      targetChannelId = channels.patrons || '';
+      targetChannelId =
+        action === 'user_avatar_updated'
+          ? channels.patrons || channels.security || channels.system || channels.loans || ''
+          : channels.patrons || '';
       embedColor =
         action === 'user_deleted'
           ? 0xef4444
@@ -1027,7 +1032,9 @@ export async function routeLogToBotChannel(
         action === 'user_created'
           ? '👤 تسجيل مستعير / مستخدم جديد'
           : action === 'user_avatar_updated'
-          ? '🖼️ تحديث الصورة الشخصية للحساب'
+          ? details?.extra?.avatar_action === 'removed'
+            ? '🗑️ إزالة الصورة الشخصية للحساب'
+            : '🖼️ تحديث الصورة الشخصية للحساب'
           : action === 'user_profile_updated'
           ? '🪪 تحديث بيانات الحساب الشخصي'
           : action === 'user_deleted'
@@ -1091,6 +1098,20 @@ export async function routeLogToBotChannel(
       fields.push({ name: '📝 سبب الرفض', value: String(details.rejection_reason).slice(0, 250), inline: false });
     }
 
+    const avatarLink =
+      action === 'user_avatar_updated'
+        ? String(details?.extra?.avatar_url || details?.avatar_url || '').trim()
+        : '';
+    const hasHttpAvatarLink = Boolean(avatarLink && /^https?:\/\//i.test(avatarLink));
+
+    if (hasHttpAvatarLink) {
+      fields.push({
+        name: '🔗 رابط الصورة',
+        value: avatarLink.slice(0, 1000),
+        inline: false,
+      });
+    }
+
     fields.push({
       name: '🕒 التوقيت',
       value: new Date(log.timestamp || Date.now()).toLocaleString('ar-SA'),
@@ -1100,6 +1121,7 @@ export async function routeLogToBotChannel(
     const embed: DiscordEmbed = {
       title: channelTitle,
       description: String(summary).slice(0, 1900),
+      ...(hasHttpAvatarLink ? { url: avatarLink, image: { url: avatarLink } } : {}),
       color: embedColor,
       fields: fields.slice(0, 20),
       footer: { text: `مركز مصادر التعلم • ثانوية الفيصل • ${log.id || ''}` },
