@@ -318,6 +318,34 @@ export const AuditLogsModule: React.FC<AuditLogsModuleProps> = ({ currentUser })
           bgColor: 'bg-rose-50 text-rose-800 border-rose-200 dark:bg-rose-900/40 dark:text-rose-300 dark:border-rose-700',
           dotColor: 'bg-rose-500',
         };
+      case 'magazine_quote_created':
+        return {
+          label: 'تسجيل اقتباس لمجلة الفيصل',
+          icon: Sparkles,
+          bgColor: 'bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-900/40 dark:text-emerald-300 dark:border-emerald-700',
+          dotColor: 'bg-emerald-500',
+        };
+      case 'magazine_quote_updated':
+        return {
+          label: 'تحديث حالة اقتباس المجلة',
+          icon: Eye,
+          bgColor: 'bg-indigo-50 text-indigo-800 border-indigo-200 dark:bg-indigo-900/40 dark:text-indigo-300 dark:border-indigo-700',
+          dotColor: 'bg-indigo-500',
+        };
+      case 'magazine_quote_deleted':
+        return {
+          label: 'حذف اقتباس مجلة الفيصل',
+          icon: XCircle,
+          bgColor: 'bg-rose-50 text-rose-800 border-rose-200 dark:bg-rose-900/40 dark:text-rose-300 dark:border-rose-700',
+          dotColor: 'bg-rose-500',
+        };
+      case 'magazine_quote_settings_updated':
+        return {
+          label: 'تعديل حالة ميزة اقتباسات المجلة',
+          icon: Settings,
+          bgColor: 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-900/40 dark:text-amber-300 dark:border-amber-700',
+          dotColor: 'bg-amber-500',
+        };
       case 'user_login':
         if (securityEvent && securityEvent.startsWith('login_')) {
           return {
@@ -409,6 +437,10 @@ export const AuditLogsModule: React.FC<AuditLogsModuleProps> = ({ currentUser })
           'magazine_featured',
           'magazine_deleted',
           'magazine_downloaded',
+          'magazine_quote_created',
+          'magazine_quote_updated',
+          'magazine_quote_deleted',
+          'magazine_quote_settings_updated',
         ].includes(l.action_type)
       );
     } else if (categoryFilter === 'system') {
@@ -518,6 +550,10 @@ export const AuditLogsModule: React.FC<AuditLogsModuleProps> = ({ currentUser })
         'magazine_featured',
         'magazine_deleted',
         'magazine_downloaded',
+        'magazine_quote_created',
+        'magazine_quote_updated',
+        'magazine_quote_deleted',
+        'magazine_quote_settings_updated',
       ].includes(l.action_type)
     ).length;
     const system = logs.filter((l) =>

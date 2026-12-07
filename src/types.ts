@@ -225,6 +225,10 @@ export type LogActionType =
   | 'magazine_featured'        // تمييز أو إلغاء تمييز إصدار مجلة الفيصل
   | 'magazine_deleted'         // حذف إصدار من مجلة الفيصل
   | 'magazine_downloaded'      // تحميل ملف PDF لإصدار مجلة الفيصل
+  | 'magazine_quote_created'   // تسجيل اقتباس جديد لمجلة الفيصل
+  | 'magazine_quote_updated'   // تحديث حالة اقتباس مجلة الفيصل
+  | 'magazine_quote_deleted'   // حذف اقتباس مجلة الفيصل
+  | 'magazine_quote_settings_updated' // تفعيل أو تعطيل ميزة اقتباسات المجلة
   | 'user_login';              // تسجيل دخول إلى النظام
 
 export interface MagazineIssue {
@@ -240,6 +244,29 @@ export interface MagazineIssue {
   is_featured?: boolean;
   uploaded_by?: string;
   uploaded_by_id?: number;
+  created_at: string;
+  updated_at?: string;
+}
+
+export type MagazineQuoteStatus = 'approved' | 'hidden';
+
+export interface MagazineQuote {
+  id: number;
+  quote_text: string;
+  book_title?: string;
+  quote_source?: string;
+  quote_category?: string;
+  magazine_id?: number | null;
+  issue_number?: string;
+  issue_title?: string;
+  page_number?: string;
+  submitted_by_name: string;
+  class_grade?: string;
+  class_section?: string;
+  submitted_by_grade?: string;
+  submitted_by_user_id?: number | null;
+  submitted_by_role?: string;
+  status: MagazineQuoteStatus;
   created_at: string;
   updated_at?: string;
 }

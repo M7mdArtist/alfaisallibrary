@@ -106,7 +106,8 @@ const normalizePathname = (pathname: string): string => {
 export default function App() {
   const { isDark, toggleTheme, setTheme } = useDarkMode();
   const [currentPath, setCurrentPath] = useState<string>(() => normalizePathname(window.location.pathname));
-  const isMagazinesRoute = currentPath === '/magazines';
+  const isMagazinesSubmitRoute = currentPath === '/magazines/submit';
+  const isMagazinesRoute = currentPath === '/magazines' || isMagazinesSubmitRoute;
   const [themeColorsConfig, setThemeColorsConfig] = useState<SiteThemeColorsConfig>(loadThemeConfigFromCache);
   const [siteTypographyConfig, setSiteTypographyConfig] = useState<SiteTypographyConfig>(loadTypographyConfigFromCache);
   // View mode: student is primary and default
@@ -118,6 +119,7 @@ export default function App() {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [authModalMode, setAuthModalMode] = useState<'login' | 'register'>('login');
+  const pendingRouteAfterAuthRef = useRef<string | null>(null);
   const [isSupervisorProfileOpen, setIsSupervisorProfileOpen] = useState(false);
 
   // Core Data
@@ -435,6 +437,11 @@ export default function App() {
         setTheme('light');
         setViewMode('student');
         setSupervisorTab('alerts');
+      }
+      if (pendingRouteAfterAuthRef.current) {
+        const targetPath = pendingRouteAfterAuthRef.current;
+        pendingRouteAfterAuthRef.current = null;
+        navigateToPath(targetPath);
       }
     }
   };
@@ -1006,6 +1013,13 @@ export default function App() {
       (currentUser.role === 'admin' || currentUser.role === 'manager' || currentUser.role === 'librarian')
   );
   const magazinesEnabled = rawSiteSettings ? rawSiteSettings.magazines_enabled !== 'false' : true;
+  const magazineQuotesEnabled = rawSiteSettings ? rawSiteSettings.magazines_quotes_enabled !== 'false' : true;
+  const magazineQuotesRequireAuth = rawSiteSettings
+    ? rawSiteSettings.magazines_quotes_require_auth !== 'false'
+    : true;
+  const magazineQuotesManagerToggleVisible = rawSiteSettings
+    ? rawSiteSettings.magazines_quotes_manager_toggle_visible !== 'false'
+    : true;
   const allowedMagazineRoles = String(rawSiteSettings?.magazines_upload_roles || 'admin,manager')
     .split(',')
     .map((r) => r.trim())
@@ -1103,7 +1117,17 @@ export default function App() {
         >
           <MagazinesPortalPage
             isEnabled={magazinesEnabled}
+            quotesEnabled={magazineQuotesEnabled}
+            quotesRequireAuth={magazineQuotesRequireAuth}
+            isSubmitMode={isMagazinesSubmitRoute}
+            currentUser={currentUser}
             onBackToHome={() => navigateToPath('/')}
+            onNavigate={(path) => navigateToPath(path)}
+            onOpenAuth={(mode, redirectAfterAuth) => {
+              pendingRouteAfterAuthRef.current = redirectAfterAuth || null;
+              setAuthModalMode(mode);
+              setAuthModalOpen(true);
+            }}
           />
         </Suspense>
       ) : (
@@ -1479,7 +1503,11 @@ export default function App() {
                   <MagazinesManagerModule
                     currentUser={currentUser}
                     magazinesEnabled={magazinesEnabled}
+                    quotesEnabled={magazineQuotesEnabled}
+                    managerQuoteToggleVisible={magazineQuotesManagerToggleVisible}
                     onOpenPublicMagazines={() => navigateToPath('/magazines')}
+                    onOpenSubmitQuote={() => navigateToPath('/magazines/submit')}
+                    onRefreshSettings={refreshData}
                   />
                 )}
 
@@ -1628,7 +1656,10 @@ export default function App() {
         <Suspense fallback={null}>
           <AuthModal
             isOpen={authModalOpen}
-            onClose={() => setAuthModalOpen(false)}
+            onClose={() => {
+              pendingRouteAfterAuthRef.current = null;
+              setAuthModalOpen(false);
+            }}
             initialMode={authModalMode}
             onLoginSuccess={handleLoginSuccess}
           />

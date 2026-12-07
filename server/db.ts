@@ -142,6 +142,10 @@ export type DBLogActionType =
   | 'magazine_featured'        // تمييز أو إلغاء تمييز إصدار مجلة الفيصل
   | 'magazine_deleted'         // حذف إصدار من مجلة الفيصل
   | 'magazine_downloaded'      // تحميل ملف PDF لإصدار مجلة الفيصل
+  | 'magazine_quote_created'   // تسجيل اقتباس جديد لمجلة الفيصل
+  | 'magazine_quote_updated'   // تحديث حالة اقتباس مجلة الفيصل
+  | 'magazine_quote_deleted'   // حذف اقتباس مجلة الفيصل
+  | 'magazine_quote_settings_updated' // تفعيل أو تعطيل ميزة اقتباسات المجلة
   | 'user_login';              // تسجيل دخول إلى النظام
 
 export interface DBMagazineIssue {
@@ -158,6 +162,27 @@ export interface DBMagazineIssue {
   is_featured: boolean;
   uploaded_by?: string;
   uploaded_by_id?: number;
+  created_at: string;
+  updated_at?: string;
+}
+
+export interface DBMagazineQuote {
+  id: number;
+  quote_text: string;
+  book_title?: string;
+  quote_source?: string;
+  quote_category?: string;
+  magazine_id?: number | null;
+  issue_number?: string;
+  issue_title?: string;
+  page_number?: string;
+  submitted_by_name: string;
+  class_grade?: string;
+  class_section?: string;
+  submitted_by_grade?: string;
+  submitted_by_user_id?: number | null;
+  submitted_by_role?: string;
+  status: 'approved' | 'hidden';
   created_at: string;
   updated_at?: string;
 }
@@ -232,6 +257,7 @@ class DatabaseManager {
   private localKioskDevices: DBKioskDevice[] = [];
   private localSavedBooks: DBSavedBook[] = [];
   private localMagazines: DBMagazineIssue[] = [];
+  private localMagazineQuotes: DBMagazineQuote[] = [];
   private localSettings: Record<string, string> = {
     school_name: 'ثانوية الفيصل',
     library_name: 'مكتبة ثانوية الفيصل',
@@ -286,6 +312,9 @@ class DatabaseManager {
     site_typography_config: '',
     magazines_enabled: 'true',
     magazines_upload_roles: 'admin,manager',
+    magazines_quotes_enabled: 'true',
+    magazines_quotes_manager_toggle_visible: 'true',
+    magazines_quotes_require_auth: 'true',
     footer_creator_ar: '',
     footer_creator_en: ''
   };
@@ -378,6 +407,7 @@ class DatabaseManager {
         this.localKioskDevices = data.kioskDevices || [];
         this.localSavedBooks = data.savedBooks || [];
         this.localMagazines = Array.isArray(data.magazines) ? data.magazines : [];
+        this.localMagazineQuotes = Array.isArray(data.magazineQuotes) ? data.magazineQuotes : [];
         this.localSettings = { ...this.localSettings, ...data.settings };
         this.lastLoadedTime = stats.mtimeMs;
       }
@@ -404,6 +434,7 @@ class DatabaseManager {
           this.localKioskDevices = data.kioskDevices || [];
           this.localSavedBooks = data.savedBooks || [];
           this.localMagazines = Array.isArray(data.magazines) ? data.magazines : [];
+          this.localMagazineQuotes = Array.isArray(data.magazineQuotes) ? data.magazineQuotes : [];
           this.localSettings = { ...this.localSettings, ...data.settings };
           this.lastLoadedTime = fs.statSync(this.storageFile).mtimeMs;
           return;
@@ -426,6 +457,7 @@ class DatabaseManager {
     this.localLogs = [];
     this.localSavedBooks = [];
     this.localMagazines = [];
+    this.localMagazineQuotes = [];
     this.saveLocalStore();
   }
 
@@ -724,6 +756,7 @@ class DatabaseManager {
           kioskDevices: this.localKioskDevices,
           savedBooks: this.localSavedBooks,
           magazines: this.localMagazines,
+          magazineQuotes: this.localMagazineQuotes,
           settings: this.localSettings
         }),
         'utf-8'
@@ -857,6 +890,49 @@ class DatabaseManager {
             INDEX idx_magazine_featured (is_featured)
           ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
         `);
+      } catch (_) {}
+
+      // Ensure magazine_quotes table exists for Al-Faisal Magazine Quotes
+      try {
+        await this.pool.query(`
+          CREATE TABLE IF NOT EXISTS magazine_quotes (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            quote_text TEXT NOT NULL,
+            book_title VARCHAR(220) NULL,
+            quote_source VARCHAR(180) NULL,
+            quote_category VARCHAR(120) NULL,
+            magazine_id INT NULL,
+            issue_number VARCHAR(60) NULL,
+            issue_title VARCHAR(255) NULL,
+            page_number VARCHAR(40) NULL,
+            submitted_by_name VARCHAR(140) NOT NULL,
+            class_grade VARCHAR(10) NULL,
+            class_section VARCHAR(10) NULL,
+            submitted_by_grade VARCHAR(100) NULL,
+            submitted_by_user_id INT NULL,
+            submitted_by_role VARCHAR(40) NULL,
+            status ENUM('approved', 'hidden') NOT NULL DEFAULT 'approved',
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+            INDEX idx_mq_status (status),
+            INDEX idx_mq_created_at (created_at),
+            INDEX idx_mq_magazine_id (magazine_id)
+          ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+        `);
+        const extraQuoteCols: Array<{ col: string; ddl: string }> = [
+          { col: 'book_title', ddl: 'VARCHAR(220) NULL AFTER quote_text' },
+          { col: 'quote_category', ddl: 'VARCHAR(120) NULL AFTER quote_source' },
+          { col: 'class_grade', ddl: 'VARCHAR(10) NULL AFTER submitted_by_name' },
+          { col: 'class_section', ddl: 'VARCHAR(10) NULL AFTER class_grade' },
+        ];
+        for (const item of extraQuoteCols) {
+          try {
+            const [cols]: any = await this.pool.query(`SHOW COLUMNS FROM magazine_quotes LIKE ?`, [item.col]);
+            if (!Array.isArray(cols) || cols.length === 0) {
+              await this.pool.query(`ALTER TABLE magazine_quotes ADD COLUMN \`${item.col}\` ${item.ddl}`);
+            }
+          } catch (_) {}
+        }
       } catch (_) {}
     } catch (e) {
       console.error('[DB] Error verifying MySQL tables:', e);
@@ -3731,6 +3807,9 @@ class DatabaseManager {
       fine_per_day: 'غرامة التأخير اليومية',
       magazines_enabled: 'تفعيل/تعطيل مجلة الفيصل',
       magazines_upload_roles: 'رتب رفع مجلة الفيصل',
+      magazines_quotes_enabled: 'تفعيل/تعطيل ميزة تسجيل اقتباس لمجلة الفيصل',
+      magazines_quotes_manager_toggle_visible: 'إظهار خيار تفعيل/تعطيل الاقتباسات للمسؤول',
+      magazines_quotes_require_auth: 'اشتراط حساب مسجل لإرسال اقتباسات المجلة',
       site_typography_config: 'إعدادات الخطوط (بما فيها خط عنوان المكتبة)',
       site_theme_config: 'ألوان وهوية الموقع',
       portal_allow_card_print: 'طباعة بطاقة المكتبة',
@@ -3779,6 +3858,20 @@ class DatabaseManager {
           changedLabels.push(nextVal === 'false' ? 'تعطيل مجلة الفيصل الأسبوعية' : 'تفعيل مجلة الفيصل الأسبوعية');
         } else if (k === 'magazines_upload_roles') {
           changedLabels.push(`تحديث رتب رفع المجلة (${nextVal})`);
+        } else if (k === 'magazines_quotes_enabled') {
+          changedLabels.push(nextVal === 'false' ? 'تعطيل ميزة تسجيل اقتباس للمجلة' : 'تفعيل ميزة تسجيل اقتباس للمجلة');
+        } else if (k === 'magazines_quotes_manager_toggle_visible') {
+          changedLabels.push(
+            nextVal === 'false'
+              ? 'إخفاء خيار التحكم باقتباسات المجلة عن المسؤول'
+              : 'إظهار خيار التحكم باقتباسات المجلة للمسؤول'
+          );
+        } else if (k === 'magazines_quotes_require_auth') {
+          changedLabels.push(
+            nextVal === 'false'
+              ? 'السماح بإرسال اقتباسات المجلة بدون تسجيل حساب'
+              : 'اشتراط تسجيل حساب لإرسال اقتباسات المجلة'
+          );
         } else {
           changedLabels.push(SETTING_LABELS[k] || k);
         }
@@ -4374,6 +4467,274 @@ class DatabaseManager {
             issue_number: existing.issue_number,
             issue_date: existing.issue_date,
             file_name: existing.file_name,
+          },
+        },
+      }).catch(() => {});
+    }
+
+    return { success: true, deleted: existing };
+  }
+
+  // --- Al-Faisal Magazine Quotes (اقتباسات مجلة الفيصل) ---
+  private normalizeMagazineQuoteRow(row: any): DBMagazineQuote {
+    return {
+      id: Number(row.id),
+      quote_text: String(row.quote_text || ''),
+      book_title: row.book_title ? String(row.book_title) : row.quote_source ? String(row.quote_source) : '',
+      quote_source: row.quote_source ? String(row.quote_source) : row.book_title ? String(row.book_title) : '',
+      quote_category: row.quote_category ? String(row.quote_category) : '',
+      magazine_id: row.magazine_id ? Number(row.magazine_id) : null,
+      issue_number: row.issue_number ? String(row.issue_number) : '',
+      issue_title: row.issue_title ? String(row.issue_title) : '',
+      page_number: row.page_number ? String(row.page_number) : '',
+      submitted_by_name: String(row.submitted_by_name || ''),
+      class_grade: row.class_grade ? String(row.class_grade) : '',
+      class_section: row.class_section ? String(row.class_section) : '',
+      submitted_by_grade: row.submitted_by_grade ? String(row.submitted_by_grade) : '',
+      submitted_by_user_id: row.submitted_by_user_id ? Number(row.submitted_by_user_id) : null,
+      submitted_by_role: row.submitted_by_role ? String(row.submitted_by_role) : undefined,
+      status: row.status === 'hidden' ? 'hidden' : 'approved',
+      created_at:
+        row.created_at instanceof Date
+          ? row.created_at.toISOString()
+          : String(row.created_at || new Date().toISOString()),
+      updated_at:
+        row.updated_at instanceof Date
+          ? row.updated_at.toISOString()
+          : row.updated_at
+          ? String(row.updated_at)
+          : undefined,
+    };
+  }
+
+  async isMagazineQuotesEnabled(): Promise<boolean> {
+    const settings = await this.getSettings();
+    return String(settings.magazines_quotes_enabled ?? 'true') !== 'false';
+  }
+
+  async isMagazineQuotesManagerToggleVisible(): Promise<boolean> {
+    const settings = await this.getSettings();
+    return String(settings.magazines_quotes_manager_toggle_visible ?? 'true') !== 'false';
+  }
+
+  async isMagazineQuotesAuthRequired(): Promise<boolean> {
+    const settings = await this.getSettings();
+    return String(settings.magazines_quotes_require_auth ?? 'true') !== 'false';
+  }
+
+  async getMagazineQuotes(options?: { includeHidden?: boolean }): Promise<DBMagazineQuote[]> {
+    await this.init();
+    const includeHidden = Boolean(options?.includeHidden);
+    if (this.dbType === 'mysql' && this.pool) {
+      const sql = includeHidden
+        ? 'SELECT * FROM magazine_quotes ORDER BY created_at DESC, id DESC'
+        : "SELECT * FROM magazine_quotes WHERE status = 'approved' ORDER BY created_at DESC, id DESC";
+      const [rows] = await this.pool.query<any[]>(sql);
+      return (rows || []).map((r) => this.normalizeMagazineQuoteRow(r));
+    }
+    this.reloadLocalStore();
+    const list = this.localMagazineQuotes
+      .map((q) => this.normalizeMagazineQuoteRow(q))
+      .filter((q) => includeHidden || q.status === 'approved');
+    return list.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime() || b.id - a.id);
+  }
+
+  async getMagazineQuoteById(id: number): Promise<DBMagazineQuote | null> {
+    await this.init();
+    if (!Number.isInteger(id) || id <= 0) return null;
+    if (this.dbType === 'mysql' && this.pool) {
+      const [rows] = await this.pool.query<any[]>('SELECT * FROM magazine_quotes WHERE id = ? LIMIT 1', [id]);
+      return rows[0] ? this.normalizeMagazineQuoteRow(rows[0]) : null;
+    }
+    this.reloadLocalStore();
+    const found = this.localMagazineQuotes.find((q) => q.id === id);
+    return found ? this.normalizeMagazineQuoteRow(found) : null;
+  }
+
+  async createMagazineQuote(
+    data: {
+      quote_text: string;
+      book_title: string;
+      quote_source?: string;
+      quote_category: string;
+      magazine_id?: number | null;
+      issue_number?: string;
+      issue_title?: string;
+      page_number: string;
+      submitted_by_name: string;
+      class_grade: string;
+      class_section: string;
+      submitted_by_grade?: string;
+      submitted_by_user_id?: number | null;
+      submitted_by_role?: string;
+    }
+  ): Promise<DBMagazineQuote> {
+    await this.init();
+    const nowIso = new Date().toISOString();
+    let created: DBMagazineQuote;
+    const composedGrade = data.submitted_by_grade || `الفصل ${data.class_grade} - شعبة ${data.class_section}`;
+
+    if (this.dbType === 'mysql' && this.pool) {
+      const [res]: any = await this.pool.query(
+        `INSERT INTO magazine_quotes (quote_text, book_title, quote_source, quote_category, magazine_id, issue_number, issue_title, page_number, submitted_by_name, class_grade, class_section, submitted_by_grade, submitted_by_user_id, submitted_by_role, status)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'approved')`,
+        [
+          data.quote_text,
+          data.book_title,
+          data.quote_source || data.book_title,
+          data.quote_category,
+          data.magazine_id || null,
+          data.issue_number || null,
+          data.issue_title || null,
+          data.page_number,
+          data.submitted_by_name,
+          data.class_grade,
+          data.class_section,
+          composedGrade,
+          data.submitted_by_user_id || null,
+          data.submitted_by_role || null,
+        ]
+      );
+      const inserted = await this.getMagazineQuoteById(Number(res.insertId));
+      created =
+        inserted ||
+        this.normalizeMagazineQuoteRow({
+          id: Number(res.insertId),
+          ...data,
+          submitted_by_grade: composedGrade,
+          status: 'approved',
+          created_at: nowIso,
+        });
+    } else {
+      const nextId = this.localMagazineQuotes.reduce((max, q) => Math.max(max, q.id || 0), 0) + 1;
+      created = {
+        id: nextId,
+        quote_text: data.quote_text,
+        book_title: data.book_title,
+        quote_source: data.quote_source || data.book_title,
+        quote_category: data.quote_category,
+        magazine_id: data.magazine_id || null,
+        issue_number: data.issue_number || '',
+        issue_title: data.issue_title || '',
+        page_number: data.page_number,
+        submitted_by_name: data.submitted_by_name,
+        class_grade: data.class_grade,
+        class_section: data.class_section,
+        submitted_by_grade: composedGrade,
+        submitted_by_user_id: data.submitted_by_user_id || null,
+        submitted_by_role: data.submitted_by_role,
+        status: 'approved',
+        created_at: nowIso,
+        updated_at: nowIso,
+      };
+      this.localMagazineQuotes.unshift(created);
+      this.saveLocalStore();
+    }
+
+    const validActorRoles = ['admin', 'manager', 'librarian', 'student', 'teacher', 'search_only', 'system'];
+    const actorRole = validActorRoles.includes(String(data.submitted_by_role || ''))
+      ? (data.submitted_by_role as DBLog['actor_role'])
+      : 'student';
+
+    this.addLog({
+      action_type: 'magazine_quote_created',
+      actor_id: data.submitted_by_user_id || undefined,
+      actor_name: data.submitted_by_name,
+      actor_role: actorRole,
+      target_type: 'magazine',
+      target_id: created.id,
+      target_title: created.book_title || 'اقتباس لمجلة الفيصل',
+      details: {
+        summary: `تم تسجيل اقتباس جديد لمجلة الفيصل بواسطة (${data.submitted_by_name} — ${composedGrade}) من كتاب "${data.book_title}" صفحة ${data.page_number} [التصنيف: ${data.quote_category}]: "${created.quote_text.slice(0, 120)}${created.quote_text.length > 120 ? '...' : ''}"`,
+        extra: {
+          quote_id: created.id,
+          book_title: data.book_title,
+          quote_category: data.quote_category,
+          class_grade: data.class_grade,
+          class_section: data.class_section,
+          page_number: data.page_number,
+        },
+      },
+    }).catch(() => {});
+
+    return created;
+  }
+
+  async updateMagazineQuoteStatus(
+    id: number,
+    status: 'approved' | 'hidden',
+    callerInfo?: { id?: number; name?: string; role?: any }
+  ): Promise<DBMagazineQuote | null> {
+    await this.init();
+    const existing = await this.getMagazineQuoteById(id);
+    if (!existing) return null;
+
+    if (this.dbType === 'mysql' && this.pool) {
+      await this.pool.query('UPDATE magazine_quotes SET status = ? WHERE id = ?', [status, id]);
+    } else {
+      const idx = this.localMagazineQuotes.findIndex((q) => q.id === id);
+      if (idx === -1) return null;
+      this.localMagazineQuotes[idx] = {
+        ...this.localMagazineQuotes[idx],
+        status,
+        updated_at: new Date().toISOString(),
+      };
+      this.saveLocalStore();
+    }
+
+    const updated = (await this.getMagazineQuoteById(id)) || { ...existing, status };
+    if (callerInfo) {
+      const actorName = callerInfo.name || 'مسؤول المكتبة';
+      this.addLog({
+        action_type: 'magazine_quote_updated',
+        actor_id: callerInfo.id,
+        actor_name: actorName,
+        actor_role: callerInfo.role || 'manager',
+        target_type: 'magazine',
+        target_id: id,
+        target_title: existing.issue_title || 'اقتباس مجلة الفيصل',
+        details: {
+          summary: `تم ${status === 'hidden' ? 'إخفاء' : 'نشر وإظهار'} اقتباس مجلة الفيصل (#${id}) بواسطة (${actorName}).`,
+          extra: {
+            quote_id: id,
+            status,
+          },
+        },
+      }).catch(() => {});
+    }
+    return updated;
+  }
+
+  async deleteMagazineQuote(
+    id: number,
+    callerInfo?: { id?: number; name?: string; role?: any }
+  ): Promise<{ success: boolean; deleted?: DBMagazineQuote }> {
+    await this.init();
+    const existing = await this.getMagazineQuoteById(id);
+    if (!existing) return { success: false };
+
+    if (this.dbType === 'mysql' && this.pool) {
+      await this.pool.query('DELETE FROM magazine_quotes WHERE id = ?', [id]);
+    } else {
+      this.localMagazineQuotes = this.localMagazineQuotes.filter((q) => q.id !== id);
+      this.saveLocalStore();
+    }
+
+    if (callerInfo) {
+      const actorName = callerInfo.name || 'مسؤول المكتبة';
+      this.addLog({
+        action_type: 'magazine_quote_deleted',
+        actor_id: callerInfo.id,
+        actor_name: actorName,
+        actor_role: callerInfo.role || 'manager',
+        target_type: 'magazine',
+        target_id: existing.id,
+        target_title: existing.issue_title || 'اقتباس مجلة الفيصل',
+        details: {
+          summary: `تم حذف اقتباس مجلة الفيصل (#${existing.id}) المرسل من "${existing.submitted_by_name}" بواسطة (${actorName}).`,
+          extra: {
+            quote_id: existing.id,
+            submitted_by_name: existing.submitted_by_name,
           },
         },
       }).catch(() => {});

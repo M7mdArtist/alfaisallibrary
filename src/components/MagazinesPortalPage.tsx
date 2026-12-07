@@ -1,24 +1,47 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   ArrowRight,
   BookOpen,
+  CheckCircle2,
   Download,
   ExternalLink,
   FileText,
   Lock,
+  LogIn,
   Maximize2,
   Minimize2,
   Newspaper,
-  Search,
-  Sparkles,
-  X,
+  Quote,
   RefreshCw,
+  Search,
+  Send,
+  ShieldCheck,
+  Sparkles,
+  UserPlus,
+  X,
 } from 'lucide-react';
-import { MagazineIssue } from '../types';
+import { MagazineIssue, User } from '../types';
+import { getStoredAuthHeaders } from '../utils/authInterceptor';
 
 interface MagazinesPortalPageProps {
   isEnabled: boolean;
+  quotesEnabled: boolean;
+  quotesRequireAuth?: boolean;
+  isSubmitMode?: boolean;
+  currentUser?: User | null;
   onBackToHome: () => void;
+  onNavigate?: (path: string) => void;
+  onOpenAuth?: (mode: 'login' | 'register', redirectAfterAuth?: string) => void;
+}
+
+interface QuoteReceipt {
+  id: number;
+  submitted_by_name: string;
+  book_title?: string;
+  quote_category?: string;
+  page_number?: string;
+  class_grade?: string;
+  class_section?: string;
 }
 
 function formatBytesToArabic(bytes: number): string {
@@ -32,7 +55,7 @@ function formatBytesToArabic(bytes: number): string {
 function formatArabicDate(dateStr: string): string {
   if (!dateStr) return '—';
   try {
-    const dt = new Date(`${dateStr}T00:00:00`);
+    const dt = new Date(dateStr.includes('T') ? dateStr : `${dateStr}T00:00:00`);
     if (Number.isNaN(dt.getTime())) return dateStr;
     return new Intl.DateTimeFormat('ar-SA-u-nu-latn', {
       year: 'numeric',
@@ -61,7 +84,13 @@ function formatHijriDate(dateStr: string): string {
 
 export const MagazinesPortalPage: React.FC<MagazinesPortalPageProps> = ({
   isEnabled,
+  quotesEnabled,
+  quotesRequireAuth = true,
+  isSubmitMode = false,
+  currentUser = null,
   onBackToHome,
+  onNavigate,
+  onOpenAuth,
 }) => {
   const [magazines, setMagazines] = useState<MagazineIssue[]>([]);
   const [loading, setLoading] = useState(true);
@@ -70,6 +99,94 @@ export const MagazinesPortalPage: React.FC<MagazinesPortalPageProps> = ({
   const [selectedIssueId, setSelectedIssueId] = useState<number | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [isFullscreenReader, setIsFullscreenReader] = useState(false);
+
+  // Quotes feature toggle state (NEVER fetches or displays submitted quotes publicly)
+  const [quotesServerDisabled, setQuotesServerDisabled] = useState(false);
+  const [serverQuotesRequireAuth, setServerQuotesRequireAuth] = useState<boolean | null>(null);
+  const effectiveQuotesEnabled = quotesEnabled && !quotesServerDisabled;
+  const effectiveQuotesRequireAuth =
+    serverQuotesRequireAuth !== null ? serverQuotesRequireAuth : quotesRequireAuth;
+  const isAuthenticatedAccount = Boolean(
+    currentUser && !currentUser.is_search_only && currentUser.role !== 'search_only'
+  );
+  const autoOpenedAuthRef = useRef(false);
+
+  // Quote submission form state (/magazines/submit) — all 7 mandatory fields
+  const [submitterName, setSubmitterName] = useState(() => {
+    const raw = (currentUser?.full_name || '').trim();
+    return raw.split(/\s+/).filter(Boolean).length >= 3 ? raw : '';
+  });
+  const [quoteText, setQuoteText] = useState('');
+  const [bookTitle, setBookTitle] = useState('');
+  const [quotePageNumber, setQuotePageNumber] = useState('');
+  const [classGrade, setClassGrade] = useState('');
+  const [classSection, setClassSection] = useState('');
+  const [quoteCategory, setQuoteCategory] = useState('');
+  const [submittingQuote, setSubmittingQuote] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [submitReceipt, setSubmitReceipt] = useState<QuoteReceipt | null>(null);
+
+  useEffect(() => {
+    if (currentUser?.full_name) {
+      const raw = currentUser.full_name.trim();
+      if (raw.split(/\s+/).filter(Boolean).length >= 3) {
+        setSubmitterName((prev) => prev.trim() || raw);
+      }
+    }
+    if (currentUser?.grade_section) {
+      const gs = currentUser.grade_section;
+      const gradeMatch = gs.match(/الصف\s*([1-3])/) || gs.match(/\b([1-3])\b/);
+      const sectionMatch = gs.match(/شعبة\s*([1-6])/);
+      if (gradeMatch) {
+        setClassGrade((prev) => prev || gradeMatch[1]);
+      }
+      if (sectionMatch) {
+        setClassSection((prev) => prev || sectionMatch[1]);
+      }
+    }
+  }, [currentUser?.id, currentUser?.full_name, currentUser?.grade_section]);
+
+  useEffect(() => {
+    if (!isSubmitMode || isAuthenticatedAccount) {
+      autoOpenedAuthRef.current = false;
+      return;
+    }
+    if (
+      !loading &&
+      isEnabled &&
+      !serverDisabled &&
+      effectiveQuotesEnabled &&
+      effectiveQuotesRequireAuth &&
+      !autoOpenedAuthRef.current
+    ) {
+      autoOpenedAuthRef.current = true;
+      onOpenAuth?.('register');
+    }
+  }, [
+    isSubmitMode,
+    loading,
+    isEnabled,
+    serverDisabled,
+    effectiveQuotesEnabled,
+    effectiveQuotesRequireAuth,
+    isAuthenticatedAccount,
+  ]);
+
+  const navigateInternal = (path: string) => {
+    if (onNavigate) {
+      onNavigate(path);
+    } else {
+      window.location.href = path;
+    }
+  };
+
+  const handleOpenSubmitQuote = () => {
+    if (effectiveQuotesRequireAuth && !isAuthenticatedAccount && onOpenAuth) {
+      onOpenAuth('register', '/magazines/submit');
+      return;
+    }
+    navigateInternal('/magazines/submit');
+  };
 
   const loadMagazines = async () => {
     if (!isEnabled) {
@@ -97,11 +214,13 @@ export const MagazinesPortalPage: React.FC<MagazinesPortalPageProps> = ({
       const list: MagazineIssue[] = Array.isArray(data?.magazines) ? data.magazines : [];
       setMagazines(list);
       if (list.length > 0) {
-        setSelectedIssueId((prev) =>
-          prev && list.some((m) => m.id === prev) ? prev : list[0].id
-        );
+        setSelectedIssueId((prev) => (prev && list.some((m) => m.id === prev) ? prev : list[0].id));
       } else {
         setSelectedIssueId(null);
+      }
+      setQuotesServerDisabled(data?.quotesEnabled === false);
+      if (typeof data?.quotesRequireAuth === 'boolean') {
+        setServerQuotesRequireAuth(data.quotesRequireAuth);
       }
     } catch (err: any) {
       setErrorMsg(err?.message || 'حدث خطأ أثناء تحميل المجلة');
@@ -112,15 +231,17 @@ export const MagazinesPortalPage: React.FC<MagazinesPortalPageProps> = ({
 
   useEffect(() => {
     loadMagazines();
-  }, [isEnabled]);
+  }, [isEnabled, quotesEnabled]);
 
   useEffect(() => {
-    if (isEnabled && !serverDisabled) {
-      document.title = 'مجلة الفيصل الأسبوعية · مكتبة ثانوية الفيصل';
-    } else {
+    if (!isEnabled || serverDisabled) {
       document.title = 'مكتبة ثانوية الفيصل';
+    } else if (isSubmitMode) {
+      document.title = 'تسجيل اقتباس · مجلة الفيصل · مكتبة ثانوية الفيصل';
+    } else {
+      document.title = 'مجلة الفيصل الأسبوعية · مكتبة ثانوية الفيصل';
     }
-  }, [isEnabled, serverDisabled]);
+  }, [isEnabled, serverDisabled, isSubmitMode]);
 
   const latestIssue = useMemo(() => {
     return magazines.length > 0 ? magazines[0] : null;
@@ -155,7 +276,101 @@ export const MagazinesPortalPage: React.FC<MagazinesPortalPageProps> = ({
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  // Strictly blocked state when disabled by Super Admin
+  const handleSubmitQuote = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSubmitError(null);
+
+    const trimmedName = submitterName.trim().replace(/\s+/g, ' ');
+    const nameParts = trimmedName.split(/\s+/).filter(Boolean);
+    const trimmedQuote = quoteText.trim();
+    const trimmedBook = bookTitle.trim();
+    const trimmedPage = quotePageNumber.trim();
+    const trimmedCategory = quoteCategory.trim();
+
+    if (nameParts.length < 3 || trimmedName.length < 5) {
+      setSubmitError('يرجى إدخال اسم الطالب الثلاثي كاملاً (ثلاثة أسماء على الأقل).');
+      return;
+    }
+    if (trimmedQuote.length < 5) {
+      setSubmitError('يرجى كتابة نص الاقتباس (5 أحرف على الأقل).');
+      return;
+    }
+    if (trimmedQuote.length > 1000) {
+      setSubmitError('نص الاقتباس طويل جداً (الحد الأقصى 1000 حرف).');
+      return;
+    }
+    if (trimmedBook.length < 2) {
+      setSubmitError('يرجى كتابة اسم الكتاب المقتبس منه.');
+      return;
+    }
+    if (trimmedPage.length < 1) {
+      setSubmitError('يرجى إدخال رقم الصفحة.');
+      return;
+    }
+    if (!['1', '2', '3'].includes(classGrade)) {
+      setSubmitError('يرجى اختيار الفصل (من 1 إلى 3).');
+      return;
+    }
+    if (!['1', '2', '3', '4', '5', '6'].includes(classSection)) {
+      setSubmitError('يرجى اختيار الشعبة (من 1 إلى 6).');
+      return;
+    }
+    if (trimmedCategory.length < 2) {
+      setSubmitError('يرجى كتابة تصنيف الاقتباس.');
+      return;
+    }
+
+    setSubmittingQuote(true);
+    try {
+      const res = await fetch('/api/magazines/quotes', {
+        method: 'POST',
+        headers: {
+          ...getStoredAuthHeaders(),
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          submitted_by_name: trimmedName,
+          quote_text: trimmedQuote,
+          book_title: trimmedBook,
+          page_number: trimmedPage,
+          class_grade: classGrade,
+          class_section: classSection,
+          quote_category: trimmedCategory,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.status === 401 || data?.requireAuth) {
+        setSubmitError(data?.error || 'يجب إنشاء حساب أو تسجيل الدخول أولاً لإرسال اقتباس لمجلة الفيصل.');
+        onOpenAuth?.('register');
+        return;
+      }
+      if (!res.ok) {
+        throw new Error(data?.error || 'تعذر تسجيل الاقتباس حالياً');
+      }
+
+      setSubmitReceipt(
+        data?.receipt || {
+          id: 0,
+          submitted_by_name: trimmedName,
+          book_title: trimmedBook,
+          quote_category: trimmedCategory,
+          page_number: trimmedPage,
+          class_grade: classGrade,
+          class_section: classSection,
+        }
+      );
+      setQuoteText('');
+      setBookTitle('');
+      setQuotePageNumber('');
+      setQuoteCategory('');
+    } catch (err: any) {
+      setSubmitError(err?.message || 'حدث خطأ أثناء تسجيل الاقتباس');
+    } finally {
+      setSubmittingQuote(false);
+    }
+  };
+
+  // Strictly blocked state when magazine module is disabled by Super Admin
   if (!isEnabled || serverDisabled) {
     return (
       <div
@@ -197,7 +412,7 @@ export const MagazinesPortalPage: React.FC<MagazinesPortalPageProps> = ({
                 مجلة الفيصل غير متاحة حالياً
               </h2>
               <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
-                تم تعطيل صفحة مجلة الفيصل الأسبوعية مؤقتاً، ولن يمكن الوصول إلى الإصدارات أو تصفحها حتى يتم إعادة تفعيلها.
+                تم تعطيل صفحة مجلة الفيصل الأسبوعية مؤقتاً، ولن يمكن الوصول إلى الإصدارات أو تسجيل الاقتباسات حتى يتم إعادة تفعيلها.
               </p>
             </div>
             <div className="pt-2">
@@ -211,6 +426,361 @@ export const MagazinesPortalPage: React.FC<MagazinesPortalPageProps> = ({
               </button>
             </div>
           </div>
+        </main>
+      </div>
+    );
+  }
+
+  // Dedicated Route: /magazines/submit
+  if (isSubmitMode) {
+    return (
+      <div
+        className="app-page-bg min-h-dvh bg-stone-50/70 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col"
+        dir="rtl"
+      >
+        <header className="site-header bg-white dark:bg-slate-900 border-b border-stone-200/90 dark:border-slate-800 sticky top-0 z-40">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex items-center justify-between gap-4">
+            <div className="flex items-center gap-3 min-w-0 shrink-0">
+              <img
+                src="/logo.png"
+                alt="شعار مكتبة ثانوية الفيصل"
+                width={40}
+                height={40}
+                className="w-9 h-9 sm:w-10 sm:h-10 object-contain rounded-xl bg-white p-0.5 border border-stone-200 shrink-0"
+              />
+              <button
+                type="button"
+                onClick={() => navigateInternal('/magazines')}
+                className="site-header-title site-brand-title text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100 whitespace-nowrap hover:text-blue-700 dark:hover:text-blue-400 transition cursor-pointer"
+              >
+                مجلة الفيصل
+              </button>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => navigateInternal('/magazines')}
+                className="bg-stone-100 dark:bg-slate-800 hover:bg-stone-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 border border-stone-200 dark:border-slate-700 text-xs sm:text-sm font-bold px-3.5 sm:px-4 py-2 rounded-xl transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap min-h-[40px]"
+              >
+                <Newspaper className="w-4 h-4" />
+                <span>صفحة مجلة الفيصل</span>
+              </button>
+              <button
+                type="button"
+                onClick={onBackToHome}
+                className="site-header-action-btn bg-slate-900 dark:bg-blue-600 hover:bg-slate-800 dark:hover:bg-blue-700 text-white text-xs sm:text-sm font-bold px-3.5 sm:px-4 py-2 rounded-xl transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap min-h-[40px]"
+              >
+                <ArrowRight className="w-4 h-4" />
+                <span>فهرس المكتبة</span>
+              </button>
+            </div>
+          </div>
+        </header>
+
+        <main className="flex-1 max-w-3xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 space-y-8">
+          {!effectiveQuotesEnabled ? (
+            <div className="bg-white dark:bg-slate-900 border border-stone-200 dark:border-slate-800 rounded-3xl p-8 sm:p-10 text-center space-y-5 shadow-xs">
+              <div className="w-16 h-16 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 flex items-center justify-center mx-auto text-amber-600 dark:text-amber-400">
+                <Lock className="w-7 h-7" />
+              </div>
+              <div className="space-y-2">
+                <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-slate-100">
+                  ميزة تسجيل اقتباس لمجلة الفيصل معطّلة حالياً
+                </h1>
+                <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed max-w-md mx-auto">
+                  أوقفت إدارة المكتبة استقبال الاقتباسات مؤقتاً. يمكنك مواصلة قراءة أرشيف مجلة الفيصل أو العودة إلى فهرس المكتبة.
+                </p>
+              </div>
+              <div className="flex items-center justify-center gap-3 flex-wrap pt-2">
+                <button
+                  type="button"
+                  onClick={() => navigateInternal('/magazines')}
+                  className="bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-bold px-5 py-2.5 rounded-xl transition inline-flex items-center gap-2 cursor-pointer"
+                >
+                  <Newspaper className="w-4 h-4" />
+                  <span>العودة إلى مجلة الفيصل</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={onBackToHome}
+                  className="bg-stone-100 dark:bg-slate-800 hover:bg-stone-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 text-xs sm:text-sm font-bold px-5 py-2.5 rounded-xl transition inline-flex items-center gap-2 cursor-pointer"
+                >
+                  <BookOpen className="w-4 h-4" />
+                  <span>فهرس المكتبة</span>
+                </button>
+              </div>
+            </div>
+          ) : (
+            <>
+              {/* Editorial Masthead */}
+              <section className="border-b border-stone-200 dark:border-slate-800 pb-6 space-y-2">
+                <div className="text-xs font-semibold text-blue-700 dark:text-blue-400 flex items-center gap-2">
+                  <Quote className="w-4 h-4" />
+                  <span>مجلة الفيصل الأسبوعية · نموذج إرسال الاقتباسات</span>
+                </div>
+                <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-slate-50 tracking-tight">
+                  تسجيل اقتباس لمجلة الفيصل
+                </h1>
+                <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed max-w-2xl">
+                  أرسل اقتباسك المفضل من قراءاتك ليصل مباشرة إلى إدارة ومشرفي مكتبة ثانوية الفيصل للمراجعة والاعتماد في إصدارات المجلة.
+                </p>
+              </section>
+
+              {/* Account-Required Gate OR Confirmation Card OR Submission Form */}
+              {effectiveQuotesRequireAuth && !isAuthenticatedAccount ? (
+                <section className="bg-white dark:bg-slate-900 border border-blue-200 dark:border-blue-800/70 rounded-3xl p-8 sm:p-10 text-center space-y-5 shadow-xs">
+                  <div className="w-16 h-16 rounded-2xl bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-800 flex items-center justify-center mx-auto text-blue-600 dark:text-blue-400">
+                    <UserPlus className="w-7 h-7" />
+                  </div>
+                  <div className="space-y-2 max-w-lg mx-auto">
+                    <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-slate-100">
+                      يجب إنشاء حساب لإرسال اقتباس
+                    </h2>
+                    <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+                      تشترط إدارة المكتبة تسجيل الدخول بحسابك الشخصي في المكتبة قبل إرسال أي اقتباس لمجلة الفيصل. أنشئ حسابك خلال ثوانٍ أو سجّل دخولك للمتابعة.
+                    </p>
+                  </div>
+                  <div className="flex items-center justify-center gap-3 flex-wrap pt-2">
+                    <button
+                      type="button"
+                      onClick={() => onOpenAuth?.('register')}
+                      className="bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-bold px-5 py-2.5 rounded-xl transition inline-flex items-center gap-2 cursor-pointer"
+                    >
+                      <UserPlus className="w-4 h-4" />
+                      <span>إنشاء حساب جديد</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onOpenAuth?.('login')}
+                      className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold px-5 py-2.5 rounded-xl transition inline-flex items-center gap-2 cursor-pointer"
+                    >
+                      <LogIn className="w-4 h-4" />
+                      <span>تسجيل الدخول لحساب حالي</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => navigateInternal('/magazines')}
+                      className="bg-stone-100 dark:bg-slate-800 hover:bg-stone-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 text-xs sm:text-sm font-bold px-5 py-2.5 rounded-xl transition inline-flex items-center gap-2 cursor-pointer"
+                    >
+                      <Newspaper className="w-4 h-4" />
+                      <span>العودة إلى مجلة الفيصل</span>
+                    </button>
+                  </div>
+                </section>
+              ) : submitReceipt ? (
+                <section className="bg-white dark:bg-slate-900 border border-emerald-200 dark:border-emerald-800 rounded-3xl p-6 sm:p-8 space-y-5 shadow-xs">
+                  <div className="flex items-start gap-3">
+                    <div className="w-11 h-11 rounded-2xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                      <CheckCircle2 className="w-6 h-6" />
+                    </div>
+                    <div className="space-y-1">
+                      <h2 className="text-lg font-extrabold text-slate-900 dark:text-slate-100">
+                        تم إرسال اقتباسك بنجاح إلى إدارة المكتبة!
+                      </h2>
+                      <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400">
+                        وصل اقتباسك إلى المشرفين للمراجعة والاعتماد. جميع الاقتباسات المرسلة خاصة بالإدارة والمشرفين ولا تظهر للعامة.
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="bg-stone-50 dark:bg-slate-800/70 border border-stone-200 dark:border-slate-700 rounded-2xl p-4 text-xs sm:text-sm text-slate-700 dark:text-slate-200 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div>
+                      <span className="text-slate-500 dark:text-slate-400">الطالب: </span>
+                      <strong>{submitReceipt.submitted_by_name}</strong>
+                    </div>
+                    <div>
+                      <span className="text-slate-500 dark:text-slate-400">الفصل والشعبة: </span>
+                      <strong className="tabular-nums">
+                        الفصل {submitReceipt.class_grade} · شعبة {submitReceipt.class_section}
+                      </strong>
+                    </div>
+                    <div>
+                      <span className="text-slate-500 dark:text-slate-400">الكتاب: </span>
+                      <strong>{submitReceipt.book_title}</strong>
+                    </div>
+                    <div>
+                      <span className="text-slate-500 dark:text-slate-400">الصفحة والتصنيف: </span>
+                      <strong className="tabular-nums">
+                        ص {submitReceipt.page_number} · {submitReceipt.quote_category}
+                      </strong>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-3 flex-wrap pt-1">
+                    <button
+                      type="button"
+                      onClick={() => setSubmitReceipt(null)}
+                      className="bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-bold px-5 py-2.5 rounded-xl transition inline-flex items-center gap-2 cursor-pointer"
+                    >
+                      <Quote className="w-4 h-4" />
+                      <span>تسجيل اقتباس آخر</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => navigateInternal('/magazines')}
+                      className="bg-stone-100 dark:bg-slate-800 hover:bg-stone-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 text-xs sm:text-sm font-bold px-5 py-2.5 rounded-xl transition inline-flex items-center gap-2 cursor-pointer"
+                    >
+                      <Newspaper className="w-4 h-4" />
+                      <span>العودة إلى مجلة الفيصل</span>
+                    </button>
+                  </div>
+                </section>
+              ) : (
+                <form
+                  onSubmit={handleSubmitQuote}
+                  className="bg-white dark:bg-slate-900 border border-stone-200 dark:border-slate-800 rounded-3xl p-6 sm:p-8 space-y-5 shadow-xs"
+                >
+                  <div className="bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200/80 dark:border-blue-800/60 rounded-2xl px-4 py-3 text-xs text-blue-900 dark:text-blue-200 flex items-center gap-2">
+                    <ShieldCheck className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+                    <span>جميع الحقول التالية إلزامية، وتُرسل الاقتباسات لإدارة المكتبة والمشرفين فقط ولا تُعرض للطلاب أو العامة.</span>
+                  </div>
+
+                  {submitError && (
+                    <div className="bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-300 rounded-xl px-4 py-3 text-xs sm:text-sm font-bold">
+                      {submitError}
+                    </div>
+                  )}
+
+                  {/* 1. اسم الطالب الثلاثي (إلزامي) */}
+                  <div className="space-y-1.5">
+                    <label className="block text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-200">
+                      اسم الطالب الثلاثي <span className="text-rose-500">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      maxLength={120}
+                      value={submitterName}
+                      onChange={(e) => setSubmitterName(e.target.value)}
+                      placeholder="اكتب اسم الطالب الثلاثي"
+                      className="w-full bg-stone-50/70 dark:bg-slate-800 border border-stone-300 dark:border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 outline-none focus:border-blue-500"
+                      required
+                    />
+                  </div>
+
+                  {/* 5 & 6. الفصل (1 إلى 3) + الشعبة (1 إلى 6) (إلزامي) */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div className="space-y-1.5">
+                      <label className="block text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-200">
+                        الفصل (من 1 إلى 3) <span className="text-rose-500">*</span>
+                      </label>
+                      <select
+                        value={classGrade}
+                        onChange={(e) => setClassGrade(e.target.value)}
+                        className="w-full bg-stone-50/70 dark:bg-slate-800 border border-stone-300 dark:border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 outline-none focus:border-blue-500"
+                        required
+                      >
+                        <option value="">اختر الفصل (1 - 3)</option>
+                        <option value="1">1 — الأول الثانوي</option>
+                        <option value="2">2 — الثاني الثانوي</option>
+                        <option value="3">3 — الثالث الثانوي</option>
+                      </select>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <label className="block text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-200">
+                        الشعبة (من 1 إلى 6) <span className="text-rose-500">*</span>
+                      </label>
+                      <select
+                        value={classSection}
+                        onChange={(e) => setClassSection(e.target.value)}
+                        className="w-full bg-stone-50/70 dark:bg-slate-800 border border-stone-300 dark:border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 outline-none focus:border-blue-500 tabular-nums"
+                        required
+                      >
+                        <option value="">اختر الشعبة (1 - 6)</option>
+                        {['1', '2', '3', '4', '5', '6'].map((sec) => (
+                          <option key={sec} value={sec}>
+                            شعبة {sec}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  {/* 3 & 4. الكتاب (إلزامي) + الصفحة (إلزامي) */}
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div className="sm:col-span-2 space-y-1.5">
+                      <label className="block text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-200">
+                        الكتاب <span className="text-rose-500">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        maxLength={200}
+                        value={bookTitle}
+                        onChange={(e) => setBookTitle(e.target.value)}
+                        placeholder="اكتب اسم الكتاب المقتبس منه"
+                        className="w-full bg-stone-50/70 dark:bg-slate-800 border border-stone-300 dark:border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 outline-none focus:border-blue-500"
+                        required
+                      />
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <label className="block text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-200">
+                        الصفحة <span className="text-rose-500">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        maxLength={30}
+                        value={quotePageNumber}
+                        onChange={(e) => setQuotePageNumber(e.target.value)}
+                        placeholder="مثال: 45"
+                        className="w-full bg-stone-50/70 dark:bg-slate-800 border border-stone-300 dark:border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 outline-none focus:border-blue-500 tabular-nums"
+                        required
+                      />
+                    </div>
+                  </div>
+
+                  {/* 7. تصنيف الاقتباس "هو يكتبه" (إلزامي) */}
+                  <div className="space-y-1.5">
+                    <label className="block text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-200">
+                      تصنيف الاقتباس <span className="text-rose-500">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      maxLength={100}
+                      value={quoteCategory}
+                      onChange={(e) => setQuoteCategory(e.target.value)}
+                      placeholder="اكتب تصنيف الاقتباس (مثال: أدبي، علمي، تربوي، تطوير الذات...)"
+                      className="w-full bg-stone-50/70 dark:bg-slate-800 border border-stone-300 dark:border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 outline-none focus:border-blue-500"
+                      required
+                    />
+                  </div>
+
+                  {/* 2. الاقتباس (إلزامي) */}
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <label className="block text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-200">
+                        الاقتباس <span className="text-rose-500">*</span>
+                      </label>
+                      <span className="text-[11px] text-slate-400 tabular-nums">
+                        {quoteText.trim().length} / 1000 حرف
+                      </span>
+                    </div>
+                    <textarea
+                      rows={4}
+                      maxLength={1000}
+                      value={quoteText}
+                      onChange={(e) => setQuoteText(e.target.value)}
+                      placeholder="اكتب نص الاقتباس كاملاً هنا..."
+                      className="w-full bg-stone-50/70 dark:bg-slate-800 border border-stone-300 dark:border-slate-700 rounded-2xl px-4 py-3 text-sm text-slate-900 dark:text-slate-100 outline-none focus:border-blue-500 resize-y leading-relaxed"
+                      required
+                    />
+                  </div>
+
+                  <div className="pt-2 flex justify-end border-t border-stone-100 dark:border-slate-800">
+                    <button
+                      type="submit"
+                      disabled={submittingQuote}
+                      className="bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white text-sm font-bold px-6 py-2.5 rounded-xl transition inline-flex items-center justify-center gap-2 cursor-pointer min-h-[44px] w-full sm:w-auto"
+                    >
+                      <Send className="w-4 h-4" />
+                      <span>{submittingQuote ? 'جاري الإرسال...' : 'إرسال الاقتباس للإدارة'}</span>
+                    </button>
+                  </div>
+                </form>
+              )}
+            </>
+          )}
         </main>
       </div>
     );
@@ -260,10 +830,20 @@ export const MagazinesPortalPage: React.FC<MagazinesPortalPageProps> = ({
           </nav>
 
           <div className="flex items-center gap-2 shrink-0">
+            {effectiveQuotesEnabled && (
+              <button
+                type="button"
+                onClick={handleOpenSubmitQuote}
+                className="bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-bold px-3.5 sm:px-4 py-2 rounded-xl transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 min-h-[40px]"
+              >
+                <Quote className="w-4 h-4" />
+                <span>تسجيل اقتباس</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={onBackToHome}
-              className="site-header-action-btn bg-slate-900 dark:bg-blue-600 hover:bg-slate-800 dark:hover:bg-blue-700 text-white text-xs sm:text-sm font-bold px-3.5 sm:px-4 py-2 rounded-xl transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 min-h-[40px]"
+              className="site-header-action-btn bg-slate-900 dark:bg-slate-800 hover:bg-slate-800 dark:hover:bg-slate-700 text-white text-xs sm:text-sm font-bold px-3.5 sm:px-4 py-2 rounded-xl transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 min-h-[40px]"
             >
               <ArrowRight className="w-4 h-4" />
               <span>فهرس المكتبة</span>
@@ -296,26 +876,38 @@ export const MagazinesPortalPage: React.FC<MagazinesPortalPageProps> = ({
               </p>
             </div>
 
-            {activeIssue && (
-              <div className="flex items-center gap-2.5 flex-wrap">
-                <a
-                  href={`/api/magazines/${activeIssue.id}/pdf?download=1`}
-                  className="bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-bold px-4 py-2.5 rounded-xl transition inline-flex items-center gap-2 whitespace-nowrap shrink-0 min-h-[42px]"
+            <div className="flex items-center gap-2.5 flex-wrap">
+              {effectiveQuotesEnabled && (
+                <button
+                  type="button"
+                  onClick={handleOpenSubmitQuote}
+                  className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold px-4 py-2.5 rounded-xl transition inline-flex items-center gap-2 whitespace-nowrap shrink-0 min-h-[42px] cursor-pointer"
                 >
-                  <Download className="w-4 h-4" />
-                  <span>تحميل الإصدار (PDF)</span>
-                </a>
-                <a
-                  href={`/api/magazines/${activeIssue.id}/pdf`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="bg-white dark:bg-slate-900 hover:bg-stone-100 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200 border border-stone-300 dark:border-slate-700 text-xs sm:text-sm font-bold px-4 py-2.5 rounded-xl transition inline-flex items-center gap-2 whitespace-nowrap shrink-0 min-h-[42px]"
-                >
-                  <ExternalLink className="w-4 h-4" />
-                  <span>فتح في نافذة مستقلة</span>
-                </a>
-              </div>
-            )}
+                  <Quote className="w-4 h-4" />
+                  <span>تسجيل اقتباس</span>
+                </button>
+              )}
+              {activeIssue && (
+                <>
+                  <a
+                    href={`/api/magazines/${activeIssue.id}/pdf?download=1`}
+                    className="bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-bold px-4 py-2.5 rounded-xl transition inline-flex items-center gap-2 whitespace-nowrap shrink-0 min-h-[42px]"
+                  >
+                    <Download className="w-4 h-4" />
+                    <span>تحميل الإصدار (PDF)</span>
+                  </a>
+                  <a
+                    href={`/api/magazines/${activeIssue.id}/pdf`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="bg-white dark:bg-slate-900 hover:bg-stone-100 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200 border border-stone-300 dark:border-slate-700 text-xs sm:text-sm font-bold px-4 py-2.5 rounded-xl transition inline-flex items-center gap-2 whitespace-nowrap shrink-0 min-h-[42px]"
+                  >
+                    <ExternalLink className="w-4 h-4" />
+                    <span>فتح في نافذة مستقلة</span>
+                  </a>
+                </>
+              )}
+            </div>
           </div>
         </section>
 

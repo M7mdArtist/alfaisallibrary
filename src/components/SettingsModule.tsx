@@ -280,6 +280,9 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
   // 3b. Al-Faisal Weekly Magazine Controls (Super Admin Only)
   const [magazinesEnabled, setMagazinesEnabled] = useState('true');
   const [magazinesUploadRoles, setMagazinesUploadRoles] = useState<string[]>(['admin', 'manager']);
+  const [magazinesQuotesEnabled, setMagazinesQuotesEnabled] = useState('true');
+  const [magazinesQuotesRequireAuth, setMagazinesQuotesRequireAuth] = useState('true');
+  const [magazinesQuotesManagerToggleVisible, setMagazinesQuotesManagerToggleVisible] = useState('true');
   const [magazinesSyncStatus, setMagazinesSyncStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
 
   // Student Settings Visibility & Detailed Permissions (Controlled by Admins!)
@@ -652,6 +655,19 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
         if (data.magazines_enabled !== undefined) {
           setMagazinesEnabled(String(data.magazines_enabled) === 'false' ? 'false' : 'true');
         }
+        if (data.magazines_quotes_enabled !== undefined) {
+          setMagazinesQuotesEnabled(String(data.magazines_quotes_enabled) === 'false' ? 'false' : 'true');
+        }
+        if (data.magazines_quotes_require_auth !== undefined) {
+          setMagazinesQuotesRequireAuth(
+            String(data.magazines_quotes_require_auth) === 'false' ? 'false' : 'true'
+          );
+        }
+        if (data.magazines_quotes_manager_toggle_visible !== undefined) {
+          setMagazinesQuotesManagerToggleVisible(
+            String(data.magazines_quotes_manager_toggle_visible) === 'false' ? 'false' : 'true'
+          );
+        }
         if (data.magazines_upload_roles !== undefined) {
           const parsedRoles = String(data.magazines_upload_roles || 'admin,manager')
             .split(',')
@@ -802,6 +818,9 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
             theme_colors_dark: JSON.stringify(themeColorsDark),
             site_typography_config: JSON.stringify(siteTypography),
             magazines_enabled: magazinesEnabled,
+            magazines_quotes_enabled: magazinesQuotesEnabled,
+            magazines_quotes_require_auth: magazinesQuotesRequireAuth,
+            magazines_quotes_manager_toggle_visible: magazinesQuotesManagerToggleVisible,
             magazines_upload_roles: Array.from(new Set(['admin', ...magazinesUploadRoles])).join(','),
           }
         : {}),
@@ -841,7 +860,13 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
     }
   };
 
-  const persistMagazinesSettings = async (nextEnabled: string, nextRoles: string[]) => {
+  const persistMagazinesSettings = async (
+    nextEnabled: string,
+    nextRoles: string[],
+    nextQuotesEnabled = magazinesQuotesEnabled,
+    nextManagerToggleVisible = magazinesQuotesManagerToggleVisible,
+    nextQuotesRequireAuth = magazinesQuotesRequireAuth
+  ) => {
     if (currentUser?.role !== 'admin') return;
     setMagazinesSyncStatus('saving');
     const normalizedRoles = Array.from(new Set(['admin', ...nextRoles]));
@@ -857,6 +882,9 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
         },
         body: JSON.stringify({
           magazines_enabled: nextEnabled,
+          magazines_quotes_enabled: nextQuotesEnabled,
+          magazines_quotes_require_auth: nextQuotesRequireAuth,
+          magazines_quotes_manager_toggle_visible: nextManagerToggleVisible,
           magazines_upload_roles: normalizedRoles.join(','),
         }),
       });
@@ -874,7 +902,46 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
 
   const handleToggleMagazineEnabled = (nextVal: 'true' | 'false') => {
     setMagazinesEnabled(nextVal);
-    persistMagazinesSettings(nextVal, magazinesUploadRoles);
+    persistMagazinesSettings(
+      nextVal,
+      magazinesUploadRoles,
+      magazinesQuotesEnabled,
+      magazinesQuotesManagerToggleVisible,
+      magazinesQuotesRequireAuth
+    );
+  };
+
+  const handleToggleMagazineQuotesEnabled = (nextVal: 'true' | 'false') => {
+    setMagazinesQuotesEnabled(nextVal);
+    persistMagazinesSettings(
+      magazinesEnabled,
+      magazinesUploadRoles,
+      nextVal,
+      magazinesQuotesManagerToggleVisible,
+      magazinesQuotesRequireAuth
+    );
+  };
+
+  const handleToggleMagazineQuotesManagerVisibility = (nextVal: 'true' | 'false') => {
+    setMagazinesQuotesManagerToggleVisible(nextVal);
+    persistMagazinesSettings(
+      magazinesEnabled,
+      magazinesUploadRoles,
+      magazinesQuotesEnabled,
+      nextVal,
+      magazinesQuotesRequireAuth
+    );
+  };
+
+  const handleToggleMagazineQuotesRequireAuth = (nextVal: 'true' | 'false') => {
+    setMagazinesQuotesRequireAuth(nextVal);
+    persistMagazinesSettings(
+      magazinesEnabled,
+      magazinesUploadRoles,
+      magazinesQuotesEnabled,
+      magazinesQuotesManagerToggleVisible,
+      nextVal
+    );
   };
 
   const handleToggleMagazineRole = (roleKey: 'manager' | 'librarian') => {
@@ -884,7 +951,13 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
       : [...magazinesUploadRoles, roleKey];
     const finalRoles = Array.from(new Set(['admin', ...nextRoles]));
     setMagazinesUploadRoles(finalRoles);
-    persistMagazinesSettings(magazinesEnabled, finalRoles);
+    persistMagazinesSettings(
+      magazinesEnabled,
+      finalRoles,
+      magazinesQuotesEnabled,
+      magazinesQuotesManagerToggleVisible,
+      magazinesQuotesRequireAuth
+    );
   };
 
   const fetchLatestBackupData = async () => {
@@ -2231,6 +2304,125 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
                   </span>
                 </div>
               </label>
+            </div>
+          </div>
+
+          {/* 3. Magazine Quotes Submission & Manager Visibility Control */}
+          <div className="space-y-3 pt-2 border-t border-slate-100 dark:border-slate-800">
+            <div>
+              <h4 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                إعدادات ميزة تسجيل اقتباس لمجلة الفيصل (/magazines/submit)
+              </h4>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                تحكّم بتفعيل ميزة استقبال اقتباسات القراء عبر الرابط الخاص، وبإظهار أو إخفاء زر التفعيل والتعطيل للمسؤول داخل خانة «مجلة الفيصل».
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              <div className="bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="space-y-1">
+                  <strong className="text-xs font-bold text-slate-900 dark:text-slate-100 block">
+                    حالة ميزة تسجيل اقتباس لمجلة الفيصل
+                  </strong>
+                  <span className="text-[11px] text-slate-500 dark:text-slate-400 block leading-relaxed">
+                    تشغيل أو إيقاف نموذج تسجيل الاقتباسات على <span className="font-mono">/magazines/submit</span> لإرسالها إلى إدارة المكتبة والمشرفين فقط.
+                  </span>
+                </div>
+                <div className="flex items-center gap-1.5 bg-white dark:bg-slate-900 p-1 rounded-xl border border-slate-200 dark:border-slate-700 shrink-0 self-start sm:self-auto">
+                  <button
+                    type="button"
+                    onClick={() => handleToggleMagazineQuotesEnabled('true')}
+                    className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer whitespace-nowrap ${
+                      magazinesQuotesEnabled === 'true'
+                        ? 'bg-emerald-600 text-white shadow-xs'
+                        : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                    }`}
+                  >
+                    مفعّلة
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleToggleMagazineQuotesEnabled('false')}
+                    className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer whitespace-nowrap ${
+                      magazinesQuotesEnabled === 'false'
+                        ? 'bg-rose-600 text-white shadow-xs'
+                        : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                    }`}
+                  >
+                    معطّلة
+                  </button>
+                </div>
+              </div>
+
+              <div className="bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="space-y-1">
+                  <strong className="text-xs font-bold text-slate-900 dark:text-slate-100 block">
+                    إظهار خيار تفعيل/تعطيل الاقتباسات للمسؤول
+                  </strong>
+                  <span className="text-[11px] text-slate-500 dark:text-slate-400 block leading-relaxed">
+                    يحدد ما إذا كان يظهر للمسؤول خيار تشغيل أو إيقاف الميزة داخل خانة «مجلة الفيصل» أم يقتصر على المشرف العام.
+                  </span>
+                </div>
+                <div className="flex items-center gap-1.5 bg-white dark:bg-slate-900 p-1 rounded-xl border border-slate-200 dark:border-slate-700 shrink-0 self-start sm:self-auto">
+                  <button
+                    type="button"
+                    onClick={() => handleToggleMagazineQuotesManagerVisibility('true')}
+                    className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer whitespace-nowrap ${
+                      magazinesQuotesManagerToggleVisible === 'true'
+                        ? 'bg-blue-600 text-white shadow-xs'
+                        : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                    }`}
+                  >
+                    يظهر للمسؤول
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleToggleMagazineQuotesManagerVisibility('false')}
+                    className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer whitespace-nowrap ${
+                      magazinesQuotesManagerToggleVisible === 'false'
+                        ? 'bg-slate-700 text-white shadow-xs'
+                        : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                    }`}
+                  >
+                    مخفي عن المسؤول
+                  </button>
+                </div>
+              </div>
+
+              <div className="bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 lg:col-span-2">
+                <div className="space-y-1">
+                  <strong className="text-xs font-bold text-slate-900 dark:text-slate-100 block">
+                    اشتراط إنشاء حساب أو تسجيل الدخول لإرسال اقتباس
+                  </strong>
+                  <span className="text-[11px] text-slate-500 dark:text-slate-400 block leading-relaxed">
+                    عند التفعيل، يظهر للطالب غير المسجل نافذة إنشاء حساب عند الضغط على «تسجيل اقتباس» ولا يمكنه إرسال الاقتباس إلا بعد التسجيل.
+                  </span>
+                </div>
+                <div className="flex items-center gap-1.5 bg-white dark:bg-slate-900 p-1 rounded-xl border border-slate-200 dark:border-slate-700 shrink-0 self-start sm:self-auto">
+                  <button
+                    type="button"
+                    onClick={() => handleToggleMagazineQuotesRequireAuth('true')}
+                    className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer whitespace-nowrap ${
+                      magazinesQuotesRequireAuth === 'true'
+                        ? 'bg-emerald-600 text-white shadow-xs'
+                        : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                    }`}
+                  >
+                    يتطلب تسجيل حساب
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleToggleMagazineQuotesRequireAuth('false')}
+                    className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer whitespace-nowrap ${
+                      magazinesQuotesRequireAuth === 'false'
+                        ? 'bg-amber-600 text-white shadow-xs'
+                        : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                    }`}
+                  >
+                    مفتوح بدون تسجيل
+                  </button>
+                </div>
+              </div>
             </div>
           </div>
         </div>

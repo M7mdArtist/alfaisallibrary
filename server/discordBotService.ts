@@ -968,10 +968,14 @@ export async function routeLogToBotChannel(
     } else if (action.startsWith('magazine_')) {
       targetChannelId = channels.books || channels.system || '';
       embedColor =
-        action === 'magazine_deleted'
+        action === 'magazine_deleted' || action === 'magazine_quote_deleted'
           ? 0xef4444
-          : action === 'magazine_featured'
+          : action === 'magazine_featured' || action === 'magazine_quote_settings_updated'
           ? 0xf59e0b
+          : action === 'magazine_quote_created'
+          ? 0x10b981
+          : action === 'magazine_quote_updated'
+          ? 0x6366f1
           : action === 'magazine_downloaded'
           ? 0x0ea5e9
           : 0x2563eb;
@@ -984,6 +988,14 @@ export async function routeLogToBotChannel(
           ? '⭐ تمييز إصدار مجلة الفيصل'
           : action === 'magazine_deleted'
           ? '🗑️ حذف إصدار مجلة الفيصل'
+          : action === 'magazine_quote_created'
+          ? '💬 تسجيل اقتباس جديد لمجلة الفيصل'
+          : action === 'magazine_quote_updated'
+          ? '👁️ تحديث حالة اقتباس مجلة الفيصل'
+          : action === 'magazine_quote_deleted'
+          ? '🗑️ حذف اقتباس مجلة الفيصل'
+          : action === 'magazine_quote_settings_updated'
+          ? '⚙️ تحديث إعدادات اقتباسات مجلة الفيصل'
           : '📥 تحميل إصدار مجلة الفيصل (PDF)';
     } else if (action === 'book_saved_toggled') {
       targetChannelId = channels.books || '';

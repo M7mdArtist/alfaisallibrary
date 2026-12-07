@@ -43,12 +43,21 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [setupCivilId, setSetupCivilId] = useState('');
   const [setupPhone, setSetupPhone] = useState('');
 
+  // Sync requested initial mode whenever the modal opens
+  useEffect(() => {
+    if (isOpen && isSystemEmpty === false) {
+      setMode(initialMode);
+      setErrorMsg(null);
+    }
+  }, [isOpen, initialMode, isSystemEmpty]);
+
   // Check system status on modal open
   useEffect(() => {
     if (!isOpen) return;
 
     let isMounted = true;
     setCheckingStatus(true);
+    setErrorMsg(null);
 
     fetch('/api/auth/system-status')
       .then((res) => (res.ok ? res.json() : { totalUsers: 1 }))
@@ -58,8 +67,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         setIsSystemEmpty(empty);
         if (empty) {
           setMode('setup');
-        } else if (mode === 'setup') {
-          setMode('login');
+        } else {
+          setMode(initialMode);
         }
       })
       .catch(() => {
@@ -72,7 +81,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     return () => {
       isMounted = false;
     };
-  }, [isOpen]);
+  }, [isOpen, initialMode]);
 
   if (!isOpen) return null;
 
@@ -591,15 +600,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 {isSubmitting ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
                 <span>إنشاء حساب المستعير</span>
               </button>
-
-              <div className="text-[11px] bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 rounded-xl p-2.5 text-slate-500 dark:text-slate-400 space-y-1">
-                <p className="text-slate-700 dark:text-slate-200 font-medium">
-                  • هذا النموذج مخصص لتسجيل حسابات <strong>الطلاب والمعلمين</strong> للاستعارة.
-                </p>
-                <p className="text-slate-500 dark:text-slate-400 text-[10px]">
-                  • حسابات الطاقم الإداري (<strong>مسؤول المكتبة</strong> و <strong>موظف الإعارة</strong>) يتم إضافتها بواسطة المشرف العام من داخل لوحة «المستعيرون».
-                </p>
-              </div>
             </form>
           )}
         </div>

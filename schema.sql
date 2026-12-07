@@ -149,6 +149,31 @@ CREATE TABLE IF NOT EXISTS `magazines` (
   INDEX `idx_magazine_featured` (`is_featured`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- جدول اقتباسات مجلة الفيصل الأسبوعية
+CREATE TABLE IF NOT EXISTS `magazine_quotes` (
+  `id` INT AUTO_INCREMENT PRIMARY KEY,
+  `quote_text` TEXT NOT NULL,
+  `book_title` VARCHAR(220) NULL,
+  `quote_source` VARCHAR(180) NULL,
+  `quote_category` VARCHAR(120) NULL,
+  `magazine_id` INT NULL,
+  `issue_number` VARCHAR(60) NULL,
+  `issue_title` VARCHAR(255) NULL,
+  `page_number` VARCHAR(40) NULL,
+  `submitted_by_name` VARCHAR(140) NOT NULL,
+  `class_grade` VARCHAR(10) NULL,
+  `class_section` VARCHAR(10) NULL,
+  `submitted_by_grade` VARCHAR(100) NULL,
+  `submitted_by_user_id` INT NULL,
+  `submitted_by_role` VARCHAR(40) NULL,
+  `status` ENUM('approved', 'hidden') NOT NULL DEFAULT 'approved',
+  `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  INDEX `idx_mq_status` (`status`),
+  INDEX `idx_mq_created_at` (`created_at`),
+  INDEX `idx_mq_magazine_id` (`magazine_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- إدخال إعدادات النظام الافتراضية
 INSERT INTO `system_settings` (`setting_key`, `setting_value`, `description`) VALUES
 ('school_name', 'ثانوية الفيصل', 'اسم المدرسة'),
@@ -158,7 +183,10 @@ INSERT INTO `system_settings` (`setting_key`, `setting_value`, `description`) VA
 ('max_renewals', '2', 'الحد الأقصى لمرات تجديد الإعارة'),
 ('fine_per_day', '0.50', 'غرامة التأخير اليومية (ريال) - اختيارية'),
 ('magazines_enabled', 'true', 'تفعيل أو تعطيل قسم مجلة الفيصل الأسبوعية'),
-('magazines_upload_roles', 'admin,manager', 'الرتب الإدارية المخولة برفع وإدارة إصدارات مجلة الفيصل')
+('magazines_upload_roles', 'admin,manager', 'الرتب الإدارية المخولة برفع وإدارة إصدارات مجلة الفيصل'),
+('magazines_quotes_enabled', 'true', 'تفعيل أو تعطيل ميزة تسجيل اقتباس لمجلة الفيصل'),
+('magazines_quotes_manager_toggle_visible', 'true', 'إظهار خيار تفعيل/تعطيل الاقتباسات للمسؤول في خانة مجلة الفيصل'),
+('magazines_quotes_require_auth', 'true', 'اشتراط إنشاء حساب أو تسجيل الدخول لإرسال اقتباس لمجلة الفيصل')
 ON DUPLICATE KEY UPDATE `setting_key`=`setting_key`;
 
 -- إدخال تصنيفات ديوي العشرية المدرسية الأساسية
