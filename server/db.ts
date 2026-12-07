@@ -4539,6 +4539,23 @@ class DatabaseManager {
     return list.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime() || b.id - a.id);
   }
 
+  async getMagazineQuotesByUser(userId: number): Promise<DBMagazineQuote[]> {
+    await this.init();
+    if (!Number.isInteger(userId) || userId <= 0) return [];
+    if (this.dbType === 'mysql' && this.pool) {
+      const [rows] = await this.pool.query<any[]>(
+        'SELECT * FROM magazine_quotes WHERE submitted_by_user_id = ? ORDER BY created_at DESC, id DESC',
+        [userId]
+      );
+      return (rows || []).map((r) => this.normalizeMagazineQuoteRow(r));
+    }
+    this.reloadLocalStore();
+    const list = this.localMagazineQuotes
+      .map((q) => this.normalizeMagazineQuoteRow(q))
+      .filter((q) => Number(q.submitted_by_user_id) === userId);
+    return list.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime() || b.id - a.id);
+  }
+
   async getMagazineQuoteById(id: number): Promise<DBMagazineQuote | null> {
     await this.init();
     if (!Number.isInteger(id) || id <= 0) return null;

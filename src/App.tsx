@@ -62,6 +62,7 @@ import {
 import { saveCatalogOffline, loadCatalogOffline, clearCatalogOffline } from './utils/offlineCatalogStorage';
 import { restoreKioskSession, saveKioskSessionLocally, clearKioskSessionLocally } from './utils/kioskPersistence';
 import { getUserRoleLabel } from './utils/userRoles';
+import { getStoredAuthHeaders } from './utils/authInterceptor';
 import {
   Book,
   Category,
@@ -73,6 +74,7 @@ import {
   SupervisorAlertsResponse,
   SavedBookItem,
   SavedBookListType,
+  MagazineQuote,
 } from './types';
 import {
   BookOpen,
@@ -136,6 +138,7 @@ export default function App() {
   const [studentRequests, setStudentRequests] = useState<BorrowRequest[]>([]);
   const [studentLoans, setStudentLoans] = useState<BorrowRecord[]>([]);
   const [savedBooks, setSavedBooks] = useState<SavedBookItem[]>([]);
+  const [studentQuotes, setStudentQuotes] = useState<MagazineQuote[]>([]);
 
   // Cross-module states
   const [preselectedBook, setPreselectedBook] = useState<Book | null>(null);
@@ -377,21 +380,29 @@ export default function App() {
     }
   };
 
-  // Fetch student specific data (requests, loans & saved books)
+  // Fetch student specific data (requests, loans, saved books & submitted quotes)
   const refreshStudentData = async () => {
     if (!currentUser) {
       setStudentRequests([]);
       setStudentLoans([]);
       setSavedBooks([]);
+      setStudentQuotes([]);
       return;
     }
+    const isKiosk = Boolean(currentUser.is_search_only || currentUser.role === 'search_only');
+    const storedToken = localStorage.getItem('faisal_library_token');
+    const authHeaders: Record<string, string> = {
+      ...getStoredAuthHeaders(),
+      ...(storedToken ? { authorization: `Bearer ${storedToken}`, 'x-auth-token': storedToken } : {}),
+    };
     try {
-      const [reqRes, loansRes, savedRes] = await Promise.all([
+      const [reqRes, loansRes, savedRes, quotesRes] = await Promise.all([
         fetch(`/api/circulation/requests/my/${currentUser.id}`),
         fetch(`/api/circulation/patron/${currentUser.id}`),
-        currentUser.is_search_only || currentUser.role === 'search_only'
+        isKiosk ? Promise.resolve(null) : fetch(`/api/user/saved-books/${currentUser.id}`),
+        isKiosk || !storedToken
           ? Promise.resolve(null)
-          : fetch(`/api/user/saved-books/${currentUser.id}`),
+          : fetch('/api/magazines/quotes/my', { cache: 'no-store', headers: authHeaders }),
       ]);
 
       const reqData = await safeJson(reqRes, []);
@@ -405,6 +416,13 @@ export default function App() {
         setSavedBooks(Array.isArray(savedData) ? savedData : []);
       } else {
         setSavedBooks([]);
+      }
+
+      if (quotesRes) {
+        const quotesPayload = await safeJson<{ quotes?: MagazineQuote[] }>(quotesRes, { quotes: [] });
+        setStudentQuotes(Array.isArray(quotesPayload?.quotes) ? quotesPayload.quotes : []);
+      } else {
+        setStudentQuotes([]);
       }
     } catch (err) {
       console.error('Error fetching student data:', err);
@@ -464,6 +482,7 @@ export default function App() {
     setStudentRequests([]);
     setStudentLoans([]);
     setSavedBooks([]);
+    setStudentQuotes([]);
   };
 
   // Student Borrow Request submission
@@ -1123,6 +1142,7 @@ export default function App() {
             currentUser={currentUser}
             onBackToHome={() => navigateToPath('/')}
             onNavigate={(path) => navigateToPath(path)}
+            onQuoteSubmitted={refreshStudentData}
             onOpenAuth={(mode, redirectAfterAuth) => {
               pendingRouteAfterAuthRef.current = redirectAfterAuth || null;
               setAuthModalMode(mode);
@@ -1549,9 +1569,12 @@ export default function App() {
             studentRequests={studentRequests}
             studentLoans={studentLoans}
             savedBooks={savedBooks}
+            studentQuotes={studentQuotes}
             siteSettings={rawSiteSettings}
             magazinesEnabled={magazinesEnabled}
+            magazineQuotesEnabled={magazineQuotesEnabled}
             onOpenMagazines={() => navigateToPath('/magazines')}
+            onOpenMagazineQuoteSubmit={() => navigateToPath('/magazines/submit')}
             onLoginClick={() => {
               setAuthModalMode('login');
               setAuthModalOpen(true);

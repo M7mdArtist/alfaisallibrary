@@ -44,10 +44,11 @@ import {
   Bookmark,
   Newspaper,
   ChevronLeft,
-  Camera
+  Camera,
+  Quote
 } from 'lucide-react';
 import { getUserRoleLabel, isStudentAccount } from '../utils/userRoles';
-import { Book, Category, User as UserType, BorrowRequest, BorrowRecord, SavedBookItem, SavedBookListType } from '../types';
+import { Book, Category, User as UserType, BorrowRequest, BorrowRecord, SavedBookItem, SavedBookListType, MagazineQuote } from '../types';
 import { matchesArabic, searchAndRankBooks, getBookStickerCode } from '../utils/arabicSearch';
 import { sortBooksByShelfLocation } from '../utils/shelfSorter';
 import type { StudentPreferences } from './StudentSettingsModal';
@@ -71,6 +72,7 @@ interface StudentPortalProps {
   studentRequests: BorrowRequest[];
   studentLoans: BorrowRecord[];
   savedBooks?: SavedBookItem[];
+  studentQuotes?: MagazineQuote[];
   siteSettings?: Record<string, any> | null;
   onLoginClick: () => void;
   onRegisterClick: () => void;
@@ -91,7 +93,9 @@ interface StudentPortalProps {
   onRefreshStudentData: () => void;
   onUpdateUser?: (user: UserType) => void;
   magazinesEnabled?: boolean;
+  magazineQuotesEnabled?: boolean;
   onOpenMagazines?: () => void;
+  onOpenMagazineQuoteSubmit?: () => void;
 }
 
 export const StudentPortal: React.FC<StudentPortalProps> = ({
@@ -101,6 +105,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
   studentRequests,
   studentLoans,
   savedBooks = [],
+  studentQuotes = [],
   siteSettings = null,
   onLoginClick,
   onRegisterClick,
@@ -110,7 +115,9 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
   onRefreshStudentData,
   onUpdateUser,
   magazinesEnabled = false,
+  magazineQuotesEnabled = false,
   onOpenMagazines,
+  onOpenMagazineQuoteSubmit,
 }) => {
   const { isDark } = useDarkMode();
   // Search & Filter State
@@ -128,7 +135,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
   // Modals
   const [isAccountModalOpen, setIsAccountModalOpen] = useState(false);
   const [accountActiveTab, setAccountActiveTab] = useState<
-    'requests' | 'loans' | 'favorites' | 'read_later' | 'avatar' | 'password' | 'settings'
+    'requests' | 'loans' | 'quotes' | 'favorites' | 'read_later' | 'avatar' | 'password' | 'settings'
   >('requests');
   const [selectedBookModal, setSelectedBookModal] = useState<Book | null>(null);
   const [showInlineAvatarEditor, setShowInlineAvatarEditor] = useState(false);
@@ -479,7 +486,10 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
     if (!allowStudentPasswordTab && accountActiveTab === 'password') {
       setAccountActiveTab('requests');
     }
-  }, [allowStudentAvatarChange, allowStudentSavedBooks, allowStudentPasswordTab, accountActiveTab]);
+    if (isSearchOnlyUser && accountActiveTab === 'quotes') {
+      setAccountActiveTab('requests');
+    }
+  }, [allowStudentAvatarChange, allowStudentSavedBooks, allowStudentPasswordTab, isSearchOnlyUser, accountActiveTab]);
 
   const deferredSearchQuery = useDeferredValue(searchQuery);
 
@@ -765,7 +775,10 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                   {/* User Profile Picture/Avatar Button - Clicking opens Requests & Loans */}
                   <button
                     id="btn-student-profile-avatar"
-                    onClick={() => setIsAccountModalOpen(true)}
+                    onClick={() => {
+                      setIsAccountModalOpen(true);
+                      onRefreshStudentData();
+                    }}
                     title={allowStudentAvatarChange ? 'اضغط لعرض حسابك وتغيير صورتك الشخصية واستعاراتك' : 'اضغط لعرض حسابك واستعاراتك'}
                     className="site-header-profile-chip flex items-center gap-2.5 bg-slate-50 dark:bg-slate-800 hover:bg-blue-50 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 hover:border-blue-300 dark:hover:border-blue-500 px-2 sm:px-3 py-1.5 rounded-full transition cursor-pointer group shadow-2xs"
                   >
@@ -1635,6 +1648,23 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                 )}
               </button>
 
+              {!isSearchOnlyUser && (
+                <button
+                  onClick={() => {
+                    setAccountActiveTab('quotes');
+                    onRefreshStudentData();
+                  }}
+                  className={`py-3 px-3 text-xs sm:text-sm font-bold border-b-2 transition flex items-center gap-2 cursor-pointer shrink-0 ${
+                    accountActiveTab === 'quotes'
+                      ? 'border-emerald-600 text-emerald-700 dark:text-emerald-400 bg-white dark:bg-slate-900'
+                      : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                  }`}
+                >
+                  <Quote className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                  <span>اقتباساتي ({studentQuotes.length})</span>
+                </button>
+              )}
+
               {allowStudentSavedBooks && (
                 <>
                   <button
@@ -2036,6 +2066,123 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                     ))
                   )}
                 </>
+              )}
+
+              {/* TAB 2.7: اقتباساتي لمجلة الفيصل */}
+              {accountActiveTab === 'quotes' && !isSearchOnlyUser && (
+                <div className="space-y-3.5">
+                  <div className="bg-blue-50/80 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800/70 rounded-2xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                    <div className="flex items-start gap-2.5 text-xs text-blue-900 dark:text-blue-200">
+                      <ShieldCheck className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" />
+                      <span>
+                        الاقتباسات التي ترسلها لمجلة الفيصل محفوظة في حسابك وتظهر لإدارة المكتبة والمشرفين فقط.
+                      </span>
+                    </div>
+                    {magazinesEnabled && magazineQuotesEnabled && onOpenMagazineQuoteSubmit && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsAccountModalOpen(false);
+                          onOpenMagazineQuoteSubmit();
+                        }}
+                        className="bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold px-3.5 py-2 rounded-xl transition inline-flex items-center gap-1.5 cursor-pointer shrink-0 self-start sm:self-auto"
+                      >
+                        <Quote className="w-3.5 h-3.5" />
+                        <span>تسجيل اقتباس جديد</span>
+                      </button>
+                    )}
+                  </div>
+
+                  {studentQuotes.length === 0 ? (
+                    <div className="text-center py-10 text-slate-400 space-y-2.5">
+                      <Quote className="w-10 h-10 mx-auto text-slate-300 dark:text-slate-600" />
+                      <p className="text-sm font-bold text-slate-600 dark:text-slate-300">
+                        لم تقم بإرسال أي اقتباسات لمجلة الفيصل بعد
+                      </p>
+                      <p className="text-xs text-slate-400 dark:text-slate-500 max-w-md mx-auto">
+                        عند إرسالك أي اقتباس من صفحة مجلة الفيصل، سيظهر هنا بالكامل لمتابعته والرجوع إليه في أي وقت.
+                      </p>
+                      {magazinesEnabled && magazineQuotesEnabled && onOpenMagazineQuoteSubmit && (
+                        <div className="pt-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setIsAccountModalOpen(false);
+                              onOpenMagazineQuoteSubmit();
+                            }}
+                            className="bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold px-4 py-2 rounded-xl transition inline-flex items-center gap-1.5 cursor-pointer"
+                          >
+                            <Quote className="w-3.5 h-3.5" />
+                            <span>إرسال اقتباسك الأول</span>
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    studentQuotes.map((quote) => {
+                      const createdDateStr = quote.created_at
+                        ? new Date(quote.created_at).toLocaleDateString('ar-SA', {
+                            year: 'numeric',
+                            month: 'short',
+                            day: 'numeric',
+                          })
+                        : '';
+                      const isHidden = quote.status === 'hidden';
+                      return (
+                        <div
+                          key={`my-quote-${quote.id}`}
+                          className="bg-slate-50 dark:bg-slate-800/70 rounded-2xl p-4 border border-slate-200 dark:border-slate-700 space-y-2.5"
+                        >
+                          <div className="flex items-center justify-between gap-2 flex-wrap">
+                            <div className="flex items-center gap-1.5 flex-wrap text-[11px]">
+                              {quote.quote_category && (
+                                <span className="bg-blue-100 dark:bg-blue-950/70 text-blue-800 dark:text-blue-300 px-2.5 py-0.5 rounded-full font-bold">
+                                  {quote.quote_category}
+                                </span>
+                              )}
+                              {(quote.class_grade || quote.class_section) && (
+                                <span className="bg-slate-200/80 dark:bg-slate-700 text-slate-700 dark:text-slate-200 px-2.5 py-0.5 rounded-full font-semibold tabular-nums">
+                                  {quote.class_grade ? `الفصل ${quote.class_grade}` : ''}
+                                  {quote.class_grade && quote.class_section ? ' · ' : ''}
+                                  {quote.class_section ? `شعبة ${quote.class_section}` : ''}
+                                </span>
+                              )}
+                            </div>
+
+                            <span
+                              className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full ${
+                                isHidden
+                                  ? 'bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300'
+                                  : 'bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300'
+                              }`}
+                            >
+                              {isHidden ? 'مؤرشف لدى الإدارة' : 'تم الإرسال للإدارة'}
+                            </span>
+                          </div>
+
+                          <blockquote className="text-xs sm:text-sm text-slate-800 dark:text-slate-100 leading-relaxed whitespace-pre-wrap bg-white dark:bg-slate-900/80 border border-slate-200/80 dark:border-slate-700/80 rounded-xl p-3">
+                            «{quote.quote_text}»
+                          </blockquote>
+
+                          <div className="flex items-center justify-between gap-2 flex-wrap text-[11px] text-slate-500 dark:text-slate-400">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              {(quote.book_title || quote.quote_source) && (
+                                <span className="inline-flex items-center gap-1 font-semibold text-slate-700 dark:text-slate-300">
+                                  <BookOpen className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
+                                  <span>{quote.book_title || quote.quote_source}</span>
+                                </span>
+                              )}
+                              {quote.page_number && (
+                                <span className="tabular-nums">• صفحة {quote.page_number}</span>
+                              )}
+                            </div>
+                            {createdDateStr && <span className="tabular-nums">{createdDateStr}</span>}
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
               )}
 
               {/* TAB 2.8: الصورة الشخصية */}

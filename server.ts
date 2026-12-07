@@ -2520,6 +2520,30 @@ async function startServer() {
     return true;
   };
 
+  // List quotes submitted by the currently authenticated user ONLY
+  app.get('/api/magazines/quotes/my', async (req, res) => {
+    try {
+      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+      const authHeader = req.headers['authorization'] as string;
+      const tokenFromHeader =
+        authHeader && authHeader.startsWith('Bearer ')
+          ? authHeader.substring(7)
+          : (req.headers['x-auth-token'] as string);
+      const verifiedToken = verifySecureAuthToken(tokenFromHeader);
+      if (!verifiedToken) {
+        return res.status(401).json({ error: 'يجب تسجيل الدخول لعرض اقتباساتك', quotes: [] });
+      }
+      const liveUser = await db.getUserById(verifiedToken.userId);
+      if (!liveUser || liveUser.status === 'suspended' || liveUser.is_search_only || liveUser.role === 'search_only') {
+        return res.status(401).json({ error: 'جلسة غير صالحة لعرض الاقتباسات الشخصية', quotes: [] });
+      }
+      const quotes = await db.getMagazineQuotesByUser(liveUser.id);
+      return res.json({ quotes });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message || 'تعذر تحميل اقتباساتك', quotes: [] });
+    }
+  });
+
   // List Magazine Quotes (Strictly management / supervisors ONLY — never exposed publicly)
   app.get('/api/magazines/quotes', async (req, res) => {
     try {

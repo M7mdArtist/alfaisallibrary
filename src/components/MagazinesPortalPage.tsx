@@ -31,6 +31,7 @@ interface MagazinesPortalPageProps {
   currentUser?: User | null;
   onBackToHome: () => void;
   onNavigate?: (path: string) => void;
+  onQuoteSubmitted?: () => void;
   onOpenAuth?: (mode: 'login' | 'register', redirectAfterAuth?: string) => void;
 }
 
@@ -90,6 +91,7 @@ export const MagazinesPortalPage: React.FC<MagazinesPortalPageProps> = ({
   currentUser = null,
   onBackToHome,
   onNavigate,
+  onQuoteSubmitted,
   onOpenAuth,
 }) => {
   const [magazines, setMagazines] = useState<MagazineIssue[]>([]);
@@ -363,6 +365,7 @@ export const MagazinesPortalPage: React.FC<MagazinesPortalPageProps> = ({
       setBookTitle('');
       setQuotePageNumber('');
       setQuoteCategory('');
+      onQuoteSubmitted?.();
     } catch (err: any) {
       setSubmitError(err?.message || 'حدث خطأ أثناء تسجيل الاقتباس');
     } finally {
