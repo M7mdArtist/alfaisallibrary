@@ -768,9 +768,25 @@ async function startServer() {
   // Borrow Requests: Student submit request
   app.post('/api/circulation/request', async (req, res) => {
     try {
-      const { bookId, userId, notes, phone, civilId, loan_type } = req.body;
+      const { bookId, userId, notes, phone, civilId, loan_type, requested_days, days } = req.body;
       if (!bookId || !userId) {
         return res.status(400).json({ error: 'معرف الكتاب ورقم الطالب مطلوبان' });
+      }
+      const normalizedLoanType = loan_type === 'internal' ? 'internal' : 'external';
+      const rawDays = requested_days !== undefined ? requested_days : days;
+      let validatedRequestedDays: number | undefined = undefined;
+      if (rawDays !== undefined && rawDays !== null && rawDays !== '') {
+        const parsedDays = Number(rawDays);
+        const minDays = normalizedLoanType === 'internal' ? 0 : 1;
+        if (!Number.isInteger(parsedDays) || parsedDays < minDays || parsedDays > 365) {
+          return res.status(400).json({
+            error:
+              normalizedLoanType === 'internal'
+                ? 'مدة الاستعارة الداخلية يجب أن تكون عدداً صحيحاً بين 0 و 365 يوماً'
+                : 'مدة الاستعارة الخارجية يجب أن تكون عدداً صحيحاً بين 1 و 365 يوماً',
+          });
+        }
+        validatedRequestedDays = parsedDays;
       }
       const requesterUser = await db.getUserById(Number(userId));
       if (requesterUser && requesterUser.role === 'student' && !requesterUser.is_teacher) {
@@ -787,7 +803,8 @@ async function startServer() {
         notes: notes ? String(notes) : undefined,
         phone: phone ? String(phone) : undefined,
         civilId: civilId ? String(civilId) : undefined,
-        loan_type: loan_type === 'internal' ? 'internal' : 'external',
+        loan_type: normalizedLoanType,
+        requested_days: validatedRequestedDays,
       });
       if (!result.success) {
         return res.status(400).json({ error: result.error });

@@ -1090,6 +1090,14 @@ export async function routeLogToBotChannel(
         .join(' | ');
       fields.push({ name: '📖 الكتاب', value: bookMeta.slice(0, 250), inline: false });
     }
+    if (details.loan_days !== undefined && details.loan_days !== null) {
+      const daysVal = Number(details.loan_days);
+      fields.push({
+        name: action === 'borrow_request_created' ? '⏱️ المدة المطلوبة' : '⏱️ مدة الإعارة',
+        value: daysVal === 0 ? 'نفس اليوم' : `${daysVal} يوم`,
+        inline: true,
+      });
+    }
     if (details.due_date) {
       fields.push({ name: '📅 تاريخ الاستحقاق', value: String(details.due_date), inline: true });
     }

@@ -154,6 +154,7 @@ export interface BorrowRequest {
   book_author?: string;
   book_cover_url?: string;
   loan_type?: LoanType;
+  requested_days?: number;
   available_copies?: number;
   total_copies?: number;
   shelf_location?: string;

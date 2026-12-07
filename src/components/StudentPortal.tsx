@@ -81,7 +81,8 @@ interface StudentPortalProps {
     notes?: string,
     phone?: string,
     loanType?: 'external' | 'internal',
-    civilId?: string
+    civilId?: string,
+    requestedDays?: number
   ) => Promise<boolean>;
   onToggleSavedBook?: (
     bookId: number,
@@ -371,6 +372,16 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
   const [requestCivilId, setRequestCivilId] = useState(currentUser?.student_id || '');
   const [requestPhone, setRequestPhone] = useState(currentUser?.phone || '');
   const [requestLoanType, setRequestLoanType] = useState<'external' | 'internal'>(studentPrefs.defaultLoanType || 'external');
+  const defaultExternalLoanDays = useMemo(() => {
+    const parsed = parseInt(String(librarySettings?.default_loan_days || '14'), 10);
+    return Number.isFinite(parsed) && parsed >= 1 && parsed <= 365 ? parsed : 14;
+  }, [librarySettings?.default_loan_days]);
+  const [requestDays, setRequestDays] = useState<number>(() =>
+    (studentPrefs.defaultLoanType || 'external') === 'internal' ? 0 : 14
+  );
+  const [isCustomRequestDays, setIsCustomRequestDays] = useState(false);
+  const [customRequestDaysValue, setCustomRequestDaysValue] = useState('10');
+  const [durationError, setDurationError] = useState<string | null>(null);
   const [civilError, setCivilError] = useState<string | null>(null);
   const [phoneError, setPhoneError] = useState<string | null>(null);
   const [isSubmittingRequest, setIsSubmittingRequest] = useState(false);
@@ -382,6 +393,35 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
       if (currentUser.phone) setRequestPhone(currentUser.phone);
     }
   }, [currentUser]);
+
+  useEffect(() => {
+    if (selectedBookModal) {
+      const preferredType = studentPrefs.defaultLoanType || 'external';
+      setRequestLoanType(preferredType);
+      setRequestDays(preferredType === 'internal' ? 0 : defaultExternalLoanDays);
+      setIsCustomRequestDays(false);
+      setCustomRequestDaysValue(preferredType === 'internal' ? '2' : String(defaultExternalLoanDays));
+      setDurationError(null);
+      setCivilError(null);
+      setPhoneError(null);
+    }
+  }, [selectedBookModal, studentPrefs.defaultLoanType, defaultExternalLoanDays]);
+
+  const effectiveRequestDays = useMemo(() => {
+    const min = requestLoanType === 'internal' ? 0 : 1;
+    if (isCustomRequestDays) {
+      const parsed = parseInt(customRequestDaysValue, 10);
+      if (Number.isNaN(parsed)) return min;
+      return Math.max(min, Math.min(365, parsed));
+    }
+    return Math.max(min, Math.min(365, requestDays));
+  }, [isCustomRequestDays, customRequestDaysValue, requestDays, requestLoanType]);
+
+  const expectedReturnDateLabel = useMemo(() => {
+    const d = new Date();
+    d.setDate(d.getDate() + effectiveRequestDays);
+    return d.toLocaleDateString('ar-SA', { weekday: 'long', year: 'numeric', month: 'short', day: 'numeric' });
+  }, [effectiveRequestDays]);
 
   const isSearchOnlyUser = Boolean(currentUser && (currentUser.is_search_only || currentUser.role === 'search_only'));
   const isStudentRole = isStudentAccount(currentUser);
@@ -544,21 +584,46 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
       setCivilError('السجل المدني إلزامي لإتمام طلب الاستعارة وتوثيق الهوية');
       return;
     }
+
+    const minDays = requestLoanType === 'internal' ? 0 : 1;
+    let chosenDays = requestDays;
+    if (isCustomRequestDays) {
+      const parsed = parseInt(customRequestDaysValue, 10);
+      if (Number.isNaN(parsed) || parsed < minDays || parsed > 365) {
+        setDurationError(
+          requestLoanType === 'internal'
+            ? 'يرجى إدخال عدد أيام صحيح بين 0 (نفس اليوم) و 365 يوماً'
+            : 'يرجى إدخال عدد أيام صحيح بين 1 و 365 يوماً'
+        );
+        return;
+      }
+      chosenDays = parsed;
+    }
+
+    setDurationError(null);
     setCivilError(null);
     setPhoneError(null);
     setBorrowErrorNotice(null);
 
     const studentPhone = requestPhone.trim() || currentUser.phone?.trim() || '';
+    const durationText = chosenDays === 0 ? 'نفس اليوم' : `${chosenDays} يوم`;
 
     setIsSubmittingRequest(true);
     setRequestSuccessNotice(null);
     try {
-      const ok = await onSubmitBorrowRequest(book.id, requestNotes, studentPhone, requestLoanType, studentCivil);
+      const ok = await onSubmitBorrowRequest(
+        book.id,
+        requestNotes,
+        studentPhone,
+        requestLoanType,
+        studentCivil,
+        chosenDays
+      );
       if (ok) {
         setRequestSuccessNotice(
           requestLoanType === 'internal'
-            ? `تم إرسال طلب استعارة داخلية لكتاب "${book.title}" بنجاح! سيتم مراجعته واعتماده للمطالعة داخل القاعة.`
-            : `تم إرسال طلب استعارة خارجية لكتاب "${book.title}" بنجاح! سيتم مراجعته واعتماده.`
+            ? `تم إرسال طلب استعارة داخلية لكتاب "${book.title}" لمدة (${durationText}) بنجاح! سيتم مراجعته واعتماده للمطالعة داخل القاعة.`
+            : `تم إرسال طلب استعارة خارجية لكتاب "${book.title}" لمدة (${durationText}) بنجاح! سيتم مراجعته واعتماده.`
         );
         playSoftTone(660);
         setSelectedBookModal(null);
@@ -1695,6 +1760,14 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                                   <span>استعارة خارجية (للمنزل)</span>
                                 </span>
                               )}
+                              {req.requested_days !== undefined && (
+                                <span className="inline-flex items-center gap-1 bg-slate-100 dark:bg-slate-900 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-[10px] font-bold px-2 py-0.5 rounded-full">
+                                  <Clock className="w-3 h-3 text-blue-600 dark:text-blue-400" />
+                                  <span>
+                                    المدة: {req.requested_days === 0 ? 'نفس اليوم' : `${req.requested_days} يوم`}
+                                  </span>
+                                </span>
+                              )}
                             </div>
                             {req.notes && (
                               <p className="text-[11px] text-slate-600 dark:text-slate-300 bg-white dark:bg-slate-900 p-1.5 rounded-md border border-slate-200/60 dark:border-slate-700">
@@ -2256,7 +2329,12 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       <button
                         type="button"
-                        onClick={() => setRequestLoanType('external')}
+                        onClick={() => {
+                          setRequestLoanType('external');
+                          setIsCustomRequestDays(false);
+                          setRequestDays(defaultExternalLoanDays);
+                          setDurationError(null);
+                        }}
                         className={`p-2.5 rounded-xl border text-right transition cursor-pointer flex items-start gap-2.5 ${
                           requestLoanType === 'external'
                             ? 'bg-blue-600 text-white border-blue-600 shadow-2xs ring-2 ring-blue-200 dark:ring-blue-500/40'
@@ -2267,14 +2345,19 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                         <div>
                           <strong className="text-xs font-bold block">استعارة خارجية (للمنزل)</strong>
                           <span className={`text-[10px] block mt-0.5 ${requestLoanType === 'external' ? 'text-blue-100' : 'text-slate-500 dark:text-slate-400'}`}>
-                            أخذ الكتاب إلى المنزل للقراءة لمدة أسبوعين
+                            أخذ الكتاب إلى المنزل بالمدة التي تحددها
                           </span>
                         </div>
                       </button>
 
                       <button
                         type="button"
-                        onClick={() => setRequestLoanType('internal')}
+                        onClick={() => {
+                          setRequestLoanType('internal');
+                          setIsCustomRequestDays(false);
+                          setRequestDays(0);
+                          setDurationError(null);
+                        }}
                         className={`p-2.5 rounded-xl border text-right transition cursor-pointer flex items-start gap-2.5 ${
                           requestLoanType === 'internal'
                             ? 'bg-amber-600 text-white border-amber-600 shadow-2xs ring-2 ring-amber-200 dark:ring-amber-500/40'
@@ -2285,11 +2368,171 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                         <div>
                           <strong className="text-xs font-bold block">استعارة داخلية (قاعة المكتبة)</strong>
                           <span className={`text-[10px] block mt-0.5 ${requestLoanType === 'internal' ? 'text-amber-100' : 'text-slate-500 dark:text-slate-400'}`}>
-                            مطالعة داخل مركز مصادر التعلم لليوم نفسه
+                            مطالعة داخل مركز مصادر التعلم لليوم نفسه أو المدة المحددة
                           </span>
                         </div>
                       </button>
                     </div>
+                  </div>
+
+                  {/* Select loan duration */}
+                  <div className="bg-white dark:bg-slate-900/80 p-3 rounded-xl border border-blue-200/80 dark:border-slate-700 space-y-2.5">
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <label className="text-[11px] font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+                        <Clock className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                        <span>{requestLoanType === 'internal' ? 'مدة الاستعارة الداخلية المطلوبة *' : 'مدة الاستعارة المطلوبة *'}</span>
+                      </label>
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800/70">
+                        {effectiveRequestDays === 0 ? 'نفس اليوم' : `${effectiveRequestDays} يوم`}
+                      </span>
+                    </div>
+
+                    {requestLoanType === 'internal' ? (
+                      <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5">
+                        {[
+                          { days: 0, label: 'نفس اليوم' },
+                          { days: 1, label: 'يوم واحد' },
+                          { days: 2, label: 'يومان' },
+                          { days: 3, label: '3 أيام' },
+                        ].map((item) => (
+                          <button
+                            key={item.days}
+                            type="button"
+                            onClick={() => {
+                              setRequestDays(item.days);
+                              setIsCustomRequestDays(false);
+                              setDurationError(null);
+                            }}
+                            className={`py-2 px-1.5 text-[11px] font-bold rounded-xl border transition cursor-pointer text-center ${
+                              !isCustomRequestDays && requestDays === item.days
+                                ? 'bg-amber-600 text-white border-amber-600 shadow-2xs'
+                                : 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700'
+                            }`}
+                          >
+                            {item.label}
+                          </button>
+                        ))}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsCustomRequestDays(true);
+                            if (!customRequestDaysValue) setCustomRequestDaysValue('4');
+                            setDurationError(null);
+                          }}
+                          className={`py-2 px-1.5 text-[11px] font-bold rounded-xl border transition cursor-pointer text-center ${
+                            isCustomRequestDays
+                              ? 'bg-amber-600 text-white border-amber-600 shadow-2xs ring-2 ring-amber-200 dark:ring-amber-500/40'
+                              : 'bg-white dark:bg-slate-900 border-dashed border-amber-300 dark:border-amber-700 text-amber-800 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-950/40'
+                          }`}
+                        >
+                          مدة مخصصة
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5">
+                        {[
+                          { days: 3, label: '3 أيام' },
+                          { days: 7, label: 'أسبوع (7)' },
+                          { days: 14, label: 'أسبوعان (14)' },
+                          { days: 30, label: 'شهر (30)' },
+                        ].map((item) => (
+                          <button
+                            key={item.days}
+                            type="button"
+                            onClick={() => {
+                              setRequestDays(item.days);
+                              setIsCustomRequestDays(false);
+                              setDurationError(null);
+                            }}
+                            className={`py-2 px-1.5 text-[11px] font-bold rounded-xl border transition cursor-pointer text-center ${
+                              !isCustomRequestDays && requestDays === item.days
+                                ? 'bg-blue-600 text-white border-blue-600 shadow-2xs'
+                                : 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700'
+                            }`}
+                          >
+                            {item.label}
+                          </button>
+                        ))}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsCustomRequestDays(true);
+                            if (!customRequestDaysValue) setCustomRequestDaysValue('10');
+                            setDurationError(null);
+                          }}
+                          className={`py-2 px-1.5 text-[11px] font-bold rounded-xl border transition cursor-pointer text-center ${
+                            isCustomRequestDays
+                              ? 'bg-blue-600 text-white border-blue-600 shadow-2xs ring-2 ring-blue-200 dark:ring-blue-500/40'
+                              : 'bg-white dark:bg-slate-900 border-dashed border-blue-300 dark:border-blue-700 text-blue-800 dark:text-blue-300 hover:bg-blue-50 dark:hover:bg-blue-950/40'
+                          }`}
+                        >
+                          مدة مخصصة
+                        </button>
+                      </div>
+                    )}
+
+                    {isCustomRequestDays && (
+                      <div className="bg-slate-50 dark:bg-slate-800/80 p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 space-y-1.5 animate-in fade-in duration-150">
+                        <div className="flex items-center justify-between text-[11px] font-bold text-slate-700 dark:text-slate-200">
+                          <span>حدد عدد الأيام المطلوبة:</span>
+                          <span className="text-[10px] text-slate-500 dark:text-slate-400 font-mono">
+                            {requestLoanType === 'internal' ? 'من 0 إلى 365 يوماً' : 'من 1 إلى 365 يوماً'}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const min = requestLoanType === 'internal' ? 0 : 1;
+                              const cur = parseInt(customRequestDaysValue, 10);
+                              const next = Number.isNaN(cur) ? min : Math.max(min, cur - 1);
+                              setCustomRequestDaysValue(String(next));
+                              setDurationError(null);
+                            }}
+                            className="w-8 h-8 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 font-bold flex items-center justify-center transition cursor-pointer"
+                          >
+                            -
+                          </button>
+                          <input
+                            type="number"
+                            min={requestLoanType === 'internal' ? 0 : 1}
+                            max={365}
+                            value={customRequestDaysValue}
+                            onChange={(e) => {
+                              setCustomRequestDaysValue(e.target.value);
+                              if (durationError) setDurationError(null);
+                            }}
+                            placeholder={requestLoanType === 'internal' ? '0 لنفس اليوم، أو اكتب الأيام' : 'مثال: 10'}
+                            className="flex-1 text-center font-bold font-mono py-1.5 px-3 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 rounded-lg text-base sm:text-xs outline-none focus:ring-2 focus:ring-blue-500"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const min = requestLoanType === 'internal' ? 0 : 1;
+                              const cur = parseInt(customRequestDaysValue, 10);
+                              const next = Number.isNaN(cur) ? min : Math.min(365, cur + 1);
+                              setCustomRequestDaysValue(String(next));
+                              setDurationError(null);
+                            }}
+                            className="w-8 h-8 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 font-bold flex items-center justify-center transition cursor-pointer"
+                          >
+                            +
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    {durationError && (
+                      <p className="text-[11px] text-rose-600 dark:text-rose-400 font-bold flex items-center gap-1">
+                        <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                        <span>{durationError}</span>
+                      </p>
+                    )}
+
+                    <p className="text-[10px] text-slate-500 dark:text-slate-400">
+                      تاريخ الإرجاع المقترح (عند الاعتماد اليوم):{' '}
+                      <strong className="text-slate-700 dark:text-slate-200">{expectedReturnDateLabel}</strong>
+                    </p>
                   </div>
 
                   {/* Civil registry input required for borrowing */}

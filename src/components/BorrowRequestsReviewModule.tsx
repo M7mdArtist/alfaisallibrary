@@ -61,10 +61,23 @@ export const BorrowRequestsReviewModule: React.FC<BorrowRequestsReviewModuleProp
   const openApproveModal = (req: BorrowRequest) => {
     setLoanDaysModal(req);
     const type = req.loan_type === 'internal' ? 'internal' : 'external';
+    const reqDays =
+      req.requested_days !== undefined && req.requested_days !== null
+        ? req.requested_days
+        : type === 'internal'
+        ? 0
+        : 14;
     setApprovalLoanType(type);
-    setSelectedDays(type === 'internal' ? 0 : 14);
-    setIsCustomDays(false);
-    setCustomDaysValue(type === 'internal' ? '2' : '10');
+    const presets = type === 'internal' ? [0, 1, 2, 3] : [7, 14, 21, 30];
+    if (presets.includes(reqDays)) {
+      setSelectedDays(reqDays);
+      setIsCustomDays(false);
+      setCustomDaysValue(String(reqDays));
+    } else {
+      setSelectedDays(reqDays);
+      setIsCustomDays(true);
+      setCustomDaysValue(String(reqDays));
+    }
   };
 
   const filteredRequests = requests.filter((r) => {
@@ -336,6 +349,15 @@ export const BorrowRequestsReviewModule: React.FC<BorrowRequestsReviewModuleProp
                         </span>
                       )}
 
+                      {req.requested_days !== undefined && (
+                        <span className="inline-flex items-center gap-1 bg-indigo-50 dark:bg-indigo-950/50 text-indigo-800 dark:text-indigo-200 border border-indigo-200 dark:border-indigo-800/70 text-[10px] font-bold px-2 py-0.5 rounded-full">
+                          <Clock className="w-3 h-3 text-indigo-600 dark:text-indigo-400" />
+                          <span>
+                            المدة المطلوبة: {req.requested_days === 0 ? 'نفس اليوم' : `${req.requested_days} يوم`}
+                          </span>
+                        </span>
+                      )}
+
                       {/* عدد النسخ - واضح ومميز */}
                       {copiesInfo.available > 0 ? (
                         <span
@@ -588,9 +610,19 @@ export const BorrowRequestsReviewModule: React.FC<BorrowRequestsReviewModuleProp
 
             {/* Duration Selector for Approved Loan */}
             <div className="bg-slate-50 dark:bg-slate-800/70 p-3.5 rounded-2xl border border-slate-200 dark:border-slate-700 space-y-2.5">
-              <label className="block text-xs font-bold text-slate-800 dark:text-slate-200">
-                {approvalLoanType === 'internal' ? 'مدة الاستعارة الداخلية المعتمدة:' : 'مدة الإعارة الخارجية المعتمدة:'}
-              </label>
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <label className="block text-xs font-bold text-slate-800 dark:text-slate-200">
+                  {approvalLoanType === 'internal' ? 'مدة الاستعارة الداخلية المعتمدة:' : 'مدة الإعارة الخارجية المعتمدة:'}
+                </label>
+                {loanDaysModal.requested_days !== undefined && (
+                  <span className="inline-flex items-center gap-1 bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800/70 text-[10px] font-bold px-2 py-0.5 rounded-full">
+                    <Clock className="w-3 h-3" />
+                    <span>
+                      طلب الطالب: {loanDaysModal.requested_days === 0 ? 'نفس اليوم' : `${loanDaysModal.requested_days} يوم`}
+                    </span>
+                  </span>
+                )}
+              </div>
 
               {approvalLoanType === 'internal' ? (
                 <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5">

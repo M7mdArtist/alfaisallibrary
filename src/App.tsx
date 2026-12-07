@@ -465,7 +465,8 @@ export default function App() {
     notes?: string,
     phone?: string,
     loanType: 'external' | 'internal' = 'external',
-    civilId?: string
+    civilId?: string,
+    requestedDays?: number
   ): Promise<boolean> => {
     if (!currentUser) {
       setAuthModalMode('login');
@@ -484,6 +485,7 @@ export default function App() {
           phone,
           civilId,
           loan_type: loanType,
+          requested_days: requestedDays,
         }),
       });
 

@@ -93,6 +93,7 @@ export interface DBBorrowRequest {
   book_author?: string;
   book_cover_url?: string;
   loan_type?: 'external' | 'internal';
+  requested_days?: number;
   available_copies?: number;
   total_copies?: number;
   shelf_location?: string;
@@ -3264,6 +3265,7 @@ class DatabaseManager {
     phone?: string;
     civilId?: string;
     loan_type?: 'external' | 'internal';
+    requested_days?: number;
   }): Promise<{ success: boolean; request?: DBBorrowRequest; error?: string }> {
     await this.init();
     const user = await this.getUserById(data.userId);
@@ -3326,6 +3328,18 @@ class DatabaseManager {
     }
 
     const finalLoanType = data.loan_type === 'internal' ? 'internal' : 'external';
+    const settingsObj = await this.getSettings();
+    const defaultExternalDays = Math.max(
+      1,
+      Math.min(365, parseInt(String(settingsObj?.default_loan_days || '14'), 10) || 14)
+    );
+    const minDays = finalLoanType === 'internal' ? 0 : 1;
+    let finalRequestedDays = finalLoanType === 'internal' ? 0 : defaultExternalDays;
+    if (data.requested_days !== undefined && data.requested_days !== null && !Number.isNaN(Number(data.requested_days))) {
+      const parsedDays = Math.trunc(Number(data.requested_days));
+      finalRequestedDays = Math.max(minDays, Math.min(365, parsedDays));
+    }
+
     const userIsTeacher = this.isTeacherAccount(user);
     const cleanUserGrade = userIsTeacher || user.role !== 'student' ? '' : (user.grade_section || '');
     const borrowerRoleLabel = this.getBorrowerRoleLabel(user);
@@ -3338,6 +3352,7 @@ class DatabaseManager {
       book_author: book.author,
       book_cover_url: book.cover_url,
       loan_type: finalLoanType,
+      requested_days: finalRequestedDays,
       available_copies: book.available_copies,
       total_copies: book.total_copies,
       shelf_location: book.shelf_location,
@@ -3356,6 +3371,8 @@ class DatabaseManager {
     this.localRequests.unshift(newReq);
     this.saveLocalStore();
 
+    const durationLabel = finalRequestedDays === 0 ? 'نفس اليوم' : `${finalRequestedDays} يوم`;
+
     // Log request creation
     this.addLog({
       action_type: 'borrow_request_created',
@@ -3369,6 +3386,7 @@ class DatabaseManager {
       details: {
         loan_type: finalLoanType,
         loan_type_label: finalLoanType === 'internal' ? 'استعارة داخلية (قاعة المكتبة)' : 'استعارة خارجية',
+        loan_days: finalRequestedDays,
         borrower_name: user.full_name,
         borrower_id: user.student_id || user.id,
         borrower_role: borrowerRoleLabel,
@@ -3379,7 +3397,7 @@ class DatabaseManager {
         book_shelf: book.shelf_location,
         book_category: book.category_name,
         request_created_at: newReq.request_date,
-        summary: `قدم المستعير ${user.full_name} طلب ${finalLoanType === 'internal' ? 'استعارة داخلية (قراءة في قاعة المكتبة)' : 'استعارة خارجية'} لكتاب "${book.title}" (باركود: ${book.barcode}).`
+        summary: `قدم المستعير ${user.full_name} طلب ${finalLoanType === 'internal' ? 'استعارة داخلية (قراءة في قاعة المكتبة)' : 'استعارة خارجية'} لكتاب "${book.title}" (باركود: ${book.barcode}) لمدة (${durationLabel}).`
       }
     }).catch(() => {});
 
@@ -3451,7 +3469,14 @@ class DatabaseManager {
     }
 
     const finalLoanType = overrideLoanType || req.loan_type || 'external';
-    const finalDays = days !== undefined ? days : (finalLoanType === 'internal' ? 0 : 14);
+    const finalDays =
+      days !== undefined
+        ? days
+        : req.requested_days !== undefined
+        ? req.requested_days
+        : finalLoanType === 'internal'
+        ? 0
+        : 14;
 
     // Process checkout loan
     const loanResult = await this.borrowBook(
