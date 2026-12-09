@@ -111,6 +111,7 @@ export const BorrowRequestsReviewModule: React.FC<BorrowRequestsReviewModuleProp
 
   const pendingCount = requests.filter((r) => r.status === 'pending').length;
   const approvedCount = requests.filter((r) => r.status === 'approved').length;
+  const completedCount = requests.filter((r) => r.status === 'completed').length;
   const rejectedCount = requests.filter((r) => r.status === 'rejected').length;
 
   const handleConfirmApprove = async () => {
@@ -161,11 +162,20 @@ export const BorrowRequestsReviewModule: React.FC<BorrowRequestsReviewModuleProp
         </div>
 
         <button
-          onClick={onRefresh}
-          className="bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 transition flex items-center gap-2 cursor-pointer shadow-xs"
+          type="button"
+          onClick={async () => {
+            setActionLoading(-1);
+            try {
+              await onRefresh();
+            } finally {
+              setActionLoading(null);
+            }
+          }}
+          disabled={actionLoading === -1}
+          className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-4 py-2.5 rounded-xl transition flex items-center gap-2 cursor-pointer shadow-xs disabled:opacity-60"
         >
-          <RefreshCw className="w-4 h-4" />
-          <span>تحديث الطلبات</span>
+          <RefreshCw className={`w-4 h-4 ${actionLoading === -1 ? 'animate-spin' : ''}`} />
+          <span>{actionLoading === -1 ? 'جاري المزامنة...' : 'مزامنة الإعارات والطلبات'}</span>
         </button>
       </div>
 
@@ -271,6 +281,16 @@ export const BorrowRequestsReviewModule: React.FC<BorrowRequestsReviewModuleProp
             المقبولة ({approvedCount})
           </button>
           <button
+            onClick={() => setStatusFilter('completed')}
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer whitespace-nowrap shrink-0 ${
+              statusFilter === 'completed'
+                ? 'bg-slate-700 text-white'
+                : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+            }`}
+          >
+            المكتملة / المرجعة ({completedCount})
+          </button>
+          <button
             onClick={() => setStatusFilter('rejected')}
             className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer whitespace-nowrap shrink-0 ${
               statusFilter === 'rejected'
@@ -334,7 +354,7 @@ export const BorrowRequestsReviewModule: React.FC<BorrowRequestsReviewModuleProp
                         {req.status === 'pending' && 'قيد المراجعة'}
                         {req.status === 'approved' && 'تمت الموافقة'}
                         {req.status === 'rejected' && 'مرفوض'}
-                        {req.status === 'completed' && 'مكتمل'}
+                        {req.status === 'completed' && 'مكتمل (تم الإرجاع)'}
                       </span>
 
                       {req.loan_type === 'internal' ? (

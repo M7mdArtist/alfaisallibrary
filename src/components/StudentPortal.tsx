@@ -73,6 +73,8 @@ interface StudentPortalProps {
   studentLoans: BorrowRecord[];
   savedBooks?: SavedBookItem[];
   studentQuotes?: MagazineQuote[];
+  approvedQuotesFeed?: MagazineQuote[];
+  quotesFeedAllowed?: boolean;
   siteSettings?: Record<string, any> | null;
   onLoginClick: () => void;
   onRegisterClick: () => void;
@@ -84,7 +86,8 @@ interface StudentPortalProps {
     phone?: string,
     loanType?: 'external' | 'internal',
     civilId?: string,
-    requestedDays?: number
+    requestedDays?: number,
+    pledgeAccepted?: boolean
   ) => Promise<boolean>;
   onToggleSavedBook?: (
     bookId: number,
@@ -106,6 +109,8 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
   studentLoans,
   savedBooks = [],
   studentQuotes = [],
+  approvedQuotesFeed = [],
+  quotesFeedAllowed = false,
   siteSettings = null,
   onLoginClick,
   onRegisterClick,
@@ -119,6 +124,8 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
   onOpenMagazines,
   onOpenMagazineQuoteSubmit,
 }) => {
+  const readingGroupName =
+    String(siteSettings?.reading_group_name || '').trim() || 'مجموعة القراءة';
   const { isDark } = useDarkMode();
   // Search & Filter State
   const [searchQuery, setSearchQuery] = useState('');
@@ -135,10 +142,17 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
   // Modals
   const [isAccountModalOpen, setIsAccountModalOpen] = useState(false);
   const [accountActiveTab, setAccountActiveTab] = useState<
-    'requests' | 'loans' | 'quotes' | 'favorites' | 'read_later' | 'avatar' | 'password' | 'settings'
+    'requests' | 'loans' | 'quotes' | 'quotes_feed' | 'favorites' | 'read_later' | 'avatar' | 'password' | 'settings'
   >('requests');
+  const [quotesFeedSearch, setQuotesFeedSearch] = useState('');
   const [selectedBookModal, setSelectedBookModal] = useState<Book | null>(null);
   const [showInlineAvatarEditor, setShowInlineAvatarEditor] = useState(false);
+
+  useEffect(() => {
+    if (isAccountModalOpen && currentUser) {
+      onRefreshStudentData();
+    }
+  }, [isAccountModalOpen, currentUser?.id]);
 
   // Student Profile & Settings State
   const [isSettingsModalOpen, setIsSettingsModalOpen] = useState(false);
@@ -391,8 +405,18 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
   const [durationError, setDurationError] = useState<string | null>(null);
   const [civilError, setCivilError] = useState<string | null>(null);
   const [phoneError, setPhoneError] = useState<string | null>(null);
+  const [pledgeAccepted, setPledgeAccepted] = useState(false);
+  const [pledgeError, setPledgeError] = useState<string | null>(null);
   const [isSubmittingRequest, setIsSubmittingRequest] = useState(false);
   const [requestSuccessNotice, setRequestSuccessNotice] = useState<string | null>(null);
+
+  const borrowingPledgeText = useMemo(() => {
+    const customText = String(librarySettings?.borrowing_terms_pledge || '').trim();
+    return (
+      customText ||
+      'أتعهد أنا المستعير أن أحافظ على الكتاب المعار وسلامته، وأن أعيده للمكتبة قبل انتهاء موعد الاستحقاق.'
+    );
+  }, [librarySettings?.borrowing_terms_pledge]);
 
   useEffect(() => {
     if (currentUser) {
@@ -411,6 +435,8 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
       setDurationError(null);
       setCivilError(null);
       setPhoneError(null);
+      setPledgeAccepted(false);
+      setPledgeError(null);
     }
   }, [selectedBookModal, studentPrefs.defaultLoanType, defaultExternalLoanDays]);
 
@@ -544,7 +570,18 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
   );
 
   const pendingRequestsCount = studentRequests.filter((r) => r.status === 'pending').length;
-  const activeLoansCount = studentLoans.filter((l) => l.status === 'active' || l.status === 'overdue').length;
+  const activeStudentLoans = useMemo(
+    () =>
+      studentLoans.filter(
+        (l) => l.status === 'active' || l.status === 'renewed' || l.status === 'overdue'
+      ),
+    [studentLoans]
+  );
+  const returnedStudentLoans = useMemo(
+    () => studentLoans.filter((l) => l.status === 'returned'),
+    [studentLoans]
+  );
+  const activeLoansCount = activeStudentLoans.length;
   const totalAccountBadge = pendingRequestsCount + activeLoansCount;
 
   const [savedToast, setSavedToast] = useState<string | null>(null);
@@ -610,9 +647,15 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
       chosenDays = parsed;
     }
 
+    if (!pledgeAccepted) {
+      setPledgeError('يرجى الموافقة على تعهد المحافظة على الكتاب قبل تأكيد الاستعارة');
+      return;
+    }
+
     setDurationError(null);
     setCivilError(null);
     setPhoneError(null);
+    setPledgeError(null);
     setBorrowErrorNotice(null);
 
     const studentPhone = requestPhone.trim() || currentUser.phone?.trim() || '';
@@ -627,7 +670,8 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
         studentPhone,
         requestLoanType,
         studentCivil,
-        chosenDays
+        chosenDays,
+        true
       );
       if (ok) {
         setRequestSuccessNotice(
@@ -733,6 +777,23 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
               >
                 <Newspaper className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
                 <span>مجلة الفيصل</span>
+              </button>
+            )}
+
+            {quotesFeedAllowed && !isSearchOnlyUser && currentUser && (
+              <button
+                id="btn-header-reading-group-quotes"
+                type="button"
+                onClick={() => {
+                  setAccountActiveTab('quotes_feed');
+                  setIsAccountModalOpen(true);
+                  onRefreshStudentData();
+                }}
+                className="site-header-action-btn flex items-center justify-center gap-1.5 bg-teal-50 dark:bg-teal-950/60 hover:bg-teal-100 dark:hover:bg-teal-900/70 border border-teal-200 dark:border-teal-800 text-teal-800 dark:text-teal-200 min-h-[40px] px-3 py-1.5 rounded-xl transition cursor-pointer text-xs font-bold whitespace-nowrap shrink-0"
+              >
+                <Sparkles className="w-4 h-4 text-teal-600 dark:text-teal-400 shrink-0" />
+                <span className="hidden sm:inline">اقتباسات القراءة</span>
+                <span className="sm:hidden">الاقتباسات</span>
               </button>
             )}
 
@@ -876,19 +937,38 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
             )}
           </div>
 
-          {/* Primary Main-Screen Entry Button for Al-Faisal Weekly Magazine (Visible Only When Enabled) */}
-          {magazinesEnabled && !isSearchOnlyUser && onOpenMagazines && (
-            <div className="mt-4 flex justify-center">
-              <button
-                id="btn-main-alfaisal-magazine"
-                type="button"
-                onClick={onOpenMagazines}
-                className="bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-bold px-5 py-2.5 rounded-xl shadow-xs transition inline-flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0 min-h-[42px]"
-              >
-                <Newspaper className="w-4 h-4 shrink-0" />
-                <span>مجلة الفيصل</span>
-                <ChevronLeft className="w-4 h-4 shrink-0" />
-              </button>
+          {/* Primary Main-Screen Entry Buttons for Al-Faisal Weekly Magazine & Reading Group Quotes */}
+          {!isSearchOnlyUser && ((magazinesEnabled && onOpenMagazines) || (quotesFeedAllowed && currentUser)) && (
+            <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
+              {magazinesEnabled && onOpenMagazines && (
+                <button
+                  id="btn-main-alfaisal-magazine"
+                  type="button"
+                  onClick={onOpenMagazines}
+                  className="bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-bold px-5 py-2.5 rounded-xl shadow-xs transition inline-flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0 min-h-[42px]"
+                >
+                  <Newspaper className="w-4 h-4 shrink-0" />
+                  <span>مجلة الفيصل</span>
+                  <ChevronLeft className="w-4 h-4 shrink-0" />
+                </button>
+              )}
+
+              {quotesFeedAllowed && currentUser && (
+                <button
+                  id="btn-main-reading-group-quotes"
+                  type="button"
+                  onClick={() => {
+                    setAccountActiveTab('quotes_feed');
+                    setIsAccountModalOpen(true);
+                    onRefreshStudentData();
+                  }}
+                  className="bg-teal-600 hover:bg-teal-700 text-white text-xs sm:text-sm font-bold px-5 py-2.5 rounded-xl shadow-xs transition inline-flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0 min-h-[42px]"
+                >
+                  <BookOpen className="w-4 h-4 shrink-0" />
+                  <span>اقتباسات {readingGroupName} ({approvedQuotesFeed.length})</span>
+                  <ChevronLeft className="w-4 h-4 shrink-0" />
+                </button>
+              )}
             </div>
           )}
 
@@ -1550,8 +1630,14 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                   </div>
                 )}
                 <div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 flex-wrap">
                     <h3 className="text-base font-bold text-white">{currentUser.full_name}</h3>
+                    {currentUser.is_reading_group && (
+                      <span className="bg-emerald-500/25 text-emerald-200 border border-emerald-400/50 text-[10px] font-bold px-2 py-0.5 rounded-full inline-flex items-center gap-1">
+                        <Sparkles className="w-2.5 h-2.5" />
+                        <span>مجموعة القراءة</span>
+                      </span>
+                    )}
                     {(currentUser.is_search_only || currentUser.role === 'search_only') && (
                       <span className="bg-purple-500/30 text-purple-200 border border-purple-400/50 text-[10px] font-bold px-2 py-0.5 rounded-full inline-flex items-center gap-1">
                         <Search className="w-2.5 h-2.5" />
@@ -1561,6 +1647,11 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                   </div>
                   <div className="flex items-center gap-2 text-xs text-slate-400 mt-0.5 flex-wrap">
                     <span>{isStudentAccount(currentUser) ? (currentUser.grade_section || 'طالب') : getUserRoleLabel(currentUser)}</span>
+                    {currentUser.is_reading_group && (
+                      <span className="bg-teal-500/20 text-teal-300 border border-teal-400/30 px-2 py-0.5 rounded-full text-[10px] font-bold">
+                        {readingGroupName}
+                      </span>
+                    )}
                     <span>•</span>
                     <span>اسم المستخدم: {currentUser.username}</span>
                     {currentUser.student_id && (
@@ -1615,7 +1706,10 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
             {/* Sub-tabs: طلباتي vs استعاراتي vs المفضلة vs قراءة لاحقاً vs تغيير كلمة المرور */}
             <div className="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 px-5 flex items-center gap-2 sm:gap-3 shrink-0 overflow-x-auto">
               <button
-                onClick={() => setAccountActiveTab('requests')}
+                onClick={() => {
+                  setAccountActiveTab('requests');
+                  onRefreshStudentData();
+                }}
                 className={`py-3 px-3 text-xs sm:text-sm font-bold border-b-2 transition flex items-center gap-2 cursor-pointer shrink-0 ${
                   accountActiveTab === 'requests'
                     ? 'border-blue-600 text-blue-700 dark:text-blue-400 bg-white dark:bg-slate-900'
@@ -1632,7 +1726,10 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
               </button>
 
               <button
-                onClick={() => setAccountActiveTab('loans')}
+                onClick={() => {
+                  setAccountActiveTab('loans');
+                  onRefreshStudentData();
+                }}
                 className={`py-3 px-3 text-xs sm:text-sm font-bold border-b-2 transition flex items-center gap-2 cursor-pointer shrink-0 ${
                   accountActiveTab === 'loans'
                     ? 'border-blue-600 text-blue-700 dark:text-blue-400 bg-white dark:bg-slate-900'
@@ -1640,7 +1737,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                 }`}
               >
                 <BookMarked className="w-4 h-4" />
-                <span>استعاراتي الحالية ({studentLoans.length})</span>
+                <span>استعاراتي الحالية ({activeLoansCount})</span>
                 {activeLoansCount > 0 && (
                   <span className="bg-blue-100 dark:bg-blue-950/70 text-blue-800 dark:text-blue-300 text-[10px] px-1.5 py-0.5 rounded-full font-bold">
                     {activeLoansCount} كتاب
@@ -1662,6 +1759,23 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                 >
                   <Quote className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
                   <span>اقتباساتي ({studentQuotes.length})</span>
+                </button>
+              )}
+
+              {!isSearchOnlyUser && quotesFeedAllowed && (
+                <button
+                  onClick={() => {
+                    setAccountActiveTab('quotes_feed');
+                    onRefreshStudentData();
+                  }}
+                  className={`py-3 px-3 text-xs sm:text-sm font-bold border-b-2 transition flex items-center gap-2 cursor-pointer shrink-0 ${
+                    accountActiveTab === 'quotes_feed'
+                      ? 'border-indigo-600 text-indigo-700 dark:text-indigo-400 bg-white dark:bg-slate-900'
+                      : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                  }`}
+                >
+                  <Sparkles className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+                  <span>اقتباسات القراءة ({approvedQuotesFeed.length})</span>
                 </button>
               )}
 
@@ -1819,12 +1933,21 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                               <span>قيد المراجعة والاعتماد</span>
                             </span>
                           )}
-                          {req.status === 'approved' && (
+                          {(req.status === 'completed' ||
+                            req.loan_status === 'returned' ||
+                            (req.status === 'approved' &&
+                              !activeStudentLoans.some((l) => l.book_id === req.book_id) &&
+                              returnedStudentLoans.some((l) => l.book_id === req.book_id))) ? (
+                            <span className="inline-flex items-center gap-1 text-[11px] font-bold bg-slate-200 dark:bg-slate-700 text-slate-800 dark:text-slate-200 px-2.5 py-1 rounded-full whitespace-nowrap">
+                              <CheckCircle2 className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
+                              <span>تم الاستلام والإرجاع (مكتمل)</span>
+                            </span>
+                          ) : req.status === 'approved' ? (
                             <span className="inline-flex items-center gap-1 text-[11px] font-bold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 px-2.5 py-1 rounded-full whitespace-nowrap">
                               <CheckCircle2 className="w-3 h-3" />
                               <span>معتمد - جاهز للاستلام</span>
                             </span>
-                          )}
+                          ) : null}
                           {req.status === 'rejected' && (
                             <span className="inline-flex items-center gap-1 text-[11px] font-bold bg-rose-100 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300 px-2.5 py-1 rounded-full whitespace-nowrap">
                               <XCircle className="w-3 h-3" />
@@ -1841,8 +1964,8 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
               {/* TAB 2: استعاراتي */}
               {accountActiveTab === 'loans' && (
                 <>
-                  {studentLoans.length === 0 ? (
-                    <div className="text-center py-10 text-slate-400 space-y-2">
+                  {activeStudentLoans.length === 0 ? (
+                    <div className="text-center py-8 text-slate-400 space-y-2">
                       <BookMarked className="w-10 h-10 mx-auto text-slate-300 dark:text-slate-600" />
                       <p className="text-sm font-bold text-slate-600 dark:text-slate-300">لا توجد كتب مستعارة حالياً</p>
                       <p className="text-xs text-slate-400 dark:text-slate-500">
@@ -1850,10 +1973,11 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                       </p>
                     </div>
                   ) : (
-                    studentLoans.map((loan) => {
+                    activeStudentLoans.map((loan) => {
+                      const todayStr = new Date().toISOString().split('T')[0];
                       const isOverdue =
-                        loan.status === 'overdue' ||
-                        loan.due_date < new Date().toISOString().split('T')[0];
+                        loan.status !== 'returned' &&
+                        (loan.status === 'overdue' || loan.due_date < todayStr);
                       return (
                         <div
                           key={loan.id}
@@ -1887,7 +2011,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                                   : 'bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300'
                               }`}
                             >
-                              {isOverdue ? 'متأخر عن موعد الإرجاع' : 'إعارة نشطة'}
+                              {isOverdue ? 'متأخر عن موعد الإرجاع' : loan.status === 'renewed' ? 'إعارة مجددة' : 'إعارة نشطة'}
                             </span>
                           </div>
 
@@ -1906,6 +2030,35 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                         </div>
                       );
                     })
+                  )}
+
+                  {returnedStudentLoans.length > 0 && (
+                    <div className="pt-3 mt-2 border-t border-slate-200 dark:border-slate-800 space-y-2.5">
+                      <h5 className="text-xs font-extrabold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                        <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                        <span>سجل الكتب المرجعة ({returnedStudentLoans.length})</span>
+                      </h5>
+                      {returnedStudentLoans.map((loan) => (
+                        <div
+                          key={`ret-${loan.id}`}
+                          className="rounded-2xl p-3.5 border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40 space-y-2"
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div>
+                              <h4 className="book-title-text text-sm font-bold text-slate-800 dark:text-slate-100">{loan.book_title}</h4>
+                              <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                                رقم الإعارة: <strong className="font-mono">#{loan.id}</strong> • تاريخ الاستعارة: {loan.borrow_date}
+                                {loan.return_date ? ` • تاريخ الإرجاع: ${loan.return_date}` : ''}
+                              </div>
+                            </div>
+                            <span className="inline-flex items-center gap-1 text-[10px] font-bold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 px-2.5 py-0.5 rounded-full whitespace-nowrap">
+                              <CheckCircle2 className="w-3 h-3" />
+                              <span>تم الإرجاع للمكتبة</span>
+                            </span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
                   )}
                 </>
               )}
@@ -2182,6 +2335,118 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                       );
                     })
                   )}
+                </div>
+              )}
+
+              {/* TAB 2.75: اقتباسات القراءة المعتمدة (لمن سمح لهم المشرف العام فقط) */}
+              {accountActiveTab === 'quotes_feed' && quotesFeedAllowed && !isSearchOnlyUser && (
+                <div className="space-y-3.5">
+                  <div className="bg-indigo-50/80 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800/70 rounded-2xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                    <div className="flex items-start gap-2.5 text-xs text-indigo-900 dark:text-indigo-200">
+                      <Sparkles className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0 mt-0.5" />
+                      <span>
+                        تظهر هذه القائمة من الاقتباسات المعتمدة حصرياً للحسابات المصرح لها و{readingGroupName}.
+                      </span>
+                    </div>
+                  </div>
+
+                  {approvedQuotesFeed.length > 0 && (
+                    <div className="relative">
+                      <Search className="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <input
+                        type="text"
+                        value={quotesFeedSearch}
+                        onChange={(e) => setQuotesFeedSearch(e.target.value)}
+                        placeholder="ابحث داخل الاقتباسات أو أسماء الكتب أو التصنيف..."
+                        className="w-full pr-9 pl-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-slate-100 outline-none focus:ring-2 focus:ring-indigo-500"
+                      />
+                    </div>
+                  )}
+
+                  {(() => {
+                    const q = quotesFeedSearch.trim().toLowerCase();
+                    const visibleFeed = approvedQuotesFeed.filter((quote) => {
+                      if (!q) return true;
+                      const hay = `${quote.quote_text || ''} ${quote.book_title || ''} ${quote.quote_category || ''} ${quote.submitted_by_name || ''}`.toLowerCase();
+                      return hay.includes(q);
+                    });
+
+                    if (visibleFeed.length === 0) {
+                      return (
+                        <div className="text-center py-10 text-slate-400 space-y-2">
+                          <Quote className="w-10 h-10 mx-auto text-slate-300 dark:text-slate-600" />
+                          <p className="text-sm font-bold text-slate-600 dark:text-slate-300">
+                            {approvedQuotesFeed.length === 0
+                              ? 'لا توجد اقتباسات معتمدة معروضة حالياً'
+                              : 'لا توجد نتائج مطابقة للبحث'}
+                          </p>
+                        </div>
+                      );
+                    }
+
+                    return visibleFeed.map((quote) => {
+                      const createdDateStr = quote.created_at
+                        ? new Date(quote.created_at).toLocaleDateString('ar-SA', {
+                            year: 'numeric',
+                            month: 'short',
+                            day: 'numeric',
+                          })
+                        : '';
+                      return (
+                        <div
+                          key={`feed-quote-${quote.id}`}
+                          className="bg-slate-50 dark:bg-slate-800/70 rounded-2xl p-4 border border-slate-200 dark:border-slate-700 space-y-2.5"
+                        >
+                          <div className="flex items-center justify-between gap-2 flex-wrap">
+                            <div className="flex items-center gap-1.5 flex-wrap text-[11px]">
+                              {quote.submitted_by_name && (
+                                <span className="font-bold text-slate-900 dark:text-slate-100">
+                                  {quote.submitted_by_name}
+                                </span>
+                              )}
+                              {quote.submitter_is_reading_group && (
+                                <span className="bg-emerald-100 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 px-2 py-0.5 rounded-full font-bold text-[10px]">
+                                  {readingGroupName}
+                                </span>
+                              )}
+                              {quote.quote_category && (
+                                <span className="bg-indigo-100 dark:bg-indigo-950/70 text-indigo-800 dark:text-indigo-300 px-2.5 py-0.5 rounded-full font-bold">
+                                  {quote.quote_category}
+                                </span>
+                              )}
+                            </div>
+
+                            {(quote.class_grade || quote.class_section) && (
+                              <span className="bg-slate-200/80 dark:bg-slate-700 text-slate-700 dark:text-slate-200 px-2.5 py-0.5 rounded-full text-[10px] font-semibold tabular-nums">
+                                {quote.class_grade ? `الفصل ${quote.class_grade}` : ''}
+                                {quote.class_grade && quote.class_section ? ' · ' : ''}
+                                {quote.class_section ? `شعبة ${quote.class_section}` : ''}
+                              </span>
+                            )}
+                          </div>
+
+                          <blockquote className="text-xs sm:text-sm text-slate-800 dark:text-slate-100 leading-relaxed whitespace-pre-wrap bg-white dark:bg-slate-900/80 border border-slate-200/80 dark:border-slate-700/80 rounded-xl p-3">
+                            «{quote.quote_text}»
+                          </blockquote>
+
+                          <div className="flex items-center justify-between gap-2 flex-wrap text-[11px] text-slate-500 dark:text-slate-400">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              {(quote.book_title || quote.quote_source) && (
+                                <span className="inline-flex items-center gap-1 font-semibold text-slate-700 dark:text-slate-300">
+                                  <BookOpen className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
+                                  <span>{quote.book_title || quote.quote_source}</span>
+                                </span>
+                              )}
+                              {quote.page_number && (
+                                <span className="tabular-nums">• صفحة {quote.page_number}</span>
+                              )}
+                            </div>
+                            {createdDateStr && <span className="tabular-nums">{createdDateStr}</span>}
+                          </div>
+                        </div>
+                      );
+                    });
+                  })()}
                 </div>
               )}
 
@@ -2752,6 +3017,59 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                       placeholder="اكتب ملاحظة أو سبب الاستعارة (اختياري)..."
                       className="w-full bg-white dark:bg-slate-900 border border-blue-200 dark:border-slate-700 rounded-xl p-2.5 text-base sm:text-xs text-slate-900 dark:text-slate-100 outline-none focus:ring-2 focus:ring-blue-500 placeholder:text-slate-400 dark:placeholder:text-slate-500"
                     />
+                  </div>
+
+                  {/* Mandatory Borrower Preservation Pledge */}
+                  <div
+                    className={`rounded-xl border p-3.5 space-y-2.5 transition ${
+                      pledgeAccepted
+                        ? 'bg-emerald-50/80 dark:bg-emerald-950/30 border-emerald-300 dark:border-emerald-700'
+                        : pledgeError
+                        ? 'bg-rose-50/70 dark:bg-rose-950/30 border-rose-300 dark:border-rose-700'
+                        : 'bg-amber-50/70 dark:bg-amber-950/25 border-amber-200 dark:border-amber-800/70'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
+                        <ShieldCheck
+                          className={`w-4 h-4 shrink-0 ${
+                            pledgeAccepted
+                              ? 'text-emerald-600 dark:text-emerald-400'
+                              : 'text-amber-600 dark:text-amber-400'
+                          }`}
+                        />
+                        <span>تعهد المحافظة على الكتاب *</span>
+                      </span>
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-white/80 dark:bg-slate-900/70 text-amber-800 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/60">
+                        إلزامي
+                      </span>
+                    </div>
+
+                    <p className="text-xs font-semibold text-slate-800 dark:text-slate-100 leading-relaxed bg-white/90 dark:bg-slate-900/80 border border-slate-200/80 dark:border-slate-700/80 rounded-xl p-2.5">
+                      {borrowingPledgeText}
+                    </p>
+
+                    <label className="flex items-start gap-2.5 cursor-pointer select-none pt-0.5">
+                      <input
+                        type="checkbox"
+                        checked={pledgeAccepted}
+                        onChange={(e) => {
+                          setPledgeAccepted(e.target.checked);
+                          if (pledgeError) setPledgeError(null);
+                        }}
+                        className="mt-0.5 w-4 h-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer shrink-0"
+                      />
+                      <span className="text-xs font-bold text-slate-800 dark:text-slate-200 leading-snug">
+                        أقر وأوافق على هذا التعهد وألتزم بالمحافظة على الكتاب.
+                      </span>
+                    </label>
+
+                    {pledgeError && (
+                      <p className="text-[11px] text-rose-600 dark:text-rose-400 font-bold flex items-center gap-1">
+                        <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                        <span>{pledgeError}</span>
+                      </p>
+                    )}
                   </div>
                 </div>
               )) : (

@@ -24,7 +24,8 @@ import {
   SlidersHorizontal,
   RotateCcw,
   Filter,
-  Trash2
+  Trash2,
+  BookOpen
 } from 'lucide-react';
 import { User as UserType, BorrowRecord, UserRole } from '../types';
 import { matchesArabic } from '../utils/arabicSearch';
@@ -40,6 +41,7 @@ interface PatronsModuleProps {
   onDeletePatron?: (patronId: number) => Promise<{ success: boolean; message?: string; error?: string }>;
   currentUser: UserType | null;
   onRefreshPatrons?: () => Promise<void>;
+  readingGroupName?: string;
 }
 
 export const PatronsModule: React.FC<PatronsModuleProps> = ({
@@ -48,6 +50,7 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
   onDeletePatron,
   currentUser,
   onRefreshPatrons,
+  readingGroupName = 'مجموعة القراءة',
 }) => {
   const isAdmin = currentUser?.role === 'admin';
   const isManager = currentUser?.role === 'manager';
@@ -62,7 +65,7 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
   }, [patrons, isAdmin]);
 
   const [search, setSearch] = useState('');
-  const [roleFilter, setRoleFilter] = useState<'all' | 'staff' | 'search_only' | UserRole>('all');
+  const [roleFilter, setRoleFilter] = useState<'all' | 'staff' | 'search_only' | 'reading_group' | UserRole>('all');
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'suspended'>('all');
   const [patronHistoryModal, setPatronHistoryModal] = useState<any | null>(null);
   const [patronLoans, setPatronLoans] = useState<BorrowRecord[]>([]);
@@ -72,7 +75,7 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
   const [showAdvancedSearch, setShowAdvancedSearch] = useState(false);
   const [advFullName, setAdvFullName] = useState('');
   const [advUsername, setAdvUsername] = useState('');
-  const [advRole, setAdvRole] = useState<'all' | 'staff' | 'search_only' | UserRole>('all');
+  const [advRole, setAdvRole] = useState<'all' | 'staff' | 'search_only' | 'reading_group' | UserRole>('all');
   const [advCivilId, setAdvCivilId] = useState('');
   const [advPhone, setAdvPhone] = useState('');
   const [advGradeSection, setAdvGradeSection] = useState('');
@@ -94,6 +97,7 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
   const [newEmail, setNewEmail] = useState('');
   const [newIsSearchOnly, setNewIsSearchOnly] = useState(false);
   const [newIsTeacher, setNewIsTeacher] = useState(false);
+  const [newIsReadingGroup, setNewIsReadingGroup] = useState(false);
   const [isSubmittingNewUser, setIsSubmittingNewUser] = useState(false);
   const [addUserError, setAddUserError] = useState<string | null>(null);
   const [addUserSuccess, setAddUserSuccess] = useState<string | null>(null);
@@ -114,6 +118,7 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
   const [editLoginEnabled, setEditLoginEnabled] = useState<boolean>(true);
   const [editIsSearchOnly, setEditIsSearchOnly] = useState<boolean>(false);
   const [editIsTeacher, setEditIsTeacher] = useState<boolean>(false);
+  const [editIsReadingGroup, setEditIsReadingGroup] = useState<boolean>(false);
   const [editMaxBorrowLimit, setEditMaxBorrowLimit] = useState(3);
   const [editAvatarUrl, setEditAvatarUrl] = useState('');
   const [isSubmittingEdit, setIsSubmittingEdit] = useState(false);
@@ -122,6 +127,7 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
 
   // Quick Action feedback
   const [searchOnlyLoadingId, setSearchOnlyLoadingId] = useState<number | null>(null);
+  const [readingGroupLoadingId, setReadingGroupLoadingId] = useState<number | null>(null);
   const [actionNotice, setActionNotice] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
 
   // Permanent Delete Confirmation State (Super Admin Only)
@@ -195,6 +201,43 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
     }
   };
 
+  // Quick toggle Reading Group membership (Authorized for Supervisors & Librarians)
+  const handleToggleReadingGroup = async (patronId: number, enable: boolean) => {
+    if (!isAdmin && !isManager && !isLibrarian) return;
+    setReadingGroupLoadingId(patronId);
+    try {
+      const res = await fetch(`/api/patrons/${patronId}/reading-group`, {
+        method: 'PUT',
+        headers: {
+          ...getStoredAuthHeaders(),
+          'Content-Type': 'application/json',
+          'x-caller-role': currentUser?.role || '',
+          'x-caller-name': encodeURIComponent(currentUser?.full_name || currentUser?.username || ''),
+          'x-caller-id': String(currentUser?.id || ''),
+          'x-caller-username': encodeURIComponent(currentUser?.username || ''),
+        },
+        body: JSON.stringify({ is_reading_group: enable }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || `تعذر تحديث عضوية ${readingGroupName}`);
+      }
+      setActionNotice({
+        text: data.message || (enable ? `تمت الإضافة إلى ${readingGroupName} بنجاح.` : `تمت الإزالة من ${readingGroupName} بنجاح.`),
+        type: 'success',
+      });
+      if (onRefreshPatrons) {
+        await onRefreshPatrons();
+      }
+      setTimeout(() => setActionNotice(null), 4500);
+    } catch (err: any) {
+      setActionNotice({ text: err?.message || `حدث خطأ أثناء تحديث ${readingGroupName}`, type: 'error' });
+      setTimeout(() => setActionNotice(null), 4500);
+    } finally {
+      setReadingGroupLoadingId(null);
+    }
+  };
+
   // Advanced filter count
   const activeAdvFilterCount = [
     advFullName.trim(),
@@ -222,9 +265,11 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
 
   // Filtered list
   const filteredPatrons = visiblePatrons.filter((p) => {
-    // 1. Role filter (support 'staff' and 'search_only')
+    // 1. Role filter (support 'staff', 'search_only', 'reading_group')
     const effectiveRoleFilter = advRole !== 'all' ? advRole : roleFilter;
-    if (effectiveRoleFilter === 'search_only') {
+    if (effectiveRoleFilter === 'reading_group') {
+      if (!p.is_reading_group) return false;
+    } else if (effectiveRoleFilter === 'search_only') {
       if (!p.is_search_only && p.role !== 'search_only') return false;
     } else if (effectiveRoleFilter === 'staff') {
       if (p.role !== 'admin' && p.role !== 'manager' && p.role !== 'librarian') return false;
@@ -329,7 +374,7 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
     setPatronHistoryModal(patron);
     setLoadingHistory(true);
     try {
-      const res = await fetch(`/api/circulation/patron/${patron.id}`);
+      const res = await fetch(`/api/circulation/patron/${patron.id}`, { cache: 'no-store' });
       const data = await res.json();
       setPatronLoans(Array.isArray(data) ? data : []);
     } catch (e) {
@@ -350,6 +395,7 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
     setNewEmail('');
     setNewIsSearchOnly(false);
     setNewIsTeacher(false);
+    setNewIsReadingGroup(false);
     setAddUserError(null);
     setAddUserSuccess(null);
     setIsAddModalOpen(true);
@@ -408,6 +454,7 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
           phone: newPhone.trim(),
           email: newEmail.trim(),
           is_search_only: Boolean(newIsSearchOnly),
+          is_reading_group: !newIsSearchOnly && newRole !== 'search_only' ? Boolean(newIsReadingGroup) : false,
           caller_role: currentUser?.role,
           caller_name: currentUser?.full_name || currentUser?.username,
           caller_id: currentUser?.id,
@@ -453,6 +500,7 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
     setEditStatus(patron.status || 'active');
     setEditLoginEnabled(patron.login_enabled !== false);
     setEditIsSearchOnly(Boolean(patron.is_search_only || patron.role === 'search_only'));
+    setEditIsReadingGroup(Boolean(patron.is_reading_group));
     setEditMaxBorrowLimit(patron.max_borrow_limit || (patron.role === 'student' ? 3 : 10));
     setEditAvatarUrl(patron.avatar_url || '');
 
@@ -526,6 +574,9 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
 
       if (isAdmin || isManager) {
         payload.is_search_only = Boolean(editIsSearchOnly);
+      }
+      if (isAdmin || isManager || isLibrarian) {
+        payload.is_reading_group = Boolean(editIsReadingGroup);
       }
 
       if (editPassword.trim()) {
@@ -713,6 +764,18 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
           </button>
           <button
             type="button"
+            onClick={() => setRoleFilter('reading_group')}
+            className={`px-3 py-1.5 rounded-xl font-bold transition whitespace-nowrap cursor-pointer shrink-0 flex items-center gap-1.5 ${
+              roleFilter === 'reading_group'
+                ? 'bg-teal-600 text-white shadow-xs'
+                : 'bg-teal-50 dark:bg-teal-950/40 hover:bg-teal-100 dark:hover:bg-teal-950/70 text-teal-800 dark:text-teal-300 border border-teal-200/70 dark:border-teal-800/60'
+            }`}
+          >
+            <BookOpen className="w-3.5 h-3.5" />
+            <span>{readingGroupName} ({visiblePatrons.filter(p => Boolean(p.is_reading_group)).length})</span>
+          </button>
+          <button
+            type="button"
             onClick={() => setRoleFilter('staff')}
             className={`px-3 py-1.5 rounded-xl font-bold transition whitespace-nowrap cursor-pointer shrink-0 flex items-center gap-1.5 ${
               roleFilter === 'staff'
@@ -728,7 +791,7 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
 
       {/* Action Notification Alert */}
       {actionNotice && (
-        <div className={`p-4 rounded-2xl border text-xs font-bold flex items-center justify-between gap-3 shadow-xs animate-in fade-in duration-200 ${
+        <div className={`sticky top-20 z-30 p-4 rounded-2xl border text-xs font-bold flex items-center justify-between gap-3 shadow-md animate-in fade-in duration-200 ${
           actionNotice.type === 'success'
             ? 'bg-purple-50 dark:bg-purple-950/40 text-purple-900 dark:text-purple-200 border-purple-200 dark:border-purple-800'
             : 'bg-rose-50 dark:bg-rose-950/40 text-rose-900 dark:text-rose-200 border-rose-200 dark:border-rose-800'
@@ -833,6 +896,7 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
               >
                 <option value="all">جميع الرتب والحسابات</option>
                 <option value="student">طالب مستعير عادي</option>
+                <option value="reading_group">{readingGroupName}</option>
                 <option value="search_only">🔍 حساب خاص بالبحث فقط (Search Only)</option>
                 <option value="teacher">كادر تعليمي / معلم</option>
                 <option value="staff">{isAdmin ? 'الكادر الإداري (مشرف / مسؤول / أمين)' : 'الكادر الإداري (مسؤول / أمين)'}</option>
@@ -1046,6 +1110,12 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
                             <span>حساب بحث فقط</span>
                           </span>
                         )}
+                        {patron.is_reading_group && (
+                          <span className="text-[10px] bg-teal-100 dark:bg-teal-950/60 text-teal-900 dark:text-teal-200 font-bold px-2 py-0.5 rounded-full border border-teal-300 dark:border-teal-700 flex items-center gap-1 shadow-2xs">
+                            <BookOpen className="w-2.5 h-2.5 text-teal-600 dark:text-teal-400" />
+                            <span>{readingGroupName}</span>
+                          </span>
+                        )}
                       </div>
                       <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
                         <span className="font-mono">{patron.username}</span>
@@ -1145,6 +1215,34 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
                       <ShieldCheck className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
                       <span>{patron.role === 'admin' ? 'مشرف عام (للعرض فقط)' : 'مسؤول مكتبة (للعرض فقط)'}</span>
                     </span>
+                  )}
+
+                  {(isAdmin || isManager || isLibrarian) &&
+                    !patron.is_search_only &&
+                    patron.role !== 'search_only' &&
+                    !(isLibrarian && (patron.role === 'admin' || patron.role === 'manager')) && (
+                    <button
+                      type="button"
+                      disabled={readingGroupLoadingId === patron.id}
+                      onClick={() => handleToggleReadingGroup(patron.id, !patron.is_reading_group)}
+                      className={`min-h-[40px] sm:min-h-0 py-2 px-2.5 rounded-lg text-xs font-medium transition cursor-pointer border flex items-center justify-center gap-1 ${
+                        patron.is_reading_group
+                          ? 'bg-teal-100 dark:bg-teal-950/60 hover:bg-teal-200 dark:hover:bg-teal-900/70 text-teal-900 dark:text-teal-200 border-teal-300 dark:border-teal-700'
+                          : 'text-slate-600 dark:text-slate-300 hover:text-teal-800 dark:hover:text-teal-300 hover:bg-teal-50 dark:hover:bg-teal-950/40 border-slate-200 dark:border-slate-700 hover:border-teal-200 dark:hover:border-teal-800'
+                      }`}
+                      title={
+                        patron.is_reading_group
+                          ? `إزالة الحساب من ${readingGroupName}`
+                          : `تعيين الحساب ضمن ${readingGroupName}`
+                      }
+                    >
+                      {readingGroupLoadingId === patron.id ? (
+                        <RefreshCw className="w-3.5 h-3.5 animate-spin text-teal-600 dark:text-teal-400" />
+                      ) : (
+                        <BookOpen className="w-3.5 h-3.5" />
+                      )}
+                      <span>{patron.is_reading_group ? `في ${readingGroupName}` : readingGroupName}</span>
+                    </button>
                   )}
 
                   {(isAdmin || isManager || isLibrarian) && patron.role !== 'admin' && patron.role !== 'manager' && (
@@ -1559,6 +1657,31 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
                 </label>
               )}
 
+              {/* Optional Reading Group toggle in Add Modal */}
+              {(isAdmin || isManager || isLibrarian) && !newIsSearchOnly && newRole !== 'search_only' && (
+                <label className={`flex items-start gap-2.5 p-3 rounded-xl border cursor-pointer transition ${
+                  newIsReadingGroup
+                    ? 'bg-teal-50 dark:bg-teal-950/40 border-teal-300 dark:border-teal-700 ring-1 ring-teal-300 dark:ring-teal-700'
+                    : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700'
+                }`}>
+                  <input
+                    type="checkbox"
+                    checked={newIsReadingGroup}
+                    onChange={(e) => setNewIsReadingGroup(e.target.checked)}
+                    className="rounded text-teal-600 focus:ring-teal-500 w-4 h-4 cursor-pointer mt-0.5"
+                  />
+                  <div>
+                    <span className="font-bold text-xs text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+                      <BookOpen className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
+                      <span>تعيين الحساب ضمن «{readingGroupName}»</span>
+                    </span>
+                    <span className="text-[10px] text-slate-500 dark:text-slate-400 block mt-0.5">
+                      إدراج الحساب في قائمة {readingGroupName} ليتمكن من الوصول للمحتوى والاقتباسات المخصصة لأعضاء المجموعة.
+                    </span>
+                  </div>
+                </label>
+              )}
+
               {/* Actions */}
               <div className="pt-2 flex items-center justify-end gap-2 border-t border-slate-100 dark:border-slate-800">
                 <button
@@ -1830,6 +1953,40 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
                       {editIsSearchOnly
                         ? 'تم تقييد الحساب: يتيح للمستخدم البحث وتصفح الفهرس الآلي ومعرفة أماكن الرفوف وتوفر النسخ، دون صلاحيات تقديم طلبات استعارة.'
                         : 'حساب مستعير طبيعي يملك إمكانية طلب استعارة الكتب.'}
+                    </span>
+                  </div>
+                </label>
+              )}
+
+              {/* Reading Group Membership Toggle */}
+              {(isAdmin || isManager || isLibrarian) && !editIsSearchOnly && (
+                <label className={`flex items-start gap-3 p-3.5 rounded-xl border cursor-pointer transition ${
+                  editIsReadingGroup
+                    ? 'bg-teal-50/80 dark:bg-teal-950/40 border-teal-300 dark:border-teal-700 ring-1 ring-teal-300 dark:ring-teal-700 text-teal-950 dark:text-teal-100'
+                    : 'bg-slate-50 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 hover:bg-slate-100/70 dark:hover:bg-slate-800'
+                }`}>
+                  <input
+                    type="checkbox"
+                    checked={editIsReadingGroup}
+                    onChange={(e) => setEditIsReadingGroup(e.target.checked)}
+                    className="rounded text-teal-600 focus:ring-teal-500 w-4 h-4 cursor-pointer mt-0.5"
+                  />
+                  <div className="flex-1">
+                    <div className="flex items-center gap-2">
+                      <BookOpen className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
+                      <span className="font-bold text-xs block">
+                        {editIsReadingGroup ? `✓ عضو في ${readingGroupName}` : `تعيين ضمن «${readingGroupName}»`}
+                      </span>
+                      {editIsReadingGroup && (
+                        <span className="bg-teal-600 text-white text-[10px] font-bold px-2 py-0.2 rounded-full">
+                          {readingGroupName}
+                        </span>
+                      )}
+                    </div>
+                    <span className="text-[10px] text-slate-500 dark:text-slate-400 block mt-1 leading-relaxed">
+                      {editIsReadingGroup
+                        ? `هذا الحساب مُدرج حالياً ضمن ${readingGroupName} ويمكنه الاطلاع على اقتباسات المجموعة عند تفعيل الصلاحية.`
+                        : `قم بتفعيل هذا الخيار لإدراج الطالب أو المستعير في ${readingGroupName}.`}
                     </span>
                   </div>
                 </label>

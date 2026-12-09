@@ -43,6 +43,9 @@ const MagazinesPortalPage = lazy(() =>
 const MagazinesManagerModule = lazy(() =>
   import('./components/MagazinesManagerModule').then((m) => ({ default: m.MagazinesManagerModule }))
 );
+const QuotesManagerModule = lazy(() =>
+  import('./components/QuotesManagerModule').then((m) => ({ default: m.QuotesManagerModule }))
+);
 import {
   applyCustomSiteTheme,
   loadThemeConfigFromCache,
@@ -98,6 +101,7 @@ import {
   Sun,
   Moon,
   Newspaper,
+  Quote,
 } from 'lucide-react';
 
 const normalizePathname = (pathname: string): string => {
@@ -115,8 +119,9 @@ export default function App() {
   // View mode: student is primary and default
   const [viewMode, setViewMode] = useState<'student' | 'supervisor'>('student');
   const [supervisorTab, setSupervisorTab] = useState<
-    'alerts' | 'requests' | 'patrons' | 'cataloging' | 'circulation' | 'magazines' | 'stats' | 'vps' | 'logs' | 'settings'
+    'alerts' | 'requests' | 'patrons' | 'cataloging' | 'circulation' | 'magazines' | 'quotes' | 'stats' | 'vps' | 'logs' | 'settings'
   >('alerts');
+  const [settingsInitialSubTab, setSettingsInitialSubTab] = useState<'general' | 'magazines'>('general');
 
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [authModalOpen, setAuthModalOpen] = useState(false);
@@ -139,6 +144,9 @@ export default function App() {
   const [studentLoans, setStudentLoans] = useState<BorrowRecord[]>([]);
   const [savedBooks, setSavedBooks] = useState<SavedBookItem[]>([]);
   const [studentQuotes, setStudentQuotes] = useState<MagazineQuote[]>([]);
+  const [approvedQuotesFeed, setApprovedQuotesFeed] = useState<MagazineQuote[]>([]);
+  const [quotesFeedAllowed, setQuotesFeedAllowed] = useState<boolean>(false);
+  const [serverQuotesTabAllowed, setServerQuotesTabAllowed] = useState<boolean | null>(null);
 
   // Cross-module states
   const [preselectedBook, setPreselectedBook] = useState<Book | null>(null);
@@ -186,6 +194,7 @@ export default function App() {
               }
               if (savedToken) {
                 fetch('/api/auth/me', {
+                  cache: 'no-store',
                   headers: { Authorization: `Bearer ${savedToken}` },
                 })
                   .then(async (r) => {
@@ -201,6 +210,12 @@ export default function App() {
                     if (meData?.user) {
                       setCurrentUser(meData.user);
                       localStorage.setItem('faisal_library_user', JSON.stringify(meData.user));
+                    }
+                    if (meData?.quotesAccess && typeof meData.quotesAccess.canViewTab === 'boolean') {
+                      setServerQuotesTabAllowed(meData.quotesAccess.canViewTab);
+                    }
+                    if (meData?.quotesAccess && typeof meData.quotesAccess.canViewFeed === 'boolean') {
+                      setQuotesFeedAllowed(meData.quotesAccess.canViewFeed);
                     }
                   })
                   .catch(() => {});
@@ -338,26 +353,35 @@ export default function App() {
       }
 
       // Fetch staff-only endpoints in parallel
-      const [circRes, statsRes, dbRes, patronsRes, alertsRes, reqRes] = await Promise.all([
-        fetch('/api/circulation/active'),
+      const storedToken = localStorage.getItem('faisal_library_token');
+      const authHeaders: Record<string, string> = {
+        ...getStoredAuthHeaders(),
+        ...(storedToken ? { authorization: `Bearer ${storedToken}`, 'x-auth-token': storedToken } : {}),
+      };
+      const [circRes, statsRes, dbRes, patronsRes, alertsRes, reqRes, meRes] = await Promise.all([
+        fetch('/api/circulation/active', { cache: 'no-store' }),
         fetch('/api/stats'),
         fetch('/api/db-status'),
         fetch('/api/patrons', {
+          cache: 'no-store',
           headers: {
+            ...authHeaders,
             'x-caller-role': currentUser?.role || '',
           },
         }),
         fetch('/api/supervisor/alerts'),
-        fetch('/api/circulation/requests'),
+        fetch('/api/circulation/requests', { cache: 'no-store' }),
+        storedToken ? fetch('/api/auth/me', { headers: authHeaders, cache: 'no-store' }) : Promise.resolve(null),
       ]);
 
-      const [circData, statsData, dbData, patronsData, alertsData, reqData] = await Promise.all([
+      const [circData, statsData, dbData, patronsData, alertsData, reqData, meData] = await Promise.all([
         safeJson(circRes, []),
         safeJson(statsRes, null),
         safeJson(dbRes, null),
         safeJson(patronsRes, []),
         safeJson(alertsRes, null),
         safeJson(reqRes, []),
+        meRes ? safeJson<any>(meRes, null) : Promise.resolve(null),
       ]);
 
       setActiveLoans(Array.isArray(circData) ? circData : []);
@@ -366,6 +390,18 @@ export default function App() {
       setPatrons(Array.isArray(patronsData) ? patronsData : []);
       if (alertsData) setSupervisorAlerts(alertsData);
       setBorrowRequests(Array.isArray(reqData) ? reqData : []);
+      if (meData?.user) {
+        setCurrentUser(meData.user);
+        if (!meData.user.is_search_only && meData.user.role !== 'search_only') {
+          localStorage.setItem('faisal_library_user', JSON.stringify(meData.user));
+        }
+      }
+      if (meData?.quotesAccess && typeof meData.quotesAccess.canViewTab === 'boolean') {
+        setServerQuotesTabAllowed(meData.quotesAccess.canViewTab);
+      }
+      if (meData?.quotesAccess && typeof meData.quotesAccess.canViewFeed === 'boolean') {
+        setQuotesFeedAllowed(meData.quotesAccess.canViewFeed);
+      }
     } catch (err) {
       console.warn('Error fetching data (device might be offline):', err);
       const offlineCatalog = loadCatalogOffline();
@@ -387,6 +423,9 @@ export default function App() {
       setStudentLoans([]);
       setSavedBooks([]);
       setStudentQuotes([]);
+      setApprovedQuotesFeed([]);
+      setQuotesFeedAllowed(false);
+      setServerQuotesTabAllowed(null);
       return;
     }
     const isKiosk = Boolean(currentUser.is_search_only || currentUser.role === 'search_only');
@@ -396,13 +435,16 @@ export default function App() {
       ...(storedToken ? { authorization: `Bearer ${storedToken}`, 'x-auth-token': storedToken } : {}),
     };
     try {
-      const [reqRes, loansRes, savedRes, quotesRes] = await Promise.all([
-        fetch(`/api/circulation/requests/my/${currentUser.id}`),
-        fetch(`/api/circulation/patron/${currentUser.id}`),
-        isKiosk ? Promise.resolve(null) : fetch(`/api/user/saved-books/${currentUser.id}`),
+      const [reqRes, loansRes, savedRes, quotesRes, feedRes] = await Promise.all([
+        fetch(`/api/circulation/requests/my/${currentUser.id}`, { cache: 'no-store' }),
+        fetch(`/api/circulation/patron/${currentUser.id}`, { cache: 'no-store' }),
+        isKiosk ? Promise.resolve(null) : fetch(`/api/user/saved-books/${currentUser.id}`, { cache: 'no-store' }),
         isKiosk || !storedToken
           ? Promise.resolve(null)
           : fetch('/api/magazines/quotes/my', { cache: 'no-store', headers: authHeaders }),
+        isKiosk || !storedToken
+          ? Promise.resolve(null)
+          : fetch('/api/magazines/quotes/feed', { cache: 'no-store', headers: authHeaders }),
       ]);
 
       const reqData = await safeJson(reqRes, []);
@@ -424,6 +466,18 @@ export default function App() {
       } else {
         setStudentQuotes([]);
       }
+
+      if (feedRes) {
+        const feedPayload = await safeJson<{ allowed?: boolean; quotes?: MagazineQuote[] }>(feedRes, {
+          allowed: false,
+          quotes: [],
+        });
+        setQuotesFeedAllowed(Boolean(feedPayload?.allowed));
+        setApprovedQuotesFeed(feedPayload?.allowed && Array.isArray(feedPayload?.quotes) ? feedPayload.quotes : []);
+      } else {
+        setQuotesFeedAllowed(false);
+        setApprovedQuotesFeed([]);
+      }
     } catch (err) {
       console.error('Error fetching student data:', err);
     }
@@ -436,6 +490,12 @@ export default function App() {
     refreshStudentData();
     refreshData();
   }, [currentUserId, currentUserRole]);
+
+  useEffect(() => {
+    if (viewMode === 'student' && currentUserId > 0) {
+      refreshStudentData();
+    }
+  }, [viewMode, currentUserId]);
 
   // Auth Handlers
   const handleLoginSuccess = async (user: User) => {
@@ -492,7 +552,8 @@ export default function App() {
     phone?: string,
     loanType: 'external' | 'internal' = 'external',
     civilId?: string,
-    requestedDays?: number
+    requestedDays?: number,
+    pledgeAccepted: boolean = true
   ): Promise<boolean> => {
     if (!currentUser) {
       setAuthModalMode('login');
@@ -512,6 +573,7 @@ export default function App() {
           civilId,
           loan_type: loanType,
           requested_days: requestedDays,
+          pledge_accepted: pledgeAccepted,
         }),
       });
 
@@ -641,7 +703,7 @@ export default function App() {
         return false;
       }
 
-      await refreshData();
+      await Promise.all([refreshData(), refreshStudentData()]);
       return true;
     } catch (err: any) {
       alert(err.message || 'حدث خطأ أثناء الموافقة');
@@ -673,7 +735,7 @@ export default function App() {
         return false;
       }
 
-      await refreshData();
+      await Promise.all([refreshData(), refreshStudentData()]);
       return true;
     } catch (err: any) {
       alert(err.message || 'حدث خطأ أثناء الرفض');
@@ -718,7 +780,7 @@ export default function App() {
         return { success: false, message: data.error || 'فشلت عملية الإعارة' };
       }
 
-      await refreshData();
+      await Promise.all([refreshData(), refreshStudentData()]);
       return { success: true, message: data.message || 'تمت الإعارة بنجاح' };
     } catch (err: any) {
       return { success: false, message: err.message || 'حدث خطأ في الاتصال' };
@@ -747,7 +809,7 @@ export default function App() {
         return { success: false, message: data.error || 'فشلت عملية إرجاع الكتاب' };
       }
 
-      await refreshData();
+      await Promise.all([refreshData(), refreshStudentData()]);
       return { success: true, message: data.message || 'تم استلام الكتاب بنجاح' };
     } catch (err: any) {
       return { success: false, message: err.message || 'حدث خطأ في الاتصال' };
@@ -777,7 +839,7 @@ export default function App() {
         return { success: false, message: data.error || 'فشل تجديد الإعارة' };
       }
 
-      await refreshData();
+      await Promise.all([refreshData(), refreshStudentData()]);
       return { success: true, message: data.message || 'تم تجديد الإعارة بنجاح' };
     } catch (err: any) {
       return { success: false, message: err.message || 'حدث خطأ في الاتصال' };
@@ -978,6 +1040,51 @@ export default function App() {
     }
   };
 
+  const handleSyncCirculation = async (): Promise<{
+    success: boolean;
+    message?: string;
+    overdueUpdated?: number;
+    repairedCopies?: number;
+    activeLoansCount?: number;
+    pendingRequestsCount?: number;
+  }> => {
+    try {
+      const res = await fetch('/api/circulation/sync', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...getAuthHeaders(),
+        },
+        body: JSON.stringify({
+          caller_name: currentUser?.full_name || currentUser?.username,
+          caller_role: currentUser?.role,
+          caller_id: currentUser?.id,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data?.success) {
+        return {
+          success: false,
+          message: data?.error || 'تعذر مزامنة الإعارات مع الخادم.',
+        };
+      }
+      await Promise.all([refreshData(), refreshStudentData()]);
+      return {
+        success: true,
+        message: data.message,
+        overdueUpdated: data.overdueUpdated,
+        repairedCopies: data.repairedCopies,
+        activeLoansCount: data.activeLoansCount,
+        pendingRequestsCount: data.pendingRequestsCount,
+      };
+    } catch (err: any) {
+      return {
+        success: false,
+        message: err?.message || 'حدث خطأ في الاتصال بالخادم أثناء مزامنة الإعارات.',
+      };
+    }
+  };
+
   // Patron status toggling
   const handleTogglePatronStatus = async (patronId: number, status: 'active' | 'suspended') => {
     try {
@@ -1039,6 +1146,8 @@ export default function App() {
   const magazineQuotesManagerToggleVisible = rawSiteSettings
     ? rawSiteSettings.magazines_quotes_manager_toggle_visible !== 'false'
     : true;
+  const readingGroupName =
+    String(rawSiteSettings?.reading_group_name || '').trim() || 'مجموعة القراءة';
   const allowedMagazineRoles = String(rawSiteSettings?.magazines_upload_roles || 'admin,manager')
     .split(',')
     .map((r) => r.trim())
@@ -1046,12 +1155,29 @@ export default function App() {
   const canManageMagazines = Boolean(
     currentUser && (currentUser.role === 'admin' || allowedMagazineRoles.includes(currentUser.role))
   );
+  const allowedQuotesViewRoles = String(
+    rawSiteSettings?.magazines_quotes_view_roles ?? rawSiteSettings?.magazines_upload_roles ?? 'admin,manager'
+  )
+    .split(',')
+    .map((r) => r.trim())
+    .filter(Boolean);
+  const canViewQuotesTab = Boolean(
+    currentUser &&
+      (currentUser.role === 'admin' ||
+        (isSupervisorUser &&
+          (serverQuotesTabAllowed !== null
+            ? serverQuotesTabAllowed
+            : allowedQuotesViewRoles.includes(currentUser.role))))
+  );
 
   useEffect(() => {
     if (supervisorTab === 'magazines' && !canManageMagazines) {
       setSupervisorTab('alerts');
     }
-  }, [supervisorTab, canManageMagazines]);
+    if (supervisorTab === 'quotes' && !canViewQuotesTab) {
+      setSupervisorTab('alerts');
+    }
+  }, [supervisorTab, canManageMagazines, canViewQuotesTab]);
 
   // Enforce: Dark Mode is strictly limited to supervisors only
   useEffect(() => {
@@ -1363,6 +1489,22 @@ export default function App() {
                 </button>
               )}
 
+              {/* 5c. Quotes Tab (Dedicated tab governed by Super Admin visibility rules) */}
+              {canViewQuotesTab && (
+                <button
+                  id="supervisor-tab-quotes"
+                  onClick={() => setSupervisorTab('quotes')}
+                  className={`site-header-tab flex items-center gap-2 px-3.5 py-2 rounded-xl transition whitespace-nowrap cursor-pointer ${
+                    supervisorTab === 'quotes'
+                      ? 'site-header-tab-active bg-emerald-600 text-white shadow-sm'
+                      : 'site-header-tab-inactive text-slate-300 hover:bg-slate-800 hover:text-white'
+                  }`}
+                >
+                  <Quote className="w-4 h-4 text-emerald-300" />
+                  <span>الاقتباسات</span>
+                </button>
+              )}
+
               {/* 6. Stats */}
               <button
                 id="supervisor-tab-stats"
@@ -1466,7 +1608,7 @@ export default function App() {
                   <BorrowRequestsReviewModule
                     requests={borrowRequests}
                     books={books}
-                    onRefresh={refreshData}
+                    onRefresh={handleSyncCirculation}
                     onApprove={handleApproveBorrowRequest}
                     onReject={handleRejectBorrowRequest}
                   />
@@ -1484,6 +1626,7 @@ export default function App() {
                     onDeletePatron={handleDeletePatron}
                     currentUser={currentUser}
                     onRefreshPatrons={refreshData}
+                    readingGroupName={readingGroupName}
                   />
                 )}
 
@@ -1515,6 +1658,7 @@ export default function App() {
                     preselectedBook={preselectedBook}
                     onClearPreselectedBook={() => setPreselectedBook(null)}
                     onRefreshPatrons={refreshData}
+                    onSyncLoans={handleSyncCirculation}
                   />
                 )}
 
@@ -1523,10 +1667,24 @@ export default function App() {
                   <MagazinesManagerModule
                     currentUser={currentUser}
                     magazinesEnabled={magazinesEnabled}
+                    onOpenPublicMagazines={() => navigateToPath('/magazines')}
+                  />
+                )}
+
+                {/* 5c. Dedicated Quotes Management Tab */}
+                {supervisorTab === 'quotes' && canViewQuotesTab && (
+                  <QuotesManagerModule
+                    currentUser={currentUser}
+                    magazinesEnabled={magazinesEnabled}
                     quotesEnabled={magazineQuotesEnabled}
                     managerQuoteToggleVisible={magazineQuotesManagerToggleVisible}
-                    onOpenPublicMagazines={() => navigateToPath('/magazines')}
+                    readingGroupName={readingGroupName}
                     onOpenSubmitQuote={() => navigateToPath('/magazines/submit')}
+                    onOpenVisibilitySettings={() => {
+                      setSettingsInitialSubTab('magazines');
+                      setSupervisorTab('settings');
+                    }}
+                    onOpenPatrons={() => setSupervisorTab('patrons')}
                     onRefreshSettings={refreshData}
                   />
                 )}
@@ -1553,7 +1711,11 @@ export default function App() {
 
                 {/* 9. System & Library Settings (Strictly Super Admin only) */}
                 {supervisorTab === 'settings' && currentUser?.role === 'admin' && (
-                  <SettingsModule currentUser={currentUser} onRefreshData={refreshData} />
+                  <SettingsModule
+                    currentUser={currentUser}
+                    onRefreshData={refreshData}
+                    initialSubTab={settingsInitialSubTab}
+                  />
                 )}
               </Suspense>
             )}
@@ -1570,6 +1732,8 @@ export default function App() {
             studentLoans={studentLoans}
             savedBooks={savedBooks}
             studentQuotes={studentQuotes}
+            approvedQuotesFeed={approvedQuotesFeed}
+            quotesFeedAllowed={quotesFeedAllowed}
             siteSettings={rawSiteSettings}
             magazinesEnabled={magazinesEnabled}
             magazineQuotesEnabled={magazineQuotesEnabled}
@@ -1606,21 +1770,31 @@ export default function App() {
       {(() => {
         const creatorAr = String(rawSiteSettings?.footer_creator_ar || '').trim();
         const creatorEn = String(rawSiteSettings?.footer_creator_en || '').trim();
+        const libraryTitle = String(rawSiteSettings?.library_name || 'مكتبة ثانوية الفيصل').trim() || 'مكتبة ثانوية الفيصل';
+        const copyrightText =
+          String(rawSiteSettings?.footer_copyright_text || '').trim() ||
+          `جميع الحقوق محفوظة © ${new Date().getFullYear()} ${libraryTitle}`;
         const showBothPlaceholders = !creatorAr && !creatorEn;
         return (
           <footer className="bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 py-5 text-xs text-slate-500 dark:text-slate-400 transition-colors duration-200">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-3">
-              <div className="flex items-center justify-center text-center">
+              <div className="flex flex-col items-center justify-center text-center gap-1.5">
                 <div className="flex items-center gap-2">
                   <img
                     src="/logo.png"
                     alt="شعار مكتبة الفيصل"
                     className="w-6 h-6 object-contain rounded-md bg-white p-0.5 border border-slate-200 dark:border-slate-700 shrink-0"
                   />
-                  <span className="font-bold text-slate-700 dark:text-slate-200">مكتبة ثانوية الفيصل</span>
+                  <span className="font-bold text-slate-700 dark:text-slate-200">{libraryTitle}</span>
                   <span>-</span>
                   <span>بوابة الفهرسة والبحث والاستعارة المدرسية المباشرة</span>
                 </div>
+                <p
+                  dir="rtl"
+                  className="text-[11px] sm:text-xs font-semibold text-slate-600 dark:text-slate-300"
+                >
+                  {copyrightText}
+                </p>
               </div>
 
               <div

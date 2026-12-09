@@ -17,6 +17,7 @@ export interface User {
   login_enabled?: boolean;
   is_search_only?: boolean;
   is_teacher?: boolean;
+  is_reading_group?: boolean;
   avatar_url?: string;
   created_at: string;
 }
@@ -171,6 +172,10 @@ export interface BorrowRequest {
   reject_reason?: string;
   processed_by?: string;
   processed_at?: string;
+  loan_id?: number;
+  loan_status?: LoanStatus;
+  loan_return_date?: string | null;
+  completed_at?: string;
 }
 
 export interface SupervisorAlert {
@@ -266,6 +271,7 @@ export interface MagazineQuote {
   submitted_by_grade?: string;
   submitted_by_user_id?: number | null;
   submitted_by_role?: string;
+  submitter_is_reading_group?: boolean;
   status: MagazineQuoteStatus;
   created_at: string;
   updated_at?: string;

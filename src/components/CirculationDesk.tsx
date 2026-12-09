@@ -41,6 +41,14 @@ interface CirculationDeskProps {
   preselectedBook?: Book | null;
   onClearPreselectedBook?: () => void;
   onRefreshPatrons?: () => Promise<void> | void;
+  onSyncLoans?: () => Promise<{
+    success: boolean;
+    message?: string;
+    overdueUpdated?: number;
+    repairedCopies?: number;
+    activeLoansCount?: number;
+    pendingRequestsCount?: number;
+  }>;
 }
 
 export const CirculationDesk: React.FC<CirculationDeskProps> = ({
@@ -54,6 +62,7 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
   preselectedBook,
   onClearPreselectedBook,
   onRefreshPatrons,
+  onSyncLoans,
 }) => {
   const [activeSubTab, setActiveSubTab] = useState<'checkout' | 'checkin' | 'active_list'>('checkout');
 
@@ -68,6 +77,7 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
   const [customDaysValue, setCustomDaysValue] = useState<string>('');
   const [loanTypeFilter, setLoanTypeFilter] = useState<'all' | 'external' | 'internal'>('all');
   const [isProcessing, setIsProcessing] = useState(false);
+  const [isSyncingLoans, setIsSyncingLoans] = useState(false);
   const [actionMessage, setActionMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   // Offline loan queue & connectivity state
@@ -145,6 +155,53 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
       console.error('Auto-sync queue error:', err);
     } finally {
       setIsProcessing(false);
+    }
+  };
+
+  const handleManualSyncLoans = async () => {
+    if (!isOnline) {
+      setActionMessage({
+        type: 'error',
+        text: 'لا يمكن مزامنة الإعارات مع الخادم أثناء انقطاع الاتصال. سيتم الاحتفاظ بالإعارات المؤجلة حتى عودة الشبكة.',
+      });
+      return;
+    }
+    setIsSyncingLoans(true);
+    try {
+      if (offlineQueue.length > 0) {
+        await syncOfflineQueue();
+      }
+      if (onSyncLoans) {
+        const res = await onSyncLoans();
+        if (!res.success) {
+          setActionMessage({
+            type: 'error',
+            text: res.message || 'تعذر مزامنة الإعارات مع الخادم.',
+          });
+          return;
+        }
+        const detailsParts: string[] = [];
+        if ((res.overdueUpdated || 0) > 0) detailsParts.push(`تحديث ${res.overdueUpdated} متأخرة`);
+        if ((res.repairedCopies || 0) > 0) detailsParts.push(`موازنة أرصدة ${res.repairedCopies} كتاب`);
+        const extra = detailsParts.length > 0 ? ` (${detailsParts.join('، ')})` : '';
+        setActionMessage({
+          type: 'success',
+          text: `✓ تمت مزامنة الإعارات بنجاح: ${res.activeLoansCount ?? activeLoans.length} إعارة نشطة${extra}.`,
+        });
+      } else if (onRefreshPatrons) {
+        await onRefreshPatrons();
+        setActionMessage({
+          type: 'success',
+          text: '✓ تم تحديث ومزامنة سجلات الإعارات بنجاح.',
+        });
+      }
+    } catch (err: any) {
+      setActionMessage({
+        type: 'error',
+        text: err?.message || 'حدث خطأ غير متوقع أثناء مزامنة الإعارات.',
+      });
+    } finally {
+      setIsSyncingLoans(false);
     }
   };
 
@@ -782,43 +839,63 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
           </p>
         </div>
 
-        {/* Sub-tabs switch */}
-        <div className="flex items-center p-1 bg-slate-100 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold overflow-x-auto scrollbar-none w-full lg:w-auto">
+        {/* Sub-tabs switch + Sync Loans button */}
+        <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto">
+          <div className="flex items-center p-1 bg-slate-100 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold overflow-x-auto scrollbar-none flex-1 lg:flex-initial">
+            <button
+              id="subtab-checkout"
+              onClick={() => setActiveSubTab('checkout')}
+              className={`flex items-center gap-1.5 px-3.5 sm:px-4 py-2 rounded-lg transition whitespace-nowrap shrink-0 cursor-pointer ${
+                activeSubTab === 'checkout'
+                  ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-400 shadow-sm font-bold'
+                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+              }`}
+            >
+              <BookCheck className="w-4 h-4" />
+              <span>إعارة جديدة (Check-out)</span>
+            </button>
+            <button
+              id="subtab-checkin"
+              onClick={() => setActiveSubTab('checkin')}
+              className={`flex items-center gap-1.5 px-3.5 sm:px-4 py-2 rounded-lg transition whitespace-nowrap shrink-0 cursor-pointer ${
+                activeSubTab === 'checkin'
+                  ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-400 shadow-sm font-bold'
+                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+              }`}
+            >
+              <ArrowLeftRight className="w-4 h-4" />
+              <span>إرجاع سريع (Check-in)</span>
+            </button>
+            <button
+              id="subtab-active"
+              onClick={() => setActiveSubTab('active_list')}
+              className={`flex items-center gap-1.5 px-3.5 sm:px-4 py-2 rounded-lg transition whitespace-nowrap shrink-0 cursor-pointer ${
+                activeSubTab === 'active_list'
+                  ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-400 shadow-sm font-bold'
+                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+              }`}
+            >
+              <Clock className="w-4 h-4" />
+              <span>الكتب المعارة حالياً ({activeLoans.length})</span>
+            </button>
+          </div>
+
           <button
-            id="subtab-checkout"
-            onClick={() => setActiveSubTab('checkout')}
-            className={`flex items-center gap-1.5 px-3.5 sm:px-4 py-2 rounded-lg transition whitespace-nowrap shrink-0 cursor-pointer ${
-              activeSubTab === 'checkout'
-                ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-400 shadow-sm font-bold'
-                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
-            }`}
+            id="btn-sync-circulation"
+            type="button"
+            onClick={handleManualSyncLoans}
+            disabled={isSyncingLoans || isProcessing}
+            className="flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white text-xs font-bold shadow-xs transition cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-60"
+            title="مزامنة الإعارات النشطة والمتأخرة وأرصدة النسخ مع الخادم"
           >
-            <BookCheck className="w-4 h-4" />
-            <span>إعارة جديدة (Check-out)</span>
-          </button>
-          <button
-            id="subtab-checkin"
-            onClick={() => setActiveSubTab('checkin')}
-            className={`flex items-center gap-1.5 px-3.5 sm:px-4 py-2 rounded-lg transition whitespace-nowrap shrink-0 cursor-pointer ${
-              activeSubTab === 'checkin'
-                ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-400 shadow-sm font-bold'
-                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
-            }`}
-          >
-            <ArrowLeftRight className="w-4 h-4" />
-            <span>إرجاع سريع (Check-in)</span>
-          </button>
-          <button
-            id="subtab-active"
-            onClick={() => setActiveSubTab('active_list')}
-            className={`flex items-center gap-1.5 px-3.5 sm:px-4 py-2 rounded-lg transition whitespace-nowrap shrink-0 cursor-pointer ${
-              activeSubTab === 'active_list'
-                ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-400 shadow-sm font-bold'
-                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
-            }`}
-          >
-            <Clock className="w-4 h-4" />
-            <span>الكتب المعارة حالياً ({activeLoans.length})</span>
+            <RefreshCw className={`w-4 h-4 ${isSyncingLoans ? 'animate-spin' : ''}`} />
+            <span>
+              {isSyncingLoans
+                ? 'جاري المزامنة...'
+                : offlineQueue.length > 0
+                ? `مزامنة الإعارات (${offlineQueue.length})`
+                : 'مزامنة الإعارات'}
+            </span>
           </button>
         </div>
       </div>
@@ -2131,11 +2208,23 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
       {activeSubTab === 'active_list' && (
         <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden space-y-4 p-6">
           <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-            <div>
-              <h3 className="font-bold text-slate-900 dark:text-slate-100 text-base">سجل الإعارات النشطة</h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                متابعة دقيقة لتواريخ الإرجاع، التجديدات، والكتب المتأخرة.
-              </p>
+            <div className="flex items-center gap-3 flex-wrap">
+              <div>
+                <h3 className="font-bold text-slate-900 dark:text-slate-100 text-base">سجل الإعارات النشطة</h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  متابعة دقيقة لتواريخ الإرجاع، التجديدات، والكتب المتأخرة.
+                </p>
+              </div>
+              <button
+                id="btn-sync-active-loans"
+                type="button"
+                onClick={handleManualSyncLoans}
+                disabled={isSyncingLoans || isProcessing}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-xs font-bold transition cursor-pointer disabled:opacity-60"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${isSyncingLoans ? 'animate-spin' : ''}`} />
+                <span>{isSyncingLoans ? 'جاري المزامنة...' : 'مزامنة الإعارات'}</span>
+              </button>
             </div>
 
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full md:w-auto">

@@ -385,7 +385,7 @@ async function startServer() {
   // Auth: Register / Add User (Strict RBAC)
   app.post('/api/auth/register', async (req, res) => {
     try {
-      let { username, password, full_name, student_id, grade_section, phone, email, role, login_enabled, is_search_only, is_teacher } = req.body;
+      let { username, password, full_name, student_id, grade_section, phone, email, role, login_enabled, is_search_only, is_teacher, is_reading_group } = req.body;
       const caller = getCaller(req);
       const callerRole = caller.role;
 
@@ -494,7 +494,8 @@ async function startServer() {
         status: 'active',
         login_enabled: isLoginEnabled,
         is_search_only: Boolean(is_search_only),
-        is_teacher: finalIsTeacher
+        is_teacher: finalIsTeacher,
+        is_reading_group: isStaffCaller && !Boolean(is_search_only) ? Boolean(is_reading_group) : false
       }, caller);
 
       const { password_hash, ...safeUser } = newUser;
@@ -738,10 +739,44 @@ async function startServer() {
   // Circulation: Active Loans
   app.get('/api/circulation/active', async (req, res) => {
     try {
+      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
       const loans = await db.getActiveLoans();
       res.json(loans);
     } catch (err: any) {
       res.status(500).json({ error: err.message });
+    }
+  });
+
+  // Circulation: Sync loans, overdue statuses & copy balances
+  app.post('/api/circulation/sync', async (req, res) => {
+    try {
+      const authHeader = req.headers['authorization'] as string;
+      const tokenFromHeader =
+        authHeader && authHeader.startsWith('Bearer ')
+          ? authHeader.substring(7)
+          : (req.headers['x-auth-token'] as string);
+      const verifiedToken = verifySecureAuthToken(tokenFromHeader);
+      const liveCaller = verifiedToken ? await db.getUserById(verifiedToken.userId) : null;
+      const caller = liveCaller
+        ? { id: liveCaller.id, name: liveCaller.full_name || liveCaller.username, role: liveCaller.role }
+        : getCaller(req);
+
+      if (
+        (liveCaller && liveCaller.status === 'suspended') ||
+        (caller.role !== 'admin' && caller.role !== 'manager' && caller.role !== 'librarian')
+      ) {
+        return res.status(403).json({
+          error: 'غير مصرح: مزامنة الإعارات متاحة للكادر الإداري وموظفي الإعارة فقط.',
+        });
+      }
+
+      const result = await db.syncCirculationAndLoans(caller);
+      res.json({
+        ...result,
+        message: `✓ تمت مزامنة الإعارات بنجاح (${result.activeLoansCount} إعارة نشطة).`,
+      });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message || 'تعذر مزامنة الإعارات حالياً.' });
     }
   });
 
@@ -758,6 +793,7 @@ async function startServer() {
   // Circulation: Patron specific loans
   app.get('/api/circulation/patron/:userId', async (req, res) => {
     try {
+      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
       const loans = await db.getPatronLoans(Number(req.params.userId));
       res.json(loans);
     } catch (err: any) {
@@ -797,6 +833,11 @@ async function startServer() {
           });
         }
       }
+      if (req.body?.pledge_accepted !== true) {
+        return res.status(400).json({
+          error: 'يجب الموافقة على تعهد المحافظة على الكتاب لإتمام طلب الاستعارة.'
+        });
+      }
       const result = await db.createBorrowRequest({
         bookId: Number(bookId),
         userId: Number(userId),
@@ -824,6 +865,7 @@ async function startServer() {
   // Borrow Requests: List all for supervisor
   app.get('/api/circulation/requests', async (req, res) => {
     try {
+      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
       const status = req.query.status as string;
       const requests = await db.getBorrowRequests(status);
       res.json(requests);
@@ -835,6 +877,7 @@ async function startServer() {
   // Borrow Requests: List for specific student
   app.get('/api/circulation/requests/my/:userId', async (req, res) => {
     try {
+      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
       const requests = await db.getStudentBorrowRequests(Number(req.params.userId));
       res.json(requests);
     } catch (err: any) {
@@ -845,6 +888,7 @@ async function startServer() {
   // User Saved Books: Get Favorites & Read Later lists for user
   app.get('/api/user/saved-books/:userId', async (req, res) => {
     try {
+      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
       const userId = Number(req.params.userId);
       if (!Number.isInteger(userId) || userId <= 0) {
         return res.status(400).json({ error: 'معرف المستخدم غير صالح' });
@@ -1020,6 +1064,7 @@ async function startServer() {
   // Patrons: List (Strict RBAC: Supervisor hidden from everyone except authenticated admins)
   app.get('/api/patrons', async (req, res) => {
     try {
+      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
       const search = req.query.search as string;
       const caller = getCaller(req);
       const patrons = await db.getPatrons(search, caller.role);
@@ -1087,6 +1132,7 @@ async function startServer() {
         login_enabled,
         is_search_only,
         is_teacher,
+        is_reading_group,
         max_borrow_limit,
         avatar_url,
       } = req.body;
@@ -1102,6 +1148,9 @@ async function startServer() {
       if (status !== undefined) updateData.status = status;
       if (max_borrow_limit !== undefined) updateData.max_borrow_limit = Number(max_borrow_limit);
       if (is_search_only !== undefined) updateData.is_search_only = Boolean(is_search_only);
+      if (is_reading_group !== undefined) {
+        updateData.is_reading_group = Boolean(is_reading_group);
+      }
       if (avatar_url !== undefined) {
         const avatarCheck = sanitizeAvatarInput(avatar_url);
         if (!avatarCheck.valid) {
@@ -1164,6 +1213,52 @@ async function startServer() {
         message: is_search_only
           ? `تم تحديد حساب "${safeUser.full_name}" كـ (حساب خاص بالبحث فقط) بنجاح.`
           : `تم إلغاء وضع البحث فقط لحساب "${safeUser.full_name}" وإعادته لحساب مستعير عادي بنجاح.`
+      });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // Patrons: Toggle Reading Group membership (Authorized for Supervisors & Librarians)
+  app.put('/api/patrons/:id/reading-group', async (req, res) => {
+    try {
+      const authHeader = req.headers['authorization'] as string;
+      const tokenFromHeader =
+        authHeader && authHeader.startsWith('Bearer ')
+          ? authHeader.substring(7)
+          : (req.headers['x-auth-token'] as string);
+      const verifiedToken = verifySecureAuthToken(tokenFromHeader);
+      const liveCaller = verifiedToken ? await db.getUserById(verifiedToken.userId) : null;
+      const effectiveRole = liveCaller ? liveCaller.role : getCaller(req).role;
+      const effectiveCaller = liveCaller
+        ? { id: liveCaller.id, name: liveCaller.full_name || liveCaller.username, role: liveCaller.role }
+        : getCaller(req);
+
+      if (
+        (liveCaller && liveCaller.status === 'suspended') ||
+        (effectiveRole !== 'admin' && effectiveRole !== 'manager' && effectiveRole !== 'librarian')
+      ) {
+        return res.status(403).json({ error: 'غير مصرح: المشرفون وأمناء المكتبة فقط يملكون صلاحية تعيين عضوية مجموعة القراءة.' });
+      }
+
+      const id = Number(req.params.id);
+      if (!Number.isInteger(id) || id <= 0) {
+        return res.status(400).json({ error: 'معرف المستخدم غير صالح' });
+      }
+      const { is_reading_group } = req.body || {};
+      const result = await db.updatePatronReadingGroup(id, Boolean(is_reading_group), effectiveCaller);
+      if (!result.success) {
+        return res.status(400).json({ error: result.error });
+      }
+
+      const { password_hash, ...safeUser } = result.user!;
+      const rgName = await db.getReadingGroupName();
+      res.json({
+        success: true,
+        user: safeUser,
+        message: is_reading_group
+          ? `تمت إضافة "${safeUser.full_name}" إلى ${rgName} بنجاح.`
+          : `تمت إزالة "${safeUser.full_name}" من ${rgName} بنجاح.`,
       });
     } catch (err: any) {
       res.status(500).json({ error: err.message });
@@ -1526,7 +1621,13 @@ async function startServer() {
       const caller = getCaller(req);
       const settings = await db.getSettings();
       if (caller.role !== 'admin') {
-        const { discord_bot_token, discord_webhook_url, ...safeSettings } = settings;
+        const {
+          discord_bot_token,
+          discord_webhook_url,
+          magazines_quotes_allowed_user_ids,
+          magazines_quotes_blocked_user_ids,
+          ...safeSettings
+        } = settings;
         return res.json(safeSettings);
       }
       res.json(settings);
@@ -1611,6 +1712,27 @@ async function startServer() {
             : 'true';
       }
 
+      if ('borrowing_terms_pledge' in payload) {
+        const defaultPledge =
+          'أتعهد أنا المستعير أن أحافظ على الكتاب المعار وسلامته، وأن أعيده للمكتبة قبل انتهاء موعد الاستحقاق.';
+        const cleanPledge = String(payload.borrowing_terms_pledge ?? '')
+          .replace(/[\r\n]+/g, ' ')
+          .replace(/\s+/g, ' ')
+          .trim()
+          .slice(0, 600);
+        payload.borrowing_terms_pledge = cleanPledge || defaultPledge;
+      }
+
+      if ('footer_copyright_text' in payload) {
+        const defaultCopyright = 'جميع الحقوق محفوظة © 2026 مكتبة ثانوية الفيصل';
+        const cleanCopyright = String(payload.footer_copyright_text ?? '')
+          .replace(/[\r\n]+/g, ' ')
+          .replace(/\s+/g, ' ')
+          .trim()
+          .slice(0, 300);
+        payload.footer_copyright_text = cleanCopyright || defaultCopyright;
+      }
+
       if ('magazines_upload_roles' in payload) {
         const rawRoles = Array.isArray(payload.magazines_upload_roles)
           ? payload.magazines_upload_roles
@@ -1623,6 +1745,58 @@ async function startServer() {
           }
         }
         payload.magazines_upload_roles = Array.from(allowedSet).join(',');
+      }
+
+      if ('magazines_quotes_view_roles' in payload) {
+        const rawRoles = Array.isArray(payload.magazines_quotes_view_roles)
+          ? payload.magazines_quotes_view_roles
+          : String(payload.magazines_quotes_view_roles || '').split(',');
+        const viewSet = new Set<string>(['admin']);
+        for (const r of rawRoles) {
+          const cleaned = String(r).trim();
+          if (cleaned === 'manager' || cleaned === 'librarian') {
+            viewSet.add(cleaned);
+          }
+        }
+        payload.magazines_quotes_view_roles = Array.from(viewSet).join(',');
+      }
+
+      if ('magazines_quotes_student_visibility' in payload) {
+        const cleanedVis = String(payload.magazines_quotes_student_visibility || '').trim();
+        payload.magazines_quotes_student_visibility =
+          cleanedVis === 'none' || cleanedVis === 'all' ? cleanedVis : 'reading_group';
+      }
+
+      if ('reading_group_name' in payload) {
+        const cleanedRgName = String(payload.reading_group_name || '').trim().slice(0, 60);
+        payload.reading_group_name = cleanedRgName || 'مجموعة القراءة';
+      }
+
+      const sanitizeNumericIdListInput = (raw: unknown): number[] => {
+        let arr: any[] = [];
+        if (Array.isArray(raw)) {
+          arr = raw;
+        } else if (typeof raw === 'string' && raw.trim()) {
+          try {
+            const parsed = JSON.parse(raw);
+            arr = Array.isArray(parsed) ? parsed : raw.split(',');
+          } catch {
+            arr = raw.split(',');
+          }
+        }
+        return Array.from(
+          new Set(arr.map((v) => Number(v)).filter((n) => Number.isInteger(n) && n > 0))
+        ).slice(0, 1000);
+      };
+
+      if ('magazines_quotes_allowed_user_ids' in payload) {
+        const cleanAllowed = sanitizeNumericIdListInput(payload.magazines_quotes_allowed_user_ids);
+        payload.magazines_quotes_allowed_user_ids = JSON.stringify(cleanAllowed);
+      }
+
+      if ('magazines_quotes_blocked_user_ids' in payload) {
+        const cleanBlocked = sanitizeNumericIdListInput(payload.magazines_quotes_blocked_user_ids);
+        payload.magazines_quotes_blocked_user_ids = JSON.stringify(cleanBlocked);
       }
 
       delete payload.discord_daily_backup_last_date;
@@ -2159,7 +2333,16 @@ async function startServer() {
         return res.status(404).json({ error: 'المستخدم غير موجود' });
       }
       const { password_hash, ...safeUser } = user;
-      res.json({ success: true, user: safeUser });
+      const canViewTab = await db.canUserAccessQuotesTab(user);
+      const canViewFeed = await db.canUserViewApprovedQuotes(user);
+      res.json({
+        success: true,
+        user: safeUser,
+        quotesAccess: {
+          canViewTab,
+          canViewFeed,
+        },
+      });
     } catch (err: any) {
       res.status(500).json({ error: err.message });
     }
@@ -2435,7 +2618,7 @@ async function startServer() {
       return {
         ok: false as const,
         status: 403,
-        error: 'عذراً، رتبتك الحالية غير مخولة برفع أو تعديل إصدارات مجلة الفيصل حسب إعدادات المشرف العام.',
+        error: 'عذراً، رتبتك الحالية غير مخولة برفع أو تعديل إصدارات مجلة الفيصل.',
       };
     }
     return {
@@ -2520,6 +2703,34 @@ async function startServer() {
     return true;
   };
 
+  const verifyQuotesStaffPermission = async (req: express.Request) => {
+    const authHeader = req.headers['authorization'] as string;
+    const tokenFromHeader =
+      authHeader && authHeader.startsWith('Bearer ')
+        ? authHeader.substring(7)
+        : (req.headers['x-auth-token'] as string);
+    const verifiedToken = verifySecureAuthToken(tokenFromHeader);
+    if (!verifiedToken) {
+      return { ok: false as const, status: 401, error: 'يرجى تسجيل الدخول بحساب إداري مفوض لعرض الاقتباسات' };
+    }
+    const liveUser = await db.getUserById(verifiedToken.userId);
+    if (!liveUser || liveUser.status === 'suspended') {
+      return { ok: false as const, status: 403, error: 'الحساب غير نشط أو غير مصرح له' };
+    }
+    const allowed = await db.canUserAccessQuotesTab(liveUser);
+    if (!allowed) {
+      return {
+        ok: false as const,
+        status: 403,
+        error: 'عذراً، الاقتباسات محجوبة عن حسابك أو غير مصرح لك بعرضها حالياً.',
+      };
+    }
+    return {
+      ok: true as const,
+      user: liveUser,
+    };
+  };
+
   // List quotes submitted by the currently authenticated user ONLY
   app.get('/api/magazines/quotes/my', async (req, res) => {
     try {
@@ -2544,19 +2755,66 @@ async function startServer() {
     }
   });
 
-  // List Magazine Quotes (Strictly management / supervisors ONLY — never exposed publicly)
+  // List approved quotes ONLY for users permitted by Super Admin (e.g. Reading Group or allowed individuals)
+  app.get('/api/magazines/quotes/feed', async (req, res) => {
+    try {
+      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+      const authHeader = req.headers['authorization'] as string;
+      const tokenFromHeader =
+        authHeader && authHeader.startsWith('Bearer ')
+          ? authHeader.substring(7)
+          : (req.headers['x-auth-token'] as string);
+      const verifiedToken = verifySecureAuthToken(tokenFromHeader);
+      if (!verifiedToken) {
+        return res.json({ allowed: false, quotes: [] });
+      }
+      const liveUser = await db.getUserById(verifiedToken.userId);
+      if (!liveUser || liveUser.status === 'suspended') {
+        return res.json({ allowed: false, quotes: [] });
+      }
+      const allowed = await db.canUserViewApprovedQuotes(liveUser);
+      if (!allowed) {
+        return res.json({ allowed: false, quotes: [] });
+      }
+      const allPatrons = await db.getPatrons(undefined, 'admin');
+      const readingGroupUserIds = new Set(
+        allPatrons.filter((p) => Boolean(p.is_reading_group)).map((p) => Number(p.id))
+      );
+      const approvedQuotes = await db.getMagazineQuotes({ includeHidden: false });
+      return res.json({
+        allowed: true,
+        quotes: approvedQuotes.map((q) => ({
+          ...q,
+          submitter_is_reading_group: q.submitted_by_user_id ? readingGroupUserIds.has(Number(q.submitted_by_user_id)) : false,
+        })),
+      });
+    } catch (err: any) {
+      res.status(500).json({ allowed: false, quotes: [], error: err.message || 'تعذر جلب الاقتباسات' });
+    }
+  });
+
+  // List Magazine Quotes (Strictly permitted supervisors & admin ONLY — governed by Super Admin visibility rules)
   app.get('/api/magazines/quotes', async (req, res) => {
     try {
       res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
-      const perm = await verifyMagazineStaffPermission(req);
+      const perm = await verifyQuotesStaffPermission(req);
       if (!perm.ok) {
         return res.status(perm.status).json({ error: perm.error, quotes: [] });
       }
       const quotesEnabled = await db.isMagazineQuotesEnabled();
       const managerToggleVisible = await db.isMagazineQuotesManagerToggleVisible();
-      const quotes = await db.getMagazineQuotes({ includeHidden: true });
+      const [quotes, allPatrons] = await Promise.all([
+        db.getMagazineQuotes({ includeHidden: true }),
+        db.getPatrons(undefined, 'admin'),
+      ]);
+      const readingGroupUserIds = new Set(
+        allPatrons.filter((p) => Boolean(p.is_reading_group)).map((p) => Number(p.id))
+      );
       return res.json({
-        quotes,
+        quotes: quotes.map((q) => ({
+          ...q,
+          submitter_is_reading_group: q.submitted_by_user_id ? readingGroupUserIds.has(Number(q.submitted_by_user_id)) : false,
+        })),
         quotesEnabled,
         managerToggleVisible,
         isSuperAdmin: perm.user.role === 'admin',
@@ -2695,10 +2953,10 @@ async function startServer() {
     }
   });
 
-  // Toggle quote submission feature ON/OFF (Admin always; Manager/Librarian ONLY when visible by Super Admin)
+  // Toggle quote submission feature ON/OFF (Admin always; permitted staff ONLY when visible by Super Admin)
   app.put('/api/magazines/quotes/toggle', async (req, res) => {
     try {
-      const perm = await verifyMagazineStaffPermission(req);
+      const perm = await verifyQuotesStaffPermission(req);
       if (!perm.ok) {
         return res.status(perm.status).json({ error: perm.error });
       }
@@ -2706,7 +2964,7 @@ async function startServer() {
       const managerVisible = await db.isMagazineQuotesManagerToggleVisible();
       if (perm.user.role !== 'admin' && !managerVisible) {
         return res.status(403).json({
-          error: 'خيار تفعيل أو تعطيل ميزة تسجيل الاقتباسات مخفي عن المسؤول حالياً من قِبل المشرف العام.',
+          error: 'خيار تفعيل أو تعطيل ميزة تسجيل الاقتباسات مخفي حالياً.',
         });
       }
 
@@ -2751,7 +3009,7 @@ async function startServer() {
   // Moderate Magazine Quote status (approved / hidden)
   app.put('/api/magazines/quotes/:id', async (req, res) => {
     try {
-      const perm = await verifyMagazineStaffPermission(req);
+      const perm = await verifyQuotesStaffPermission(req);
       if (!perm.ok) {
         return res.status(perm.status).json({ error: perm.error });
       }
@@ -2785,7 +3043,7 @@ async function startServer() {
   // Delete Magazine Quote
   app.delete('/api/magazines/quotes/:id', async (req, res) => {
     try {
-      const perm = await verifyMagazineStaffPermission(req);
+      const perm = await verifyQuotesStaffPermission(req);
       if (!perm.ok) {
         return res.status(perm.status).json({ error: perm.error });
       }

@@ -24,6 +24,7 @@ export interface DBUser {
   login_enabled?: boolean;
   is_search_only?: boolean;
   is_teacher?: boolean;
+  is_reading_group?: boolean;
   avatar_url?: string;
   created_at: string;
 }
@@ -110,6 +111,10 @@ export interface DBBorrowRequest {
   reject_reason?: string;
   processed_by?: string;
   processed_at?: string;
+  loan_id?: number;
+  loan_status?: DBBorrowRecord['status'];
+  loan_return_date?: string | null;
+  completed_at?: string;
 }
 
 export type DBLogActionType =
@@ -315,6 +320,13 @@ class DatabaseManager {
     magazines_quotes_enabled: 'true',
     magazines_quotes_manager_toggle_visible: 'true',
     magazines_quotes_require_auth: 'true',
+    magazines_quotes_view_roles: 'admin,manager',
+    magazines_quotes_student_visibility: 'reading_group',
+    magazines_quotes_allowed_user_ids: '[]',
+    magazines_quotes_blocked_user_ids: '[]',
+    reading_group_name: 'مجموعة القراءة',
+    borrowing_terms_pledge: 'أتعهد أنا المستعير أن أحافظ على الكتاب المعار وسلامته، وأن أعيده للمكتبة قبل انتهاء موعد الاستحقاق.',
+    footer_copyright_text: 'جميع الحقوق محفوظة © 2026 مكتبة ثانوية الفيصل',
     footer_creator_ar: '',
     footer_creator_en: ''
   };
@@ -485,6 +497,7 @@ class DatabaseManager {
       ...row,
       is_teacher: isTeacher,
       is_search_only: isSearchOnly,
+      is_reading_group: Boolean(row?.is_reading_group),
       login_enabled: loginEnabled,
       grade_section: cleanGrade,
       avatar_url: typeof row?.avatar_url === 'string' ? row.avatar_url : '',
@@ -805,6 +818,9 @@ class DatabaseManager {
           await this.pool.query("ALTER TABLE users ADD COLUMN is_teacher TINYINT(1) NOT NULL DEFAULT 0");
         } catch (_) {}
         try {
+          await this.pool.query("ALTER TABLE users ADD COLUMN is_reading_group TINYINT(1) NOT NULL DEFAULT 0");
+        } catch (_) {}
+        try {
           await this.pool.query("ALTER TABLE users ADD COLUMN avatar_url MEDIUMTEXT NULL");
         } catch (_) {}
       }
@@ -1029,14 +1045,15 @@ class DatabaseManager {
     const cleanGradeSection = isTeacher ? '' : (data.grade_section || '');
     const loginEnabledVal = data.login_enabled !== undefined ? Boolean(data.login_enabled) : true;
     const isSearchOnlyVal = data.is_search_only !== undefined ? Boolean(data.is_search_only) : false;
+    const isReadingGroupVal = data.is_reading_group !== undefined ? Boolean(data.is_reading_group) : false;
 
     const cleanAvatarUrl = typeof data.avatar_url === 'string' ? data.avatar_url.trim() : '';
 
     let createdUser: DBUser;
     if (this.dbType === 'mysql' && this.pool) {
       const [res]: any = await this.pool.query(
-        `INSERT INTO users (username, password_hash, full_name, role, student_id, grade_section, phone, email, barcode, max_borrow_limit, status, login_enabled, is_search_only, is_teacher, avatar_url)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO users (username, password_hash, full_name, role, student_id, grade_section, phone, email, barcode, max_borrow_limit, status, login_enabled, is_search_only, is_teacher, is_reading_group, avatar_url)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           data.username,
           data.password_hash,
@@ -1052,6 +1069,7 @@ class DatabaseManager {
           loginEnabledVal ? 1 : 0,
           isSearchOnlyVal ? 1 : 0,
           isTeacher ? 1 : 0,
+          isReadingGroupVal ? 1 : 0,
           cleanAvatarUrl || null
         ]
       );
@@ -1074,6 +1092,7 @@ class DatabaseManager {
         login_enabled: loginEnabledVal,
         is_search_only: isSearchOnlyVal,
         is_teacher: isTeacher,
+        is_reading_group: isReadingGroupVal,
         avatar_url: cleanAvatarUrl || '',
         created_at: createdAt
       };
@@ -1287,6 +1306,9 @@ class DatabaseManager {
     if (data.is_search_only !== undefined && Boolean(data.is_search_only) !== Boolean(existing.is_search_only)) {
       changedFields.push(data.is_search_only ? 'تعيين كحساب بحث فقط' : 'إلغاء وضع البحث فقط');
     }
+    if (data.is_reading_group !== undefined && Boolean(data.is_reading_group) !== Boolean(existing.is_reading_group)) {
+      changedFields.push(data.is_reading_group ? 'إضافة إلى مجموعة القراءة' : 'إزالة من مجموعة القراءة');
+    }
 
     let updatedUser: DBUser | undefined;
     if (this.dbType === 'mysql' && this.pool) {
@@ -1309,6 +1331,7 @@ class DatabaseManager {
       if (data.max_borrow_limit !== undefined) { updates.push('max_borrow_limit = ?'); params.push(data.max_borrow_limit); }
       if (data.login_enabled !== undefined) { updates.push('login_enabled = ?'); params.push(data.login_enabled ? 1 : 0); }
       if (data.is_search_only !== undefined) { updates.push('is_search_only = ?'); params.push(data.is_search_only ? 1 : 0); }
+      if (data.is_reading_group !== undefined) { updates.push('is_reading_group = ?'); params.push(data.is_reading_group ? 1 : 0); }
       if (data.avatar_url !== undefined) { updates.push('avatar_url = ?'); params.push(data.avatar_url ? String(data.avatar_url).trim() : null); }
       updates.push('is_teacher = ?');
       params.push(nextIsTeacher ? 1 : 0);
@@ -1342,6 +1365,7 @@ class DatabaseManager {
       if (data.max_borrow_limit !== undefined) user.max_borrow_limit = data.max_borrow_limit;
       if (data.login_enabled !== undefined) user.login_enabled = data.login_enabled;
       if (data.is_search_only !== undefined) user.is_search_only = Boolean(data.is_search_only);
+      if (data.is_reading_group !== undefined) user.is_reading_group = Boolean(data.is_reading_group);
       if (data.avatar_url !== undefined) user.avatar_url = data.avatar_url ? String(data.avatar_url).trim() : '';
 
       this.saveLocalStore();
@@ -1495,6 +1519,73 @@ class DatabaseManager {
         borrower_id: patron.student_id,
         summary: summaryMsg,
         extra: { is_search_only: updatedVal }
+      }
+    }).catch(() => {});
+
+    const updatedUser = await this.getUserById(id);
+    return { success: true, user: updatedUser || undefined };
+  }
+
+  async updatePatronReadingGroup(
+    id: number,
+    isReadingGroup: boolean,
+    callerInfo?: { name?: string; role?: any; id?: number }
+  ): Promise<{ success: boolean; user?: DBUser; error?: string }> {
+    await this.init();
+    if (callerInfo?.role !== 'admin' && callerInfo?.role !== 'manager' && callerInfo?.role !== 'librarian') {
+      return { success: false, error: 'غير مصرح: المشرفون وأمناء المكتبة فقط يملكون صلاحية تعيين أو إزالة عضوية مجموعة القراءة.' };
+    }
+    const patron = await this.getUserById(id);
+    if (!patron) return { success: false, error: 'المستخدم غير موجود' };
+    if (patron.is_search_only || patron.role === 'search_only') {
+      return { success: false, error: 'لا يمكن إضافة حساب بحث آلي إلى مجموعة القراءة.' };
+    }
+
+    if (callerInfo?.role === 'librarian' && (patron.role === 'admin' || patron.role === 'manager')) {
+      return { success: false, error: 'غير مصرح: لا يملك موظف الإعارة صلاحية تعديل عضوية مجموعة القراءة لحساب المسؤول أو المشرف.' };
+    }
+
+    const updatedVal = Boolean(isReadingGroup);
+    if (this.dbType === 'mysql' && this.pool) {
+      try {
+        await this.pool.query('UPDATE users SET is_reading_group = ? WHERE id = ?', [updatedVal ? 1 : 0, id]);
+      } catch (err: any) {
+        try {
+          await this.pool.query('ALTER TABLE users ADD COLUMN is_reading_group TINYINT(1) NOT NULL DEFAULT 0');
+          await this.pool.query('UPDATE users SET is_reading_group = ? WHERE id = ?', [updatedVal ? 1 : 0, id]);
+        } catch (retryErr: any) {
+          return {
+            success: false,
+            error: retryErr?.message || err?.message || 'تعذر حفظ حالة مجموعة القراءة في قاعدة البيانات.',
+          };
+        }
+      }
+    }
+
+    const localU = this.localUsers.find((u) => u.id === id);
+    if (localU) {
+      localU.is_reading_group = updatedVal;
+      this.saveLocalStore();
+    }
+
+    const rgName = await this.getReadingGroupName();
+    const summaryMsg = updatedVal
+      ? `تم تعيين "${patron.full_name}" ضمن أعضاء (${rgName}) بواسطة (${callerInfo?.name || 'الإدارة'}).`
+      : `تمت إزالة "${patron.full_name}" من (${rgName}) بواسطة (${callerInfo?.name || 'الإدارة'}).`;
+
+    this.addLog({
+      action_type: 'user_updated',
+      actor_id: callerInfo?.id,
+      actor_name: callerInfo?.name || (callerInfo?.role === 'admin' ? 'المشرف العام' : 'مسؤول المكتبة'),
+      actor_role: callerInfo?.role || 'manager',
+      target_type: 'user',
+      target_id: id,
+      target_title: patron.full_name,
+      details: {
+        borrower_name: patron.full_name,
+        borrower_id: patron.student_id,
+        summary: summaryMsg,
+        extra: { is_reading_group: updatedVal }
       }
     }).catch(() => {});
 
@@ -2683,6 +2774,18 @@ class DatabaseManager {
       await this.pool.query('UPDATE borrow_records SET status = "returned", return_date = ? WHERE id = ?', [returnDateStr, dbLoan.id]);
       await this.pool.query('UPDATE books SET available_copies = available_copies + 1 WHERE id = ?', [dbLoan.book_id]);
 
+      const localMirror = this.localLoans.find((l) => l.id === dbLoan.id);
+      if (localMirror) {
+        localMirror.status = 'returned';
+        localMirror.return_date = returnDateStr;
+      }
+      await this.reconcileApprovedRequestsWithLoans({
+        id: dbLoan.id,
+        user_id: dbLoan.user_id,
+        book_id: dbLoan.book_id,
+        return_date: returnDateStr,
+      });
+
       this.addLog({
         action_type: 'book_returned',
         actor_id: callerId,
@@ -2719,6 +2822,12 @@ class DatabaseManager {
       book.available_copies = Math.min(book.total_copies, book.available_copies + 1);
     }
     this.saveLocalStore();
+    await this.reconcileApprovedRequestsWithLoans({
+      id: loan.id,
+      user_id: loan.user_id,
+      book_id: loan.book_id,
+      return_date: returnDateStr,
+    });
 
     this.addLog({
       action_type: 'book_returned',
@@ -2888,6 +2997,7 @@ class DatabaseManager {
 
   async getPatronLoans(userId: number): Promise<DBBorrowRecord[]> {
     await this.init();
+    const todayStr = new Date().toISOString().split('T')[0];
     if (this.dbType === 'mysql' && this.pool) {
       const [rows] = await this.pool.query<any[]>(
         `SELECT br.*, 
@@ -2903,8 +3013,15 @@ class DatabaseManager {
       );
       return rows.map((r) => {
         const userIsTeacher = r.user_role === 'teacher' || Boolean(r.user_is_teacher);
+        const isReturned = r.status === 'returned';
+        const effectiveStatus: DBBorrowRecord['status'] = isReturned
+          ? 'returned'
+          : (r.status === 'active' || r.status === 'renewed') && r.due_date < todayStr
+          ? 'overdue'
+          : r.status;
         return {
           ...r,
+          status: effectiveStatus,
           user_is_teacher: userIsTeacher,
           user_grade: userIsTeacher || r.user_role !== 'student' ? '' : (r.user_grade || ''),
         };
@@ -2915,12 +3032,22 @@ class DatabaseManager {
     const userIsTeacher = this.isTeacherAccount(user);
     return this.localLoans
       .filter((l) => l.user_id === userId)
-      .map((l) => ({
-        ...l,
-        user_role: userRole || l.user_role,
-        user_is_teacher: userIsTeacher || Boolean(l.user_is_teacher),
-        user_grade: userIsTeacher || (userRole && userRole !== 'student') ? '' : (user?.grade_section ?? l.user_grade ?? ''),
-      }));
+      .sort((a, b) => b.id - a.id)
+      .map((l) => {
+        const isReturned = l.status === 'returned';
+        const effectiveStatus: DBBorrowRecord['status'] = isReturned
+          ? 'returned'
+          : (l.status === 'active' || l.status === 'renewed') && l.due_date < todayStr
+          ? 'overdue'
+          : l.status;
+        return {
+          ...l,
+          status: effectiveStatus,
+          user_role: userRole || l.user_role,
+          user_is_teacher: userIsTeacher || Boolean(l.user_is_teacher),
+          user_grade: userIsTeacher || (userRole && userRole !== 'student') ? '' : (user?.grade_section ?? l.user_grade ?? ''),
+        };
+      });
   }
 
   async getAllLoansHistory(limit = 100): Promise<DBBorrowRecord[]> {
@@ -3289,6 +3416,100 @@ class DatabaseManager {
     };
   }
 
+  async syncCirculationAndLoans(callerInfo?: {
+    name?: string;
+    role?: any;
+    id?: number;
+  }): Promise<{
+    success: boolean;
+    overdueUpdated: number;
+    repairedCopies: number;
+    activeLoansCount: number;
+    pendingRequestsCount: number;
+    syncedAt: string;
+  }> {
+    await this.init();
+    const todayStr = new Date().toISOString().split('T')[0];
+    let overdueUpdated = 0;
+    let repairedCopies = 0;
+
+    if (this.dbType === 'mysql' && this.pool) {
+      const [overdueRes]: any = await this.pool.query(
+        "UPDATE borrow_records SET status = 'overdue' WHERE status IN ('active', 'renewed') AND due_date < ?",
+        [todayStr]
+      );
+      overdueUpdated = Number(overdueRes?.affectedRows || 0);
+    } else {
+      for (const loan of this.localLoans) {
+        if ((loan.status === 'active' || loan.status === 'renewed') && loan.due_date < todayStr) {
+          loan.status = 'overdue';
+          overdueUpdated++;
+        }
+      }
+    }
+
+    const activeLoans = await this.getActiveLoans();
+    const activeCountByBook = new Map<number, number>();
+    for (const loan of activeLoans) {
+      const bId = Number(loan.book_id);
+      activeCountByBook.set(bId, (activeCountByBook.get(bId) || 0) + 1);
+    }
+
+    const booksList = this.dbType === 'mysql' ? await this.getBooks() : this.localBooks;
+    for (const book of booksList) {
+      const totalCopies = Math.max(1, Number(book.total_copies) || 1);
+      const activeCount = activeCountByBook.get(Number(book.id)) || 0;
+      const expectedAvailable = Math.max(0, totalCopies - activeCount);
+      if (Number(book.available_copies) !== expectedAvailable) {
+        if (this.dbType === 'mysql' && this.pool) {
+          await this.pool.query('UPDATE books SET available_copies = ? WHERE id = ?', [expectedAvailable, book.id]);
+        } else {
+          book.available_copies = expectedAvailable;
+        }
+        repairedCopies++;
+      }
+    }
+
+    if (this.dbType !== 'mysql') {
+      this.saveLocalStore();
+    }
+
+    await this.reconcileApprovedRequestsWithLoans();
+    const allRequests = await this.getBorrowRequests();
+    const pendingRequestsCount = allRequests.filter((r) => r.status === 'pending').length;
+    const syncedAt = new Date().toISOString();
+    const actorName = callerInfo?.name || 'مسؤول المكتبة';
+    const actorRole = callerInfo?.role && callerInfo.role !== 'system' ? callerInfo.role : 'librarian';
+
+    this.addLog({
+      action_type: 'catalog_recalculated',
+      actor_id: callerInfo?.id,
+      actor_name: actorName,
+      actor_role: actorRole,
+      target_type: 'circulation',
+      target_title: 'مزامنة الإعارات',
+      details: {
+        summary: `تمت مزامنة الإعارات والنسخ بواسطة (${actorName}): ${activeLoans.length} إعارة نشطة، تحديث ${overdueUpdated} متأخرة، وتصحيح ${repairedCopies} رصيد نسخ.`,
+        extra: {
+          overdueUpdated,
+          repairedCopies,
+          activeLoansCount: activeLoans.length,
+          pendingRequestsCount,
+          syncedAt,
+        },
+      },
+    }).catch(() => {});
+
+    return {
+      success: true,
+      overdueUpdated,
+      repairedCopies,
+      activeLoansCount: activeLoans.length,
+      pendingRequestsCount,
+      syncedAt,
+    };
+  }
+
   // --- Dashboard Statistics ---
   async getDashboardStats() {
     await this.init();
@@ -3480,8 +3701,116 @@ class DatabaseManager {
     return { success: true, request: newReq };
   }
 
+  private async getAllRawLoansForReconcile(): Promise<Array<{ id: number; user_id: number; book_id: number; status: string; return_date?: string | null }>> {
+    if (this.dbType === 'mysql' && this.pool) {
+      const [rows] = await this.pool.query<any[]>(
+        'SELECT id, user_id, book_id, status, return_date FROM borrow_records ORDER BY id DESC'
+      );
+      return rows || [];
+    }
+    return this.localLoans;
+  }
+
+  private async reconcileApprovedRequestsWithLoans(specificLoan?: {
+    id?: number;
+    user_id: number;
+    book_id: number;
+    return_date?: string | null;
+  }): Promise<void> {
+    if (this.localRequests.length === 0) return;
+    let changed = false;
+
+    if (specificLoan?.id) {
+      for (const req of this.localRequests) {
+        if (req.status === 'approved' && req.loan_id === specificLoan.id) {
+          req.status = 'completed';
+          req.completed_at = specificLoan.return_date || new Date().toISOString();
+          changed = true;
+        }
+      }
+    }
+
+    const approvedReqs = this.localRequests.filter((r) => r.status === 'approved');
+    if (approvedReqs.length === 0) {
+      if (changed) this.saveLocalStore();
+      return;
+    }
+
+    const loans = await this.getAllRawLoansForReconcile();
+    const loansById = new Map<number, { id: number; user_id: number; book_id: number; status: string; return_date?: string | null }>();
+    for (const l of loans) {
+      loansById.set(Number(l.id), l);
+    }
+
+    const claimedLoanIds = new Set<number>();
+    for (const req of this.localRequests) {
+      if (req.loan_id) {
+        claimedLoanIds.add(Number(req.loan_id));
+      }
+    }
+
+    // 1. Complete any approved request whose linked loan is already returned
+    for (const req of approvedReqs) {
+      if (req.loan_id) {
+        const linked = loansById.get(Number(req.loan_id));
+        if (linked && linked.status === 'returned') {
+          req.status = 'completed';
+          req.completed_at = req.completed_at || linked.return_date || new Date().toISOString();
+          changed = true;
+        }
+      }
+    }
+
+    // 2. Reconcile legacy approved requests (without loan_id) per (user_id, book_id)
+    const legacyGroups = new Map<string, DBBorrowRequest[]>();
+    for (const req of this.localRequests) {
+      if (req.status === 'approved' && !req.loan_id) {
+        const key = `${req.user_id}:${req.book_id}`;
+        const list = legacyGroups.get(key) || [];
+        list.push(req);
+        legacyGroups.set(key, list);
+      }
+    }
+
+    for (const [, reqs] of legacyGroups.entries()) {
+      const first = reqs[0];
+      const matchingLoans = loans.filter(
+        (l) => Number(l.user_id) === Number(first.user_id) && Number(l.book_id) === Number(first.book_id) && !claimedLoanIds.has(Number(l.id))
+      );
+      const activeLoans = matchingLoans.filter((l) => l.status === 'active' || l.status === 'renewed' || l.status === 'overdue');
+      const returnedLoans = matchingLoans
+        .filter((l) => l.status === 'returned')
+        .sort((a, b) => Number(a.id) - Number(b.id));
+
+      if (returnedLoans.length === 0) continue;
+
+      const sortedReqs = [...reqs].sort((a, b) => Number(a.id) - Number(b.id));
+      const keepActiveCount = Math.min(sortedReqs.length, activeLoans.length);
+      const reqsToCompleteCount = sortedReqs.length - keepActiveCount;
+
+      for (let i = 0; i < reqsToCompleteCount && i < returnedLoans.length; i++) {
+        const reqToComplete = sortedReqs[i];
+        const matchedReturned = returnedLoans[i];
+        reqToComplete.status = 'completed';
+        reqToComplete.loan_id = Number(matchedReturned.id);
+        reqToComplete.completed_at = reqToComplete.completed_at || matchedReturned.return_date || new Date().toISOString();
+        claimedLoanIds.add(Number(matchedReturned.id));
+        changed = true;
+      }
+    }
+
+    if (changed) {
+      this.saveLocalStore();
+    }
+  }
+
   async getBorrowRequests(status?: string): Promise<DBBorrowRequest[]> {
     await this.init();
+    await this.reconcileApprovedRequestsWithLoans();
+    const loans = await this.getAllRawLoansForReconcile();
+    const loansById = new Map<number, { id: number; user_id: number; book_id: number; status: string; return_date?: string | null }>();
+    for (const l of loans) loansById.set(Number(l.id), l);
+
     let list = this.localRequests;
     if (status && status !== 'all') {
       list = this.localRequests.filter((r) => r.status === status);
@@ -3491,8 +3820,13 @@ class DatabaseManager {
       const user = this.localUsers.find((u) => u.id === r.user_id);
       const userRole = user?.role || r.user_role;
       const userIsTeacher = userRole === 'teacher' || Boolean(user?.is_teacher ?? r.user_is_teacher);
+      const linkedLoan = r.loan_id
+        ? loansById.get(Number(r.loan_id))
+        : loans.find((l) => Number(l.user_id) === Number(r.user_id) && Number(l.book_id) === Number(r.book_id));
       return {
         ...r,
+        loan_status: (linkedLoan?.status as DBBorrowRecord['status']) || undefined,
+        loan_return_date: linkedLoan?.return_date ?? null,
         user_role: userRole,
         user_is_teacher: userIsTeacher,
         user_grade: userIsTeacher || (userRole && userRole !== 'student') ? '' : (user?.grade_section ?? r.user_grade ?? ''),
@@ -3505,6 +3839,11 @@ class DatabaseManager {
 
   async getStudentBorrowRequests(userId: number): Promise<DBBorrowRequest[]> {
     await this.init();
+    await this.reconcileApprovedRequestsWithLoans();
+    const userLoans = await this.getPatronLoans(userId);
+    const loansById = new Map<number, DBBorrowRecord>();
+    for (const l of userLoans) loansById.set(Number(l.id), l);
+
     const user = this.localUsers.find((u) => u.id === userId);
     const userRole = user?.role;
     const userIsTeacher = this.isTeacherAccount(user);
@@ -3512,8 +3851,13 @@ class DatabaseManager {
       .filter((r) => r.user_id === userId)
       .map((r) => {
         const book = this.localBooks.find((b) => b.id === r.book_id || b.barcode === r.book_barcode);
+        const linkedLoan = r.loan_id
+          ? loansById.get(Number(r.loan_id))
+          : userLoans.find((l) => Number(l.book_id) === Number(r.book_id));
         return {
           ...r,
+          loan_status: linkedLoan?.status,
+          loan_return_date: linkedLoan?.return_date ?? null,
           user_role: userRole || r.user_role,
           user_is_teacher: userIsTeacher || Boolean(r.user_is_teacher),
           user_grade: userIsTeacher || (userRole && userRole !== 'student') ? '' : (user?.grade_section ?? r.user_grade ?? ''),
@@ -3572,6 +3916,7 @@ class DatabaseManager {
     }
 
     req.status = 'approved';
+    req.loan_id = loanResult.record?.id;
     req.processed_by = processedBy;
     req.processed_at = new Date().toISOString();
     this.saveLocalStore();
@@ -3805,11 +4150,17 @@ class DatabaseManager {
       max_books_per_student: 'الحد الأقصى للكتب المستعارة',
       max_renewals: 'الحد الأقصى للتجديد',
       fine_per_day: 'غرامة التأخير اليومية',
+      borrowing_terms_pledge: 'نص تعهد المستعير بالمحافظة على الكتاب',
       magazines_enabled: 'تفعيل/تعطيل مجلة الفيصل',
       magazines_upload_roles: 'رتب رفع مجلة الفيصل',
       magazines_quotes_enabled: 'تفعيل/تعطيل ميزة تسجيل اقتباس لمجلة الفيصل',
       magazines_quotes_manager_toggle_visible: 'إظهار خيار تفعيل/تعطيل الاقتباسات للمسؤول',
       magazines_quotes_require_auth: 'اشتراط حساب مسجل لإرسال اقتباسات المجلة',
+      magazines_quotes_view_roles: 'رتب المشرفين المصرح لها برؤية الاقتباسات',
+      magazines_quotes_student_visibility: 'نطاق إظهار الاقتباسات للطلبة ومجموعة القراءة',
+      magazines_quotes_allowed_user_ids: 'الحسابات المصرح لها برؤية الاقتباسات استثنائياً',
+      magazines_quotes_blocked_user_ids: 'الحسابات المحجوبة عن رؤية الاقتباسات',
+      reading_group_name: 'اسم مجموعة القراءة المخصص',
       site_typography_config: 'إعدادات الخطوط (بما فيها خط عنوان المكتبة)',
       site_theme_config: 'ألوان وهوية الموقع',
       portal_allow_card_print: 'طباعة بطاقة المكتبة',
@@ -3844,6 +4195,7 @@ class DatabaseManager {
       discord_bot_token: 'توكن بوت ديسكورد',
       discord_guild_id: 'معرف سيرفر ديسكورد',
       discord_send_logs: 'إرسال السجلات إلى ديسكورد',
+      footer_copyright_text: 'نص حقوق النشر والتذييل أسفل الموقع',
       footer_creator_ar: 'اسم المنشئ في التذييل (عربي)',
       footer_creator_en: 'اسم المنشئ في التذييل (إنجليزي)',
     };
@@ -4520,6 +4872,86 @@ class DatabaseManager {
   async isMagazineQuotesAuthRequired(): Promise<boolean> {
     const settings = await this.getSettings();
     return String(settings.magazines_quotes_require_auth ?? 'true') !== 'false';
+  }
+
+  private parseNumericIdList(raw: unknown): number[] {
+    if (Array.isArray(raw)) {
+      return Array.from(new Set(raw.map((v) => Number(v)).filter((n) => Number.isInteger(n) && n > 0)));
+    }
+    if (typeof raw !== 'string' || !raw.trim()) return [];
+    try {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        return Array.from(new Set(parsed.map((v) => Number(v)).filter((n) => Number.isInteger(n) && n > 0)));
+      }
+    } catch {
+      return Array.from(
+        new Set(
+          raw
+            .split(',')
+            .map((v) => Number(v.trim()))
+            .filter((n) => Number.isInteger(n) && n > 0)
+        )
+      );
+    }
+    return [];
+  }
+
+  async getReadingGroupName(): Promise<string> {
+    const settings = await this.getSettings();
+    return String(settings.reading_group_name || '').trim() || 'مجموعة القراءة';
+  }
+
+  async getMagazineQuotesVisibilityPolicy(): Promise<{
+    staffRoles: string[];
+    studentVisibility: 'none' | 'reading_group' | 'all';
+    allowedUserIds: number[];
+    blockedUserIds: number[];
+  }> {
+    const settings = await this.getSettings();
+    const rawRoles = String(settings.magazines_quotes_view_roles ?? settings.magazines_upload_roles ?? 'admin,manager');
+    const parsedRoles = rawRoles
+      .split(',')
+      .map((r) => r.trim())
+      .filter((r) => r === 'admin' || r === 'manager' || r === 'librarian');
+    if (!parsedRoles.includes('admin')) {
+      parsedRoles.unshift('admin');
+    }
+
+    const rawVis = String(settings.magazines_quotes_student_visibility ?? 'reading_group').trim();
+    const studentVisibility: 'none' | 'reading_group' | 'all' =
+      rawVis === 'none' || rawVis === 'all' ? rawVis : 'reading_group';
+
+    return {
+      staffRoles: Array.from(new Set(parsedRoles)),
+      studentVisibility,
+      allowedUserIds: this.parseNumericIdList(settings.magazines_quotes_allowed_user_ids),
+      blockedUserIds: this.parseNumericIdList(settings.magazines_quotes_blocked_user_ids),
+    };
+  }
+
+  async canUserAccessQuotesTab(user: DBUser | null | undefined): Promise<boolean> {
+    if (!user || user.status === 'suspended' || user.is_search_only || user.role === 'search_only') return false;
+    if (user.role === 'admin') return true;
+    if (user.role !== 'manager' && user.role !== 'librarian') return false;
+    const policy = await this.getMagazineQuotesVisibilityPolicy();
+    if (policy.blockedUserIds.includes(user.id)) return false;
+    if (policy.allowedUserIds.includes(user.id)) return true;
+    return policy.staffRoles.includes(user.role);
+  }
+
+  async canUserViewApprovedQuotes(user: DBUser | null | undefined): Promise<boolean> {
+    if (!user || user.status === 'suspended' || user.is_search_only || user.role === 'search_only') return false;
+    if (user.role === 'admin') return true;
+    const policy = await this.getMagazineQuotesVisibilityPolicy();
+    if (policy.blockedUserIds.includes(user.id)) return false;
+    if (policy.allowedUserIds.includes(user.id)) return true;
+    if ((user.role === 'manager' || user.role === 'librarian') && policy.staffRoles.includes(user.role)) {
+      return true;
+    }
+    if (policy.studentVisibility === 'all') return true;
+    if (policy.studentVisibility === 'reading_group') return Boolean(user.is_reading_group);
+    return false;
   }
 
   async getMagazineQuotes(options?: { includeHidden?: boolean }): Promise<DBMagazineQuote[]> {

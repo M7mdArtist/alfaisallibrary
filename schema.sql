@@ -26,6 +26,7 @@ CREATE TABLE IF NOT EXISTS `users` (
   `login_enabled` TINYINT(1) NOT NULL DEFAULT 1,
   `is_search_only` TINYINT(1) NOT NULL DEFAULT 0,
   `is_teacher` TINYINT(1) NOT NULL DEFAULT 0,
+  `is_reading_group` TINYINT(1) NOT NULL DEFAULT 0,
   `avatar_url` MEDIUMTEXT NULL,
   `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -186,7 +187,14 @@ INSERT INTO `system_settings` (`setting_key`, `setting_value`, `description`) VA
 ('magazines_upload_roles', 'admin,manager', 'الرتب الإدارية المخولة برفع وإدارة إصدارات مجلة الفيصل'),
 ('magazines_quotes_enabled', 'true', 'تفعيل أو تعطيل ميزة تسجيل اقتباس لمجلة الفيصل'),
 ('magazines_quotes_manager_toggle_visible', 'true', 'إظهار خيار تفعيل/تعطيل الاقتباسات للمسؤول في خانة مجلة الفيصل'),
-('magazines_quotes_require_auth', 'true', 'اشتراط إنشاء حساب أو تسجيل الدخول لإرسال اقتباس لمجلة الفيصل')
+('magazines_quotes_require_auth', 'true', 'اشتراط إنشاء حساب أو تسجيل الدخول لإرسال اقتباس لمجلة الفيصل'),
+('magazines_quotes_view_roles', 'admin,manager', 'الرتب الإدارية التي يظهر لها تبويب الاقتباسات'),
+('magazines_quotes_student_visibility', 'reading_group', 'نطاق إظهار الاقتباسات المعتمدة للطلبة (none | reading_group | all)'),
+('magazines_quotes_allowed_user_ids', '[]', 'معرفات الحسابات المصرح لها بعرض الاقتباسات استثنائياً'),
+('magazines_quotes_blocked_user_ids', '[]', 'معرفات الحسابات المحجوبة عن عرض الاقتباسات'),
+('reading_group_name', 'مجموعة القراءة', 'المسمى المخصص لمجموعة القراءة في الموقع'),
+('borrowing_terms_pledge', 'أتعهد أنا المستعير أن أحافظ على الكتاب المعار وسلامته، وأن أعيده للمكتبة قبل انتهاء موعد الاستحقاق.', 'نص تعهد المستعير بالمحافظة على الكتاب عند الاستعارة'),
+('footer_copyright_text', 'جميع الحقوق محفوظة © 2026 مكتبة ثانوية الفيصل', 'نص حقوق النشر والتذييل أسفل الموقع')
 ON DUPLICATE KEY UPDATE `setting_key`=`setting_key`;
 
 -- إدخال تصنيفات ديوي العشرية المدرسية الأساسية

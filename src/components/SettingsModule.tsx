@@ -98,16 +98,23 @@ import {
 interface SettingsModuleProps {
   currentUser: UserType | null;
   onRefreshData?: () => void;
+  initialSubTab?: 'general' | 'magazines';
 }
 
-export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onRefreshData }) => {
+export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onRefreshData, initialSubTab }) => {
   const [activeSubTab, setActiveSubTab] = useState<
     'circulation' | 'branding' | 'colors' | 'typography' | 'magazines' | 'portal_control' | 'student_settings' | 'registration' | 'schedule' | 'overdue' | 'templates' | 'labels' | 'backup'
-  >('circulation');
+  >(() => (initialSubTab === 'magazines' && currentUser?.role === 'admin' ? 'magazines' : 'circulation'));
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (initialSubTab === 'magazines' && currentUser?.role === 'admin') {
+      setActiveSubTab('magazines');
+    }
+  }, [initialSubTab, currentUser?.role]);
 
   // File input ref for restore
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -151,7 +158,12 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
   const [libraryHeroSubtitle, setLibraryHeroSubtitle] = useState('ابحث عن الكتب والمراجع المدرسية، واكتشف أماكن الرفوف وتوفر النسخ فورياً');
   const [libraryWhatsappContact, setLibraryWhatsappContact] = useState('');
   const [libraryEmailContact, setLibraryEmailContact] = useState('');
-  const [borrowingTermsPledge, setBorrowingTermsPledge] = useState('أتعهد بالمحافظة على سلامة الكتاب المعار وإعادته للمكتبة قبل انتهاء موعد الاستحقاق.');
+  const [borrowingTermsPledge, setBorrowingTermsPledge] = useState(
+    'أتعهد أنا المستعير أن أحافظ على الكتاب المعار وسلامته، وأن أعيده للمكتبة قبل انتهاء موعد الاستحقاق.'
+  );
+  const [footerCopyrightText, setFooterCopyrightText] = useState(
+    'جميع الحقوق محفوظة © 2026 مكتبة ثانوية الفيصل'
+  );
 
   // 2b. Full Site Light & Dark Theme Colors (Super Admin Only)
   const [themeColorsLight, setThemeColorsLight] = useState<ThemeColorPalette>(() => loadThemeConfigFromCache().light);
@@ -277,12 +289,21 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
   const [portalShowShelfLocation, setPortalShowShelfLocation] = useState('true');
   const [portalShowCopiesCount, setPortalShowCopiesCount] = useState('true');
 
-  // 3b. Al-Faisal Weekly Magazine Controls (Super Admin Only)
+  // 3b. Al-Faisal Weekly Magazine & Quotes Visibility Controls (Super Admin Only)
   const [magazinesEnabled, setMagazinesEnabled] = useState('true');
   const [magazinesUploadRoles, setMagazinesUploadRoles] = useState<string[]>(['admin', 'manager']);
   const [magazinesQuotesEnabled, setMagazinesQuotesEnabled] = useState('true');
   const [magazinesQuotesRequireAuth, setMagazinesQuotesRequireAuth] = useState('true');
   const [magazinesQuotesManagerToggleVisible, setMagazinesQuotesManagerToggleVisible] = useState('true');
+  const [magazinesQuotesViewRoles, setMagazinesQuotesViewRoles] = useState<string[]>(['admin', 'manager', 'librarian']);
+  const [magazinesQuotesStudentVisibility, setMagazinesQuotesStudentVisibility] = useState<'none' | 'reading_group' | 'all'>('reading_group');
+  const [readingGroupName, setReadingGroupName] = useState('مجموعة القراءة');
+  const [magazinesQuotesAllowedUserIds, setMagazinesQuotesAllowedUserIds] = useState<number[]>([]);
+  const [magazinesQuotesBlockedUserIds, setMagazinesQuotesBlockedUserIds] = useState<number[]>([]);
+  const [visibilityUsersList, setVisibilityUsersList] = useState<UserType[]>([]);
+  const [loadingVisibilityUsers, setLoadingVisibilityUsers] = useState(false);
+  const [visibilitySearch, setVisibilitySearch] = useState('');
+  const [visibilityFilterMode, setVisibilityFilterMode] = useState<'all' | 'students' | 'reading_group' | 'staff' | 'custom'>('all');
   const [magazinesSyncStatus, setMagazinesSyncStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
 
   // Student Settings Visibility & Detailed Permissions (Controlled by Admins!)
@@ -550,6 +571,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
         if (data.library_whatsapp_contact !== undefined) setLibraryWhatsappContact(data.library_whatsapp_contact);
         if (data.library_email_contact !== undefined) setLibraryEmailContact(data.library_email_contact);
         if (data.borrowing_terms_pledge) setBorrowingTermsPledge(data.borrowing_terms_pledge);
+        if (data.footer_copyright_text) setFooterCopyrightText(data.footer_copyright_text);
         if (data.theme_colors_light !== undefined) {
           setThemeColorsLight(parsePaletteSetting(data.theme_colors_light, DEFAULT_LIGHT_PALETTE));
         }
@@ -676,6 +698,45 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
           if (!parsedRoles.includes('admin')) parsedRoles.unshift('admin');
           setMagazinesUploadRoles(Array.from(new Set(parsedRoles)));
         }
+        if (data.magazines_quotes_view_roles !== undefined) {
+          const parsedQuoteRoles = String(data.magazines_quotes_view_roles || 'admin,manager,librarian')
+            .split(',')
+            .map((r: string) => r.trim())
+            .filter((r: string) => r === 'admin' || r === 'manager' || r === 'librarian');
+          if (!parsedQuoteRoles.includes('admin')) parsedQuoteRoles.unshift('admin');
+          setMagazinesQuotesViewRoles(Array.from(new Set(parsedQuoteRoles)));
+        }
+        if (data.magazines_quotes_student_visibility !== undefined) {
+          const vis = String(data.magazines_quotes_student_visibility || 'reading_group').trim();
+          setMagazinesQuotesStudentVisibility(
+            vis === 'none' || vis === 'all' ? vis : 'reading_group'
+          );
+        }
+        if (data.reading_group_name !== undefined) {
+          setReadingGroupName(String(data.reading_group_name || '').trim() || 'مجموعة القراءة');
+        }
+        if (data.magazines_quotes_allowed_user_ids !== undefined) {
+          const parsedIds = Array.from(
+            new Set(
+              String(data.magazines_quotes_allowed_user_ids || '')
+                .split(',')
+                .map((x: string) => Number(x.trim()))
+                .filter((n: number) => Number.isInteger(n) && n > 0)
+            )
+          );
+          setMagazinesQuotesAllowedUserIds(parsedIds);
+        }
+        if (data.magazines_quotes_blocked_user_ids !== undefined) {
+          const parsedIds = Array.from(
+            new Set(
+              String(data.magazines_quotes_blocked_user_ids || '')
+                .split(',')
+                .map((x: string) => Number(x.trim()))
+                .filter((n: number) => Number.isInteger(n) && n > 0)
+            )
+          );
+          setMagazinesQuotesBlockedUserIds(parsedIds);
+        }
       })
       .catch((err) => {
         console.error('Error fetching settings:', err);
@@ -693,9 +754,35 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
     };
   }, []);
 
+  const fetchVisibilityUsers = async () => {
+    if (currentUser?.role !== 'admin') return;
+    setLoadingVisibilityUsers(true);
+    try {
+      const res = await fetch('/api/patrons', {
+        cache: 'no-store',
+        headers: {
+          ...getStoredAuthHeaders(),
+        },
+      });
+      if (res.ok) {
+        const list = await res.json();
+        if (Array.isArray(list)) {
+          setVisibilityUsersList(list.filter((u: any) => !u.is_search_only && u.role !== 'search_only'));
+        }
+      }
+    } catch {
+      // ignore silent error
+    } finally {
+      setLoadingVisibilityUsers(false);
+    }
+  };
+
   useEffect(() => {
     if (activeSubTab === 'backup' && currentUser?.role === 'admin') {
       fetchDiscordGatewayStatus();
+    }
+    if (activeSubTab === 'magazines' && currentUser?.role === 'admin') {
+      fetchVisibilityUsers();
     }
   }, [activeSubTab]);
 
@@ -733,6 +820,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
       library_whatsapp_contact: libraryWhatsappContact.trim(),
       library_email_contact: libraryEmailContact.trim(),
       borrowing_terms_pledge: borrowingTermsPledge.trim(),
+      footer_copyright_text: footerCopyrightText.trim(),
 
       portal_allow_card_print: portalAllowCardPrint,
       portal_allow_ratings: portalAllowRatings,
@@ -822,6 +910,11 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
             magazines_quotes_require_auth: magazinesQuotesRequireAuth,
             magazines_quotes_manager_toggle_visible: magazinesQuotesManagerToggleVisible,
             magazines_upload_roles: Array.from(new Set(['admin', ...magazinesUploadRoles])).join(','),
+            magazines_quotes_view_roles: Array.from(new Set(['admin', ...magazinesQuotesViewRoles])).join(','),
+            magazines_quotes_student_visibility: magazinesQuotesStudentVisibility,
+            reading_group_name: readingGroupName.trim() || 'مجموعة القراءة',
+            magazines_quotes_allowed_user_ids: magazinesQuotesAllowedUserIds.join(','),
+            magazines_quotes_blocked_user_ids: magazinesQuotesBlockedUserIds.join(','),
           }
         : {}),
     };
@@ -865,11 +958,18 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
     nextRoles: string[],
     nextQuotesEnabled = magazinesQuotesEnabled,
     nextManagerToggleVisible = magazinesQuotesManagerToggleVisible,
-    nextQuotesRequireAuth = magazinesQuotesRequireAuth
+    nextQuotesRequireAuth = magazinesQuotesRequireAuth,
+    nextQuotesViewRoles = magazinesQuotesViewRoles,
+    nextQuotesStudentVisibility = magazinesQuotesStudentVisibility,
+    nextAllowedIds = magazinesQuotesAllowedUserIds,
+    nextBlockedIds = magazinesQuotesBlockedUserIds,
+    nextReadingGroupName = readingGroupName
   ) => {
     if (currentUser?.role !== 'admin') return;
     setMagazinesSyncStatus('saving');
     const normalizedRoles = Array.from(new Set(['admin', ...nextRoles]));
+    const normalizedQuoteRoles = Array.from(new Set(['admin', ...nextQuotesViewRoles]));
+    const normalizedRgName = String(nextReadingGroupName || '').trim() || 'مجموعة القراءة';
     try {
       const res = await fetch('/api/settings', {
         method: 'PUT',
@@ -886,6 +986,11 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
           magazines_quotes_require_auth: nextQuotesRequireAuth,
           magazines_quotes_manager_toggle_visible: nextManagerToggleVisible,
           magazines_upload_roles: normalizedRoles.join(','),
+          magazines_quotes_view_roles: normalizedQuoteRoles.join(','),
+          magazines_quotes_student_visibility: nextQuotesStudentVisibility,
+          reading_group_name: normalizedRgName,
+          magazines_quotes_allowed_user_ids: nextAllowedIds.join(','),
+          magazines_quotes_blocked_user_ids: nextBlockedIds.join(','),
         }),
       });
       if (!res.ok) {
@@ -957,6 +1062,64 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
       magazinesQuotesEnabled,
       magazinesQuotesManagerToggleVisible,
       magazinesQuotesRequireAuth
+    );
+  };
+
+  const handleToggleQuotesViewRole = (roleKey: 'manager' | 'librarian') => {
+    const exists = magazinesQuotesViewRoles.includes(roleKey);
+    const nextRoles = exists
+      ? magazinesQuotesViewRoles.filter((r) => r !== roleKey)
+      : [...magazinesQuotesViewRoles, roleKey];
+    const finalRoles = Array.from(new Set(['admin', ...nextRoles]));
+    setMagazinesQuotesViewRoles(finalRoles);
+    persistMagazinesSettings(
+      magazinesEnabled,
+      magazinesUploadRoles,
+      magazinesQuotesEnabled,
+      magazinesQuotesManagerToggleVisible,
+      magazinesQuotesRequireAuth,
+      finalRoles,
+      magazinesQuotesStudentVisibility,
+      magazinesQuotesAllowedUserIds,
+      magazinesQuotesBlockedUserIds
+    );
+  };
+
+  const handleChangeQuotesStudentVisibility = (nextVal: 'none' | 'reading_group' | 'all') => {
+    setMagazinesQuotesStudentVisibility(nextVal);
+    persistMagazinesSettings(
+      magazinesEnabled,
+      magazinesUploadRoles,
+      magazinesQuotesEnabled,
+      magazinesQuotesManagerToggleVisible,
+      magazinesQuotesRequireAuth,
+      magazinesQuotesViewRoles,
+      nextVal,
+      magazinesQuotesAllowedUserIds,
+      magazinesQuotesBlockedUserIds
+    );
+  };
+
+  const handleSetUserQuoteVisibility = (userId: number, mode: 'default' | 'allow' | 'block') => {
+    let nextAllowed = magazinesQuotesAllowedUserIds.filter((id) => id !== userId);
+    let nextBlocked = magazinesQuotesBlockedUserIds.filter((id) => id !== userId);
+    if (mode === 'allow') {
+      nextAllowed = [...nextAllowed, userId];
+    } else if (mode === 'block') {
+      nextBlocked = [...nextBlocked, userId];
+    }
+    setMagazinesQuotesAllowedUserIds(nextAllowed);
+    setMagazinesQuotesBlockedUserIds(nextBlocked);
+    persistMagazinesSettings(
+      magazinesEnabled,
+      magazinesUploadRoles,
+      magazinesQuotesEnabled,
+      magazinesQuotesManagerToggleVisible,
+      magazinesQuotesRequireAuth,
+      magazinesQuotesViewRoles,
+      magazinesQuotesStudentVisibility,
+      nextAllowed,
+      nextBlocked
     );
   };
 
@@ -1464,7 +1627,11 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
     setBannerAlertStyle('info');
     setLibraryHeroTitle('ابحث في مكتبة ثانوية الفيصل');
     setLibraryHeroSubtitle('ابحث عن الكتب والمراجع المدرسية، واكتشف أماكن الرفوف وتوفر النسخ فورياً');
-    setBorrowingTermsPledge('أتعهد بالمحافظة على سلامة الكتاب المعار وإعادته للمكتبة قبل انتهاء موعد الاستحقاق.');
+    setBorrowingTermsPledge(
+      'أتعهد أنا المستعير أن أحافظ على الكتاب المعار وسلامته، وأن أعيده للمكتبة قبل انتهاء موعد الاستحقاق.'
+    );
+    setFooterCopyrightText('جميع الحقوق محفوظة © 2026 مكتبة ثانوية الفيصل');
+    setReadingGroupName('مجموعة القراءة');
 
     setPortalAllowCardPrint('true');
     setPortalAllowRatings('true');
@@ -2013,6 +2180,58 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
               </select>
             </div>
           </div>
+
+          {/* Editable Borrower Preservation Pledge (Super Admin) */}
+          <div className="bg-amber-50/70 dark:bg-amber-950/20 p-5 rounded-2xl border border-amber-200 dark:border-amber-800/60 space-y-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <h4 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
+                  <Shield className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+                  <span>نص تعهد المستعير بالمحافظة على الكتاب (عند الاستعارة)</span>
+                </h4>
+                <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5">
+                  يظهر هذا التعهد إلزامياً للطالب داخل نافذة طلب استعارة الكتاب، ولا يُرسل الطلب إلا بعد موافقته عليه.
+                </p>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setBorrowingTermsPledge(
+                      'أتعهد أنا المستعير أن أحافظ على الكتاب المعار وسلامته، وأن أعيده للمكتبة قبل انتهاء موعد الاستحقاق.'
+                    )
+                  }
+                  className="bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700 text-[11px] font-bold px-3 py-1.5 rounded-xl transition flex items-center gap-1 cursor-pointer"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>استعادة الافتراضي</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSaveSettings()}
+                  disabled={saving}
+                  className="bg-amber-600 hover:bg-amber-700 disabled:opacity-60 text-white text-[11px] font-bold px-3.5 py-1.5 rounded-xl transition flex items-center gap-1 cursor-pointer shadow-2xs"
+                >
+                  <Save className="w-3.5 h-3.5" />
+                  <span>{saving ? 'جاري الحفظ...' : 'حفظ نص التعهد'}</span>
+                </button>
+              </div>
+            </div>
+
+            <textarea
+              rows={3}
+              maxLength={600}
+              value={borrowingTermsPledge}
+              onChange={(e) => setBorrowingTermsPledge(e.target.value)}
+              placeholder="اكتب نص التعهد الذي يوافق عليه الطالب عند الاستعارة..."
+              className="w-full bg-white dark:bg-slate-900 border border-amber-300/80 dark:border-slate-700 rounded-xl p-3 text-xs sm:text-sm font-semibold text-slate-900 dark:text-slate-100 outline-none focus:ring-2 focus:ring-amber-500 leading-relaxed resize-y"
+            />
+
+            <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
+              <span>إذا تُرك النص فارغاً سيتم اعتماد النص الافتراضي تلقائياً.</span>
+              <span className="tabular-nums font-mono">{borrowingTermsPledge.trim().length} / 600 حرف</span>
+            </div>
+          </div>
         </div>
       )}
 
@@ -2139,6 +2358,54 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
                 placeholder="ابحث عن الكتب والمراجع المدرسية، واكتشف أماكن الرفوف وتوفر النسخ فورياً"
                 className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl p-2.5 text-xs text-slate-800 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 outline-none focus:ring-2 focus:ring-blue-500"
               />
+            </div>
+          </div>
+
+          {/* Footer Copyright Notice (Super Admin Editable) */}
+          <div className="bg-blue-50/60 dark:bg-blue-950/20 p-5 rounded-2xl border border-blue-200 dark:border-blue-800/60 space-y-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <h4 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
+                  <Shield className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                  <span>نص حقوق النشر أسفل الموقع (جميع الحقوق محفوظة...)</span>
+                </h4>
+                <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5">
+                  يظهر هذا النص في تذييل كافة صفحات الموقع، ويمكنك تعديله بحرية في أي وقت.
+                </p>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setFooterCopyrightText('جميع الحقوق محفوظة © 2026 مكتبة ثانوية الفيصل')}
+                  className="bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700 text-[11px] font-bold px-3 py-1.5 rounded-xl transition flex items-center gap-1 cursor-pointer"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>استعادة الافتراضي</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSaveSettings()}
+                  disabled={saving}
+                  className="bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white text-[11px] font-bold px-3.5 py-1.5 rounded-xl transition flex items-center gap-1 cursor-pointer shadow-2xs"
+                >
+                  <Save className="w-3.5 h-3.5" />
+                  <span>{saving ? 'جاري الحفظ...' : 'حفظ نص الحقوق'}</span>
+                </button>
+              </div>
+            </div>
+
+            <input
+              type="text"
+              maxLength={300}
+              value={footerCopyrightText}
+              onChange={(e) => setFooterCopyrightText(e.target.value)}
+              placeholder="جميع الحقوق محفوظة © 2026 مكتبة ثانوية الفيصل"
+              className="w-full bg-white dark:bg-slate-900 border border-blue-300/80 dark:border-slate-700 rounded-xl p-3 text-xs sm:text-sm font-semibold text-slate-900 dark:text-slate-100 outline-none focus:ring-2 focus:ring-blue-500"
+            />
+
+            <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400 flex-wrap">
+              <span>إذا تُرك الحقل فارغاً فسيظهر النص الافتراضي تلقائياً.</span>
+              <span className="tabular-nums font-mono">{footerCopyrightText.trim().length} / 300 حرف</span>
             </div>
           </div>
         </div>
@@ -2423,6 +2690,370 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
                   </button>
                 </div>
               </div>
+            </div>
+          </div>
+
+          {/* 4. Super Admin Quote Visibility & Reading Group Settings */}
+          <div className="space-y-4 pt-4 border-t border-slate-100 dark:border-slate-800">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <h4 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+                  <Eye className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                  <span>التحكم في من تظهر له الاقتباسات ومن لا تظهر له</span>
+                </h4>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                  حدد الرتب الإدارية التي يظهر لها تبويب «الاقتباسات»، وفئة الطلبة المسموح لها بمشاهدة الاقتباسات المعتمدة (مثل {readingGroupName.trim() || 'مجموعة القراءة'})، أو خصّص حسابات بعينها بالسماح أو الحجب.
+                </p>
+              </div>
+            </div>
+
+            {/* 4.0 Custom Reading Group Name */}
+            <div className="bg-teal-50/70 dark:bg-teal-950/30 border border-teal-200 dark:border-teal-800/70 rounded-2xl p-4 space-y-3">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                  <strong className="text-xs font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
+                    <BookOpen className="w-4 h-4 text-teal-600 dark:text-teal-400 shrink-0" />
+                    <span>تغيير اسم «مجموعة القراءة» في الموقع</span>
+                  </strong>
+                  <span className="text-[11px] text-slate-500 dark:text-slate-400 block mt-0.5">
+                    سيتم اعتماد المسمى الجديد في سجل المستعيرين، واقتباسات المجلة، وواجهة الطلاب، وسجلات التوثيق.
+                  </span>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const def = 'مجموعة القراءة';
+                      setReadingGroupName(def);
+                      persistMagazinesSettings(
+                        magazinesEnabled,
+                        magazinesUploadRoles,
+                        magazinesQuotesEnabled,
+                        magazinesQuotesManagerToggleVisible,
+                        magazinesQuotesRequireAuth,
+                        magazinesQuotesViewRoles,
+                        magazinesQuotesStudentVisibility,
+                        magazinesQuotesAllowedUserIds,
+                        magazinesQuotesBlockedUserIds,
+                        def
+                      );
+                    }}
+                    className="bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700 text-[11px] font-bold px-3 py-1.5 rounded-xl transition flex items-center gap-1 cursor-pointer"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    <span>الافتراضي</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      persistMagazinesSettings(
+                        magazinesEnabled,
+                        magazinesUploadRoles,
+                        magazinesQuotesEnabled,
+                        magazinesQuotesManagerToggleVisible,
+                        magazinesQuotesRequireAuth,
+                        magazinesQuotesViewRoles,
+                        magazinesQuotesStudentVisibility,
+                        magazinesQuotesAllowedUserIds,
+                        magazinesQuotesBlockedUserIds,
+                        readingGroupName
+                      )
+                    }
+                    disabled={magazinesSyncStatus === 'saving'}
+                    className="bg-teal-600 hover:bg-teal-700 disabled:opacity-60 text-white text-[11px] font-bold px-3.5 py-1.5 rounded-xl transition flex items-center gap-1 cursor-pointer shadow-2xs"
+                  >
+                    <Save className="w-3.5 h-3.5" />
+                    <span>{magazinesSyncStatus === 'saving' ? 'جاري الحفظ...' : 'حفظ الاسم'}</span>
+                  </button>
+                </div>
+              </div>
+              <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+                <input
+                  id="input-reading-group-name"
+                  type="text"
+                  maxLength={60}
+                  value={readingGroupName}
+                  onChange={(e) => setReadingGroupName(e.target.value)}
+                  placeholder="مجموعة القراءة"
+                  className="flex-1 bg-white dark:bg-slate-900 border border-teal-300/80 dark:border-slate-700 rounded-xl p-2.5 text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100 outline-none focus:ring-2 focus:ring-teal-500"
+                />
+                <span className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums font-mono shrink-0">
+                  {readingGroupName.trim().length} / 60
+                </span>
+              </div>
+            </div>
+
+            {/* 4a. Staff Quotes Tab Roles */}
+            <div className="bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-2xl p-4 space-y-3">
+              <div>
+                <strong className="text-xs font-bold text-slate-900 dark:text-slate-100 block">
+                  ١. الرتب الإدارية التي يظهر لها تبويب «الاقتباسات»
+                </strong>
+                <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                  يتحكم في ظهور تبويب «الاقتباسات» المنفصل وإدارته للمسؤولين وموظفي الإعارة.
+                </span>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <div className="p-3.5 rounded-xl border border-blue-200 dark:border-blue-800/70 bg-blue-50/70 dark:bg-blue-950/30 flex items-start gap-2.5">
+                  <input type="checkbox" checked={true} disabled className="mt-1 w-4 h-4 rounded text-blue-600" />
+                  <div>
+                    <strong className="text-xs font-bold text-slate-900 dark:text-slate-100 block">المشرف العام (admin)</strong>
+                    <span className="text-[11px] text-slate-500 dark:text-slate-400">صلاحية دائمة للعرض والإدارة.</span>
+                  </div>
+                </div>
+
+                <label className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900/70 hover:border-emerald-400 transition flex items-start gap-2.5 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={magazinesQuotesViewRoles.includes('manager')}
+                    onChange={() => handleToggleQuotesViewRole('manager')}
+                    className="mt-1 w-4 h-4 rounded text-emerald-600 cursor-pointer"
+                  />
+                  <div>
+                    <strong className="text-xs font-bold text-slate-900 dark:text-slate-100 block">مسؤول المكتبة (manager)</strong>
+                    <span className="text-[11px] text-slate-500 dark:text-slate-400">يرى الاقتباسات في تبويب «الاقتباسات» ويديرها.</span>
+                  </div>
+                </label>
+
+                <label className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900/70 hover:border-emerald-400 transition flex items-start gap-2.5 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={magazinesQuotesViewRoles.includes('librarian')}
+                    onChange={() => handleToggleQuotesViewRole('librarian')}
+                    className="mt-1 w-4 h-4 rounded text-emerald-600 cursor-pointer"
+                  />
+                  <div>
+                    <strong className="text-xs font-bold text-slate-900 dark:text-slate-100 block">موظف الإعارة / أمين المكتبة (librarian)</strong>
+                    <span className="text-[11px] text-slate-500 dark:text-slate-400">السماح لموظف الإعارة بمشاهدة تبويب الاقتباسات.</span>
+                  </div>
+                </label>
+              </div>
+            </div>
+
+            {/* 4b. Student / Reading Group Visibility Policy */}
+            <div className="bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-2xl p-4 space-y-3">
+              <div>
+                <strong className="text-xs font-bold text-slate-900 dark:text-slate-100 block">
+                  ٢. إظهار الاقتباسات المعتمدة للطلبة و{readingGroupName.trim() || 'مجموعة القراءة'}
+                </strong>
+                <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                  تظل الاقتباسات مخفية عن العامة دائماً، ويحدد هذا الخيار من يحق له من الطلبة المسجلين الاطلاع على الاقتباسات المعتمدة داخل حسابه.
+                </span>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => handleChangeQuotesStudentVisibility('none')}
+                  className={`p-3.5 rounded-xl border text-right transition cursor-pointer ${
+                    magazinesQuotesStudentVisibility === 'none'
+                      ? 'bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 border-slate-900 dark:border-slate-100 shadow-xs'
+                      : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-slate-400'
+                  }`}
+                >
+                  <strong className="text-xs font-bold block">مخفي عن جميع الطلبة</strong>
+                  <span className={`text-[11px] block mt-0.5 ${magazinesQuotesStudentVisibility === 'none' ? 'opacity-85' : 'text-slate-500 dark:text-slate-400'}`}>
+                    لا تظهر الاقتباسات لأي طالب إلا من تحدده يدوياً بالأسفل.
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleChangeQuotesStudentVisibility('reading_group')}
+                  className={`p-3.5 rounded-xl border text-right transition cursor-pointer ${
+                    magazinesQuotesStudentVisibility === 'reading_group'
+                      ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
+                      : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-emerald-400'
+                  }`}
+                >
+                  <strong className="text-xs font-bold block">تظهر لأعضاء {readingGroupName.trim() || 'مجموعة القراءة'} فقط (الافتراضي)</strong>
+                  <span className={`text-[11px] block mt-0.5 ${magazinesQuotesStudentVisibility === 'reading_group' ? 'text-emerald-50' : 'text-slate-500 dark:text-slate-400'}`}>
+                    كل حساب معيّن ضمن «{readingGroupName.trim() || 'مجموعة القراءة'}» تظهر له الاقتباسات المعتمدة تلقائياً.
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleChangeQuotesStudentVisibility('all')}
+                  className={`p-3.5 rounded-xl border text-right transition cursor-pointer ${
+                    magazinesQuotesStudentVisibility === 'all'
+                      ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
+                      : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-blue-400'
+                  }`}
+                >
+                  <strong className="text-xs font-bold block">تظهر لجميع الطلبة المسجلين</strong>
+                  <span className={`text-[11px] block mt-0.5 ${magazinesQuotesStudentVisibility === 'all' ? 'text-blue-50' : 'text-slate-500 dark:text-slate-400'}`}>
+                    كافة الحسابات المسجلة (ما عدا المحجوبين يدوياً أدناه).
+                  </span>
+                </button>
+              </div>
+            </div>
+
+            {/* 4c. Explicit Per-User Allow / Block Overrides */}
+            <div className="bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-2xl p-4 space-y-3">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                  <strong className="text-xs font-bold text-slate-900 dark:text-slate-100 block">
+                    ٣. تخصيص حسابات محددة (من تظهر له ومن لا تظهر له الاقتباسات)
+                  </strong>
+                  <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                    اختر أي طالب أو موظف للسماح له برؤية الاقتباسات أو حجبه عنها بشكل مباشر (أولوية التخصيص الفردي تتجاوز القاعدة العامة).
+                  </span>
+                </div>
+                <div className="flex items-center gap-2 text-[11px] font-bold shrink-0">
+                  <span className="bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 px-2.5 py-1 rounded-full">
+                    سماح خاص: {magazinesQuotesAllowedUserIds.length}
+                  </span>
+                  <span className="bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 px-2.5 py-1 rounded-full">
+                    محجوب: {magazinesQuotesBlockedUserIds.length}
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex flex-col md:flex-row items-stretch md:items-center gap-2.5">
+                <div className="relative flex-1">
+                  <Search className="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="text"
+                    value={visibilitySearch}
+                    onChange={(e) => setVisibilitySearch(e.target.value)}
+                    placeholder="ابحث بالاسم أو اسم المستخدم أو رقم الجوال..."
+                    className="w-full pr-9 pl-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-slate-100 outline-none focus:ring-2 focus:ring-emerald-500"
+                  />
+                </div>
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  {[
+                    { key: 'all', label: 'الكل' },
+                    { key: 'reading_group', label: readingGroupName.trim() || 'مجموعة القراءة' },
+                    { key: 'students', label: 'الطلبة' },
+                    { key: 'staff', label: 'المشرفون' },
+                    { key: 'custom', label: 'المخصّصون' },
+                  ].map((f) => (
+                    <button
+                      key={f.key}
+                      type="button"
+                      onClick={() => setVisibilityFilterMode(f.key as any)}
+                      className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition cursor-pointer ${
+                        visibilityFilterMode === f.key
+                          ? 'bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900'
+                          : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800'
+                      }`}
+                    >
+                      {f.label}
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={fetchVisibilityUsers}
+                    className="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                  >
+                    تحديث
+                  </button>
+                </div>
+              </div>
+
+              {loadingVisibilityUsers ? (
+                <div className="py-8 text-center text-xs text-slate-500 dark:text-slate-400">
+                  جاري تحميل قائمة الحسابات...
+                </div>
+              ) : (
+                <div className="max-h-80 overflow-y-auto space-y-2 pr-1">
+                  {(() => {
+                    const q = visibilitySearch.trim().toLowerCase();
+                    const filtered = visibilityUsersList.filter((u) => {
+                      if (u.role === 'admin') return false;
+                      const isAllowed = magazinesQuotesAllowedUserIds.includes(u.id);
+                      const isBlocked = magazinesQuotesBlockedUserIds.includes(u.id);
+                      if (visibilityFilterMode === 'reading_group' && !u.is_reading_group) return false;
+                      if (visibilityFilterMode === 'students' && u.role !== 'student') return false;
+                      if (visibilityFilterMode === 'staff' && u.role !== 'manager' && u.role !== 'librarian') return false;
+                      if (visibilityFilterMode === 'custom' && !isAllowed && !isBlocked) return false;
+                      if (q) {
+                        const hay = `${u.full_name || ''} ${u.username || ''} ${u.phone || ''}`.toLowerCase();
+                        if (!hay.includes(q)) return false;
+                      }
+                      return true;
+                    });
+                    if (filtered.length === 0) {
+                      return (
+                        <div className="py-6 text-center text-xs text-slate-500 dark:text-slate-400 bg-white dark:bg-slate-900 rounded-xl border border-dashed border-slate-200 dark:border-slate-700">
+                          لا توجد حسابات مطابقة للتصفية الحالية.
+                        </div>
+                      );
+                    }
+                    return filtered.slice(0, 80).map((u) => {
+                      const isAllowed = magazinesQuotesAllowedUserIds.includes(u.id);
+                      const isBlocked = magazinesQuotesBlockedUserIds.includes(u.id);
+                      const mode: 'default' | 'allow' | 'block' = isBlocked ? 'block' : isAllowed ? 'allow' : 'default';
+                      const roleLabel =
+                        u.role === 'manager'
+                          ? 'مسؤول مكتبة'
+                          : u.role === 'librarian'
+                            ? 'موظف إعارة'
+                            : 'طالب';
+
+                      return (
+                        <div
+                          key={u.id}
+                          className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl p-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+                        >
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span className="text-xs font-bold text-slate-900 dark:text-slate-100 truncate">
+                                {u.full_name || u.username}
+                              </span>
+                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                                {roleLabel}
+                              </span>
+                              {u.is_reading_group && (
+                                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300">
+                                  {readingGroupName.trim() || 'مجموعة القراءة'}
+                                </span>
+                              )}
+                            </div>
+                            <span className="text-[10px] text-slate-400 font-mono">@{u.username}</span>
+                          </div>
+
+                          <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-lg shrink-0 self-start sm:self-auto">
+                            <button
+                              type="button"
+                              onClick={() => handleSetUserQuoteVisibility(u.id, 'default')}
+                              className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition cursor-pointer ${
+                                mode === 'default'
+                                  ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
+                                  : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                              }`}
+                            >
+                              افتراضي
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleSetUserQuoteVisibility(u.id, 'allow')}
+                              className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition cursor-pointer ${
+                                mode === 'allow'
+                                  ? 'bg-emerald-600 text-white shadow-xs'
+                                  : 'text-slate-500 dark:text-slate-400 hover:text-emerald-700'
+                              }`}
+                            >
+                              تظهر له
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleSetUserQuoteVisibility(u.id, 'block')}
+                              className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition cursor-pointer ${
+                                mode === 'block'
+                                  ? 'bg-rose-600 text-white shadow-xs'
+                                  : 'text-slate-500 dark:text-slate-400 hover:text-rose-700'
+                              }`}
+                            >
+                              لا تظهر له
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    });
+                  })()}
+                </div>
+              )}
             </div>
           </div>
         </div>
