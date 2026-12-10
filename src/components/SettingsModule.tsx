@@ -297,6 +297,14 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
   const [magazinesQuotesManagerToggleVisible, setMagazinesQuotesManagerToggleVisible] = useState('true');
   const [magazinesQuotesViewRoles, setMagazinesQuotesViewRoles] = useState<string[]>(['admin', 'manager', 'librarian']);
   const [magazinesQuotesStudentVisibility, setMagazinesQuotesStudentVisibility] = useState<'none' | 'reading_group' | 'all'>('reading_group');
+  const [magazinesQuotesPledgeEnabled, setMagazinesQuotesPledgeEnabled] = useState<'true' | 'false'>('true');
+  const [magazinesQuotesPledgeText, setMagazinesQuotesPledgeText] = useState(
+    'أتعهد أن المعلومات المرفقة أعلاه صحيحة ودقيقة لغوياً'
+  );
+  const [magazinesQuotesNoticeText, setMagazinesQuotesNoticeText] = useState(
+    'علمًا أنه لن يُعتمد اقتباسك في مجلة الفيصل إذا كان غير دقيق لغوياً'
+  );
+  const [magazinesQuotesNoticeVisible, setMagazinesQuotesNoticeVisible] = useState<'true' | 'false'>('true');
   const [readingGroupName, setReadingGroupName] = useState('مجموعة القراءة');
   const [magazinesQuotesAllowedUserIds, setMagazinesQuotesAllowedUserIds] = useState<number[]>([]);
   const [magazinesQuotesBlockedUserIds, setMagazinesQuotesBlockedUserIds] = useState<number[]>([]);
@@ -712,6 +720,28 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
             vis === 'none' || vis === 'all' ? vis : 'reading_group'
           );
         }
+        if (data.magazines_quotes_pledge_enabled !== undefined) {
+          setMagazinesQuotesPledgeEnabled(
+            String(data.magazines_quotes_pledge_enabled) === 'false' ? 'false' : 'true'
+          );
+        }
+        if (data.magazines_quotes_pledge_text !== undefined) {
+          setMagazinesQuotesPledgeText(
+            String(data.magazines_quotes_pledge_text || '').trim() ||
+              'أتعهد أن المعلومات المرفقة أعلاه صحيحة ودقيقة لغوياً'
+          );
+        }
+        if (data.magazines_quotes_notice_text !== undefined) {
+          setMagazinesQuotesNoticeText(
+            String(data.magazines_quotes_notice_text || '').trim() ||
+              'علمًا أنه لن يُعتمد اقتباسك في مجلة الفيصل إذا كان غير دقيق لغوياً'
+          );
+        }
+        if (data.magazines_quotes_notice_visible !== undefined) {
+          setMagazinesQuotesNoticeVisible(
+            String(data.magazines_quotes_notice_visible) === 'false' ? 'false' : 'true'
+          );
+        }
         if (data.reading_group_name !== undefined) {
           setReadingGroupName(String(data.reading_group_name || '').trim() || 'مجموعة القراءة');
         }
@@ -963,13 +993,23 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
     nextQuotesStudentVisibility = magazinesQuotesStudentVisibility,
     nextAllowedIds = magazinesQuotesAllowedUserIds,
     nextBlockedIds = magazinesQuotesBlockedUserIds,
-    nextReadingGroupName = readingGroupName
+    nextReadingGroupName = readingGroupName,
+    nextQuotePledgeText = magazinesQuotesPledgeText,
+    nextQuoteNoticeText = magazinesQuotesNoticeText,
+    nextQuoteNoticeVisible = magazinesQuotesNoticeVisible,
+    nextQuotePledgeEnabled = magazinesQuotesPledgeEnabled
   ) => {
     if (currentUser?.role !== 'admin') return;
     setMagazinesSyncStatus('saving');
     const normalizedRoles = Array.from(new Set(['admin', ...nextRoles]));
     const normalizedQuoteRoles = Array.from(new Set(['admin', ...nextQuotesViewRoles]));
     const normalizedRgName = String(nextReadingGroupName || '').trim() || 'مجموعة القراءة';
+    const normalizedPledgeText =
+      String(nextQuotePledgeText || '').trim() ||
+      'أتعهد أن المعلومات المرفقة أعلاه صحيحة ودقيقة لغوياً';
+    const normalizedNoticeText =
+      String(nextQuoteNoticeText || '').trim() ||
+      'علمًا أنه لن يُعتمد اقتباسك في مجلة الفيصل إذا كان غير دقيق لغوياً';
     try {
       const res = await fetch('/api/settings', {
         method: 'PUT',
@@ -991,6 +1031,10 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
           reading_group_name: normalizedRgName,
           magazines_quotes_allowed_user_ids: nextAllowedIds.join(','),
           magazines_quotes_blocked_user_ids: nextBlockedIds.join(','),
+          magazines_quotes_pledge_enabled: nextQuotePledgeEnabled,
+          magazines_quotes_pledge_text: normalizedPledgeText,
+          magazines_quotes_notice_text: normalizedNoticeText,
+          magazines_quotes_notice_visible: nextQuoteNoticeVisible,
         }),
       });
       if (!res.ok) {
@@ -2688,6 +2732,238 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
                   >
                     مفتوح بدون تسجيل
                   </button>
+                </div>
+              </div>
+
+              {/* Quote Submission Pledge & Notice Controls */}
+              <div className="bg-amber-50/60 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800/60 rounded-2xl p-4 space-y-3 lg:col-span-2">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div>
+                    <strong className="text-xs font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
+                      <Shield className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+                      <span>تعهد الاقتباس والتنويه أسفله (/magazines/submit)</span>
+                    </strong>
+                    <span className="text-[11px] text-slate-500 dark:text-slate-400 block mt-0.5">
+                      تحكّم بوجود التعهد أو إزالته، وعدّل نص التعهد ونص التنويه أسفله أو أخفِ التنويه.
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0 flex-wrap">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const defPledge = 'أتعهد أن المعلومات المرفقة أعلاه صحيحة ودقيقة لغوياً';
+                        const defNotice = 'علمًا أنه لن يُعتمد اقتباسك في مجلة الفيصل إذا كان غير دقيق لغوياً';
+                        setMagazinesQuotesPledgeEnabled('true');
+                        setMagazinesQuotesPledgeText(defPledge);
+                        setMagazinesQuotesNoticeText(defNotice);
+                        setMagazinesQuotesNoticeVisible('true');
+                        persistMagazinesSettings(
+                          magazinesEnabled,
+                          magazinesUploadRoles,
+                          magazinesQuotesEnabled,
+                          magazinesQuotesManagerToggleVisible,
+                          magazinesQuotesRequireAuth,
+                          magazinesQuotesViewRoles,
+                          magazinesQuotesStudentVisibility,
+                          magazinesQuotesAllowedUserIds,
+                          magazinesQuotesBlockedUserIds,
+                          readingGroupName,
+                          defPledge,
+                          defNotice,
+                          'true',
+                          'true'
+                        );
+                      }}
+                      className="bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700 text-[11px] font-bold px-3 py-1.5 rounded-xl transition flex items-center gap-1 cursor-pointer"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" />
+                      <span>استعادة الافتراضي</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        persistMagazinesSettings(
+                          magazinesEnabled,
+                          magazinesUploadRoles,
+                          magazinesQuotesEnabled,
+                          magazinesQuotesManagerToggleVisible,
+                          magazinesQuotesRequireAuth,
+                          magazinesQuotesViewRoles,
+                          magazinesQuotesStudentVisibility,
+                          magazinesQuotesAllowedUserIds,
+                          magazinesQuotesBlockedUserIds,
+                          readingGroupName,
+                          magazinesQuotesPledgeText,
+                          magazinesQuotesNoticeText,
+                          magazinesQuotesNoticeVisible,
+                          magazinesQuotesPledgeEnabled
+                        )
+                      }
+                      disabled={magazinesSyncStatus === 'saving'}
+                      className="bg-amber-600 hover:bg-amber-700 disabled:opacity-60 text-white text-[11px] font-bold px-3.5 py-1.5 rounded-xl transition flex items-center gap-1 cursor-pointer shadow-2xs"
+                    >
+                      <Save className="w-3.5 h-3.5" />
+                      <span>{magazinesSyncStatus === 'saving' ? 'جاري الحفظ...' : 'حفظ التعهد والتنويه'}</span>
+                    </button>
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <label className="block text-[11px] font-bold text-slate-800 dark:text-slate-200">
+                      نص التعهد عند إرسال الاقتباس
+                    </label>
+                    <div className="flex items-center gap-1 bg-white dark:bg-slate-900 p-1 rounded-lg border border-slate-200 dark:border-slate-700 text-[11px] font-bold">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMagazinesQuotesPledgeEnabled('true');
+                          persistMagazinesSettings(
+                            magazinesEnabled,
+                            magazinesUploadRoles,
+                            magazinesQuotesEnabled,
+                            magazinesQuotesManagerToggleVisible,
+                            magazinesQuotesRequireAuth,
+                            magazinesQuotesViewRoles,
+                            magazinesQuotesStudentVisibility,
+                            magazinesQuotesAllowedUserIds,
+                            magazinesQuotesBlockedUserIds,
+                            readingGroupName,
+                            magazinesQuotesPledgeText,
+                            magazinesQuotesNoticeText,
+                            magazinesQuotesNoticeVisible,
+                            'true'
+                          );
+                        }}
+                        className={`px-2.5 py-1 rounded-md transition cursor-pointer ${
+                          magazinesQuotesPledgeEnabled === 'true'
+                            ? 'bg-emerald-600 text-white'
+                            : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                        }`}
+                      >
+                        موجود (إلزامي)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMagazinesQuotesPledgeEnabled('false');
+                          persistMagazinesSettings(
+                            magazinesEnabled,
+                            magazinesUploadRoles,
+                            magazinesQuotesEnabled,
+                            magazinesQuotesManagerToggleVisible,
+                            magazinesQuotesRequireAuth,
+                            magazinesQuotesViewRoles,
+                            magazinesQuotesStudentVisibility,
+                            magazinesQuotesAllowedUserIds,
+                            magazinesQuotesBlockedUserIds,
+                            readingGroupName,
+                            magazinesQuotesPledgeText,
+                            magazinesQuotesNoticeText,
+                            magazinesQuotesNoticeVisible,
+                            'false'
+                          );
+                        }}
+                        className={`px-2.5 py-1 rounded-md transition cursor-pointer ${
+                          magazinesQuotesPledgeEnabled === 'false'
+                            ? 'bg-rose-600 text-white'
+                            : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                        }`}
+                      >
+                        مُزال (بدون تعهد)
+                      </button>
+                    </div>
+                  </div>
+                  <textarea
+                    rows={2}
+                    maxLength={500}
+                    value={magazinesQuotesPledgeText}
+                    onChange={(e) => setMagazinesQuotesPledgeText(e.target.value)}
+                    disabled={magazinesQuotesPledgeEnabled === 'false'}
+                    placeholder="أتعهد أن المعلومات المرفقة أعلاه صحيحة ودقيقة لغوياً"
+                    className={`w-full bg-white dark:bg-slate-900 border border-amber-300/80 dark:border-slate-700 rounded-xl p-2.5 text-xs font-semibold text-slate-900 dark:text-slate-100 outline-none focus:ring-2 focus:ring-amber-500 leading-relaxed resize-y ${
+                      magazinesQuotesPledgeEnabled === 'false' ? 'opacity-50 cursor-not-allowed' : ''
+                    }`}
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <label className="block text-[11px] font-bold text-slate-800 dark:text-slate-200">
+                      نص التنويه أسفل التعهد
+                    </label>
+                    <div className="flex items-center gap-1 bg-white dark:bg-slate-900 p-1 rounded-lg border border-slate-200 dark:border-slate-700 text-[11px] font-bold">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMagazinesQuotesNoticeVisible('true');
+                          persistMagazinesSettings(
+                            magazinesEnabled,
+                            magazinesUploadRoles,
+                            magazinesQuotesEnabled,
+                            magazinesQuotesManagerToggleVisible,
+                            magazinesQuotesRequireAuth,
+                            magazinesQuotesViewRoles,
+                            magazinesQuotesStudentVisibility,
+                            magazinesQuotesAllowedUserIds,
+                            magazinesQuotesBlockedUserIds,
+                            readingGroupName,
+                            magazinesQuotesPledgeText,
+                            magazinesQuotesNoticeText,
+                            'true',
+                            magazinesQuotesPledgeEnabled
+                          );
+                        }}
+                        className={`px-2.5 py-1 rounded-md transition cursor-pointer ${
+                          magazinesQuotesNoticeVisible === 'true'
+                            ? 'bg-emerald-600 text-white'
+                            : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                        }`}
+                      >
+                        ظاهر
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMagazinesQuotesNoticeVisible('false');
+                          persistMagazinesSettings(
+                            magazinesEnabled,
+                            magazinesUploadRoles,
+                            magazinesQuotesEnabled,
+                            magazinesQuotesManagerToggleVisible,
+                            magazinesQuotesRequireAuth,
+                            magazinesQuotesViewRoles,
+                            magazinesQuotesStudentVisibility,
+                            magazinesQuotesAllowedUserIds,
+                            magazinesQuotesBlockedUserIds,
+                            readingGroupName,
+                            magazinesQuotesPledgeText,
+                            magazinesQuotesNoticeText,
+                            'false',
+                            magazinesQuotesPledgeEnabled
+                          );
+                        }}
+                        className={`px-2.5 py-1 rounded-md transition cursor-pointer ${
+                          magazinesQuotesNoticeVisible === 'false'
+                            ? 'bg-slate-700 text-white'
+                            : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                        }`}
+                      >
+                        مخفي
+                      </button>
+                    </div>
+                  </div>
+                  <textarea
+                    rows={2}
+                    maxLength={500}
+                    value={magazinesQuotesNoticeText}
+                    onChange={(e) => setMagazinesQuotesNoticeText(e.target.value)}
+                    disabled={magazinesQuotesNoticeVisible === 'false'}
+                    placeholder="علمًا أنه لن يُعتمد اقتباسك في مجلة الفيصل إذا كان غير دقيق لغوياً"
+                    className={`w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl p-2.5 text-xs font-semibold text-slate-900 dark:text-slate-100 outline-none focus:ring-2 focus:ring-blue-500 leading-relaxed resize-y ${
+                      magazinesQuotesNoticeVisible === 'false' ? 'opacity-50 cursor-not-allowed' : ''
+                    }`}
+                  />
                 </div>
               </div>
             </div>

@@ -18,9 +18,13 @@ import {
   Save,
   Lock,
   Unlock,
+  Eye,
+  Users,
 } from 'lucide-react';
 import { MagazineIssue, User } from '../types';
 import { getStoredAuthHeaders } from '../utils/authInterceptor';
+import { getUserRoleLabel } from '../utils/userRoles';
+import { UserAvatar } from './UserAvatar';
 
 interface MagazinesManagerModuleProps {
   currentUser: User | null;
@@ -100,6 +104,11 @@ export const MagazinesManagerModule: React.FC<MagazinesManagerModuleProps> = ({
   // Inline Delete Confirmation
   const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
   const [deletingId, setDeletingId] = useState<number | null>(null);
+
+  // Readers Details Modal
+  const [readersModalIssueId, setReadersModalIssueId] = useState<number | null>(null);
+  const [readersSearch, setReadersSearch] = useState('');
+  const readersModalIssue = issues.find((i) => i.id === readersModalIssueId) || null;
 
   const loadIssues = async () => {
     setLoading(true);
@@ -669,6 +678,16 @@ export const MagazinesManagerModule: React.FC<MagazinesManagerModuleProps> = ({
                         <span>بواسطة: {issue.uploaded_by}</span>
                       </>
                     )}
+                    <span aria-hidden="true">·</span>
+                    <span className="inline-flex items-center gap-1 font-bold text-emerald-700 dark:text-emerald-400">
+                      <Eye className="w-3.5 h-3.5" />
+                      <span>
+                        قرأه {issue.read_count ?? 0}
+                        {(issue.account_readers_count ?? 0) > 0
+                          ? ` (${issue.account_readers_count} حساب)`
+                          : ''}
+                      </span>
+                    </span>
                   </div>
 
                   <h4 className="text-sm sm:text-base font-bold text-slate-900 dark:text-slate-100">
@@ -684,6 +703,17 @@ export const MagazinesManagerModule: React.FC<MagazinesManagerModuleProps> = ({
                 </div>
 
                 <div className="flex items-center gap-2 flex-wrap shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setReadersModalIssueId(issue.id);
+                      setReadersSearch('');
+                    }}
+                    className="text-xs font-bold px-3 py-1.5 rounded-lg border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 text-emerald-700 dark:text-emerald-300 transition inline-flex items-center gap-1 cursor-pointer whitespace-nowrap tabular-nums"
+                  >
+                    <Users className="w-3.5 h-3.5" />
+                    <span>القراء ({issue.read_count ?? 0})</span>
+                  </button>
                   <button
                     type="button"
                     onClick={() => handleToggleFeatured(issue)}
@@ -908,6 +938,150 @@ export const MagazinesManagerModule: React.FC<MagazinesManagerModuleProps> = ({
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+      {/* Readers Details Modal */}
+      {readersModalIssue && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setReadersModalIssueId(null)}
+        >
+          <div
+            className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-2xl w-full max-h-[85vh] flex flex-col overflow-hidden shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="p-5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <h3 className="text-base font-bold text-slate-900 dark:text-slate-100 truncate">
+                  سجل قراء الإصدار ({readersModalIssue.issue_number}) — {readersModalIssue.title}
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  يتم احتساب كل حساب مرة واحدة فقط عند قراءة المجلة.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setReadersModalIssueId(null)}
+                className="text-slate-400 hover:text-slate-600 dark:hover:text-white p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer shrink-0"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-4 overflow-y-auto">
+              <div className="grid grid-cols-3 gap-3 text-center">
+                <div className="bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/70 rounded-xl p-3">
+                  <div className="text-xl font-extrabold text-emerald-700 dark:text-emerald-300 tabular-nums">
+                    {readersModalIssue.read_count ?? 0}
+                  </div>
+                  <div className="text-[11px] font-bold text-emerald-800/80 dark:text-emerald-400">
+                    إجمالي القراء
+                  </div>
+                </div>
+                <div className="bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800/70 rounded-xl p-3">
+                  <div className="text-xl font-extrabold text-blue-700 dark:text-blue-300 tabular-nums">
+                    {readersModalIssue.account_readers_count ?? 0}
+                  </div>
+                  <div className="text-[11px] font-bold text-blue-800/80 dark:text-blue-400">
+                    بحساب مسجل
+                  </div>
+                </div>
+                <div className="bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-3">
+                  <div className="text-xl font-extrabold text-slate-700 dark:text-slate-200 tabular-nums">
+                    {readersModalIssue.guest_readers_count ?? 0}
+                  </div>
+                  <div className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                    زوار بدون حساب
+                  </div>
+                </div>
+              </div>
+
+              {(readersModalIssue.readers?.length ?? 0) > 0 && (
+                <div className="relative">
+                  <Search className="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="text"
+                    value={readersSearch}
+                    onChange={(e) => setReadersSearch(e.target.value)}
+                    placeholder="ابحث باسم القارئ أو الصف..."
+                    className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl pr-9 pl-3 py-2 text-xs text-slate-900 dark:text-slate-100 outline-none focus:border-blue-500"
+                  />
+                </div>
+              )}
+
+              {(() => {
+                const q = readersSearch.trim().toLowerCase();
+                const filteredReaders = (readersModalIssue.readers || []).filter((r) => {
+                  if (!q) return true;
+                  return (
+                    r.full_name.toLowerCase().includes(q) ||
+                    (r.grade_section || '').toLowerCase().includes(q) ||
+                    getUserRoleLabel({ role: r.role, is_teacher: r.is_teacher }).toLowerCase().includes(q)
+                  );
+                });
+
+                if (filteredReaders.length === 0) {
+                  return (
+                    <div className="py-8 text-center text-xs text-slate-500 dark:text-slate-400 border border-dashed border-slate-200 dark:border-slate-800 rounded-xl">
+                      {(readersModalIssue.readers?.length ?? 0) === 0
+                        ? 'لم يقرأ هذا الإصدار أي مستخدم بحساب مسجل حتى الآن.'
+                        : 'لا توجد نتائج مطابقة للبحث.'}
+                    </div>
+                  );
+                }
+
+                return (
+                  <div className="divide-y divide-slate-100 dark:divide-slate-800 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
+                    {filteredReaders.map((reader) => (
+                      <div
+                        key={`mgr-reader-${readersModalIssue.id}-${reader.user_id}`}
+                        className="p-3 bg-white dark:bg-slate-900 flex items-center justify-between gap-3"
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <UserAvatar
+                            user={{ full_name: reader.full_name, avatar_url: reader.avatar_url }}
+                            sizeClass="w-9 h-9"
+                          />
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span className="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100 truncate">
+                                {reader.full_name}
+                              </span>
+                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300">
+                                {getUserRoleLabel({ role: reader.role, is_teacher: reader.is_teacher })}
+                              </span>
+                              {reader.is_reading_group && (
+                                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300">
+                                  مجموعة القراءة
+                                </span>
+                              )}
+                            </div>
+                            {reader.grade_section && (
+                              <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                                {reader.grade_section}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+
+                        {reader.read_at && (
+                          <span className="text-[11px] text-slate-400 tabular-nums shrink-0">
+                            {new Date(reader.read_at).toLocaleString('ar-SA', {
+                              year: 'numeric',
+                              month: 'short',
+                              day: 'numeric',
+                              hour: '2-digit',
+                              minute: '2-digit',
+                            })}
+                          </span>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                );
+              })()}
+            </div>
           </div>
         </div>
       )}

@@ -1,11 +1,14 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
+  AlertCircle,
   ArrowRight,
   BookOpen,
   CheckCircle2,
   Download,
   ExternalLink,
   FileText,
+  ImagePlus,
+  Info,
   Lock,
   LogIn,
   Maximize2,
@@ -17,16 +20,22 @@ import {
   Send,
   ShieldCheck,
   Sparkles,
+  Trash2,
   UserPlus,
   X,
 } from 'lucide-react';
 import { MagazineIssue, User } from '../types';
 import { getStoredAuthHeaders } from '../utils/authInterceptor';
+import { isSafeQuoteImageUrl, processQuoteImageFile } from '../utils/quoteImage';
 
 interface MagazinesPortalPageProps {
   isEnabled: boolean;
   quotesEnabled: boolean;
   quotesRequireAuth?: boolean;
+  quotesPledgeEnabled?: boolean;
+  quotesPledgeText?: string;
+  quotesNoticeText?: string;
+  quotesNoticeVisible?: boolean;
   isSubmitMode?: boolean;
   currentUser?: User | null;
   onBackToHome: () => void;
@@ -43,6 +52,8 @@ interface QuoteReceipt {
   page_number?: string;
   class_grade?: string;
   class_section?: string;
+  image_url?: string;
+  created_at?: string;
 }
 
 function formatBytesToArabic(bytes: number): string {
@@ -83,10 +94,35 @@ function formatHijriDate(dateStr: string): string {
   }
 }
 
+function getOrCreateMagazineVisitorId(): string {
+  const storageKey = 'faisal_magazine_visitor_id';
+  try {
+    const existing = localStorage.getItem(storageKey);
+    if (existing && existing.trim().length >= 8) {
+      return existing.trim();
+    }
+    const generated =
+      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID()
+        : `v-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+    localStorage.setItem(storageKey, generated);
+    return generated;
+  } catch {
+    return `v-${Date.now()}`;
+  }
+}
+
+const DEFAULT_QUOTE_PLEDGE_TEXT = 'أتعهد أن المعلومات المرفقة أعلاه صحيحة ودقيقة لغوياً';
+const DEFAULT_QUOTE_NOTICE_TEXT = 'علمًا أنه لن يُعتمد اقتباسك في مجلة الفيصل إذا كان غير دقيق لغوياً';
+
 export const MagazinesPortalPage: React.FC<MagazinesPortalPageProps> = ({
   isEnabled,
   quotesEnabled,
   quotesRequireAuth = true,
+  quotesPledgeEnabled = true,
+  quotesPledgeText = DEFAULT_QUOTE_PLEDGE_TEXT,
+  quotesNoticeText = DEFAULT_QUOTE_NOTICE_TEXT,
+  quotesNoticeVisible = true,
   isSubmitMode = false,
   currentUser = null,
   onBackToHome,
@@ -101,13 +137,28 @@ export const MagazinesPortalPage: React.FC<MagazinesPortalPageProps> = ({
   const [selectedIssueId, setSelectedIssueId] = useState<number | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [isFullscreenReader, setIsFullscreenReader] = useState(false);
+  const recordedReadsRef = useRef<Set<string>>(new Set());
 
   // Quotes feature toggle state (NEVER fetches or displays submitted quotes publicly)
   const [quotesServerDisabled, setQuotesServerDisabled] = useState(false);
   const [serverQuotesRequireAuth, setServerQuotesRequireAuth] = useState<boolean | null>(null);
+  const [serverQuotesPledgeEnabled, setServerQuotesPledgeEnabled] = useState<boolean | null>(null);
+  const [serverQuotesPledgeText, setServerQuotesPledgeText] = useState<string | null>(null);
+  const [serverQuotesNoticeText, setServerQuotesNoticeText] = useState<string | null>(null);
+  const [serverQuotesNoticeVisible, setServerQuotesNoticeVisible] = useState<boolean | null>(null);
   const effectiveQuotesEnabled = quotesEnabled && !quotesServerDisabled;
   const effectiveQuotesRequireAuth =
     serverQuotesRequireAuth !== null ? serverQuotesRequireAuth : quotesRequireAuth;
+  const effectiveQuotesPledgeEnabled =
+    serverQuotesPledgeEnabled !== null ? serverQuotesPledgeEnabled : quotesPledgeEnabled;
+  const effectiveQuotesPledgeText =
+    (serverQuotesPledgeText !== null ? serverQuotesPledgeText : quotesPledgeText).trim() ||
+    DEFAULT_QUOTE_PLEDGE_TEXT;
+  const effectiveQuotesNoticeText =
+    (serverQuotesNoticeText !== null ? serverQuotesNoticeText : quotesNoticeText).trim() ||
+    DEFAULT_QUOTE_NOTICE_TEXT;
+  const effectiveQuotesNoticeVisible =
+    serverQuotesNoticeVisible !== null ? serverQuotesNoticeVisible : quotesNoticeVisible;
   const isAuthenticatedAccount = Boolean(
     currentUser && !currentUser.is_search_only && currentUser.role !== 'search_only'
   );
@@ -124,6 +175,12 @@ export const MagazinesPortalPage: React.FC<MagazinesPortalPageProps> = ({
   const [classGrade, setClassGrade] = useState('');
   const [classSection, setClassSection] = useState('');
   const [quoteCategory, setQuoteCategory] = useState('');
+  const [quoteImageUrl, setQuoteImageUrl] = useState('');
+  const [processingQuoteImage, setProcessingQuoteImage] = useState(false);
+  const [quoteImageError, setQuoteImageError] = useState<string | null>(null);
+  const quoteImageInputRef = useRef<HTMLInputElement>(null);
+  const [quotePledgeAccepted, setQuotePledgeAccepted] = useState(false);
+  const [quotePledgeError, setQuotePledgeError] = useState<string | null>(null);
   const [submittingQuote, setSubmittingQuote] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitReceipt, setSubmitReceipt] = useState<QuoteReceipt | null>(null);
@@ -224,6 +281,18 @@ export const MagazinesPortalPage: React.FC<MagazinesPortalPageProps> = ({
       if (typeof data?.quotesRequireAuth === 'boolean') {
         setServerQuotesRequireAuth(data.quotesRequireAuth);
       }
+      if (typeof data?.quotesPledgeEnabled === 'boolean') {
+        setServerQuotesPledgeEnabled(data.quotesPledgeEnabled);
+      }
+      if (typeof data?.quotesPledgeText === 'string') {
+        setServerQuotesPledgeText(data.quotesPledgeText);
+      }
+      if (typeof data?.quotesNoticeText === 'string') {
+        setServerQuotesNoticeText(data.quotesNoticeText);
+      }
+      if (typeof data?.quotesNoticeVisible === 'boolean') {
+        setServerQuotesNoticeVisible(data.quotesNoticeVisible);
+      }
     } catch (err: any) {
       setErrorMsg(err?.message || 'حدث خطأ أثناء تحميل المجلة');
     } finally {
@@ -258,6 +327,31 @@ export const MagazinesPortalPage: React.FC<MagazinesPortalPageProps> = ({
     return magazines[0];
   }, [magazines, selectedIssueId]);
 
+  useEffect(() => {
+    if (isSubmitMode || !isEnabled || serverDisabled || loading || !activeIssue?.id) {
+      return;
+    }
+    const accountKey =
+      currentUser && !currentUser.is_search_only && currentUser.role !== 'search_only'
+        ? `user-${currentUser.id}`
+        : 'guest';
+    const dedupeKey = `${activeIssue.id}:${accountKey}`;
+    if (recordedReadsRef.current.has(dedupeKey)) {
+      return;
+    }
+    recordedReadsRef.current.add(dedupeKey);
+
+    const visitorId = accountKey === 'guest' ? getOrCreateMagazineVisitorId() : undefined;
+    fetch(`/api/magazines/${activeIssue.id}/read`, {
+      method: 'POST',
+      headers: {
+        ...getStoredAuthHeaders(),
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(visitorId ? { visitor_id: visitorId } : {}),
+    }).catch(() => {});
+  }, [activeIssue?.id, currentUser?.id, currentUser?.role, isSubmitMode, isEnabled, serverDisabled, loading]);
+
   const filteredArchive = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     if (!q) return magazines;
@@ -276,6 +370,24 @@ export const MagazinesPortalPage: React.FC<MagazinesPortalPageProps> = ({
   const handleSelectIssue = (issueId: number) => {
     setSelectedIssueId(issueId);
     window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleSelectQuoteImage = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (quoteImageInputRef.current) {
+      quoteImageInputRef.current.value = '';
+    }
+    if (!file) return;
+    setQuoteImageError(null);
+    setProcessingQuoteImage(true);
+    try {
+      const processed = await processQuoteImageFile(file);
+      setQuoteImageUrl(processed);
+    } catch (err: any) {
+      setQuoteImageError(err?.message || 'تعذر معالجة الصورة المرفقة.');
+    } finally {
+      setProcessingQuoteImage(false);
+    }
   };
 
   const handleSubmitQuote = async (e: React.FormEvent) => {
@@ -321,6 +433,12 @@ export const MagazinesPortalPage: React.FC<MagazinesPortalPageProps> = ({
       setSubmitError('يرجى كتابة تصنيف الاقتباس.');
       return;
     }
+    if (effectiveQuotesPledgeEnabled && !quotePledgeAccepted) {
+      const msg = 'يرجى الموافقة على التعهد بصحة ودقة المعلومات المرفقة لغوياً قبل إرسال الاقتباس.';
+      setQuotePledgeError(msg);
+      setSubmitError(msg);
+      return;
+    }
 
     setSubmittingQuote(true);
     try {
@@ -338,6 +456,8 @@ export const MagazinesPortalPage: React.FC<MagazinesPortalPageProps> = ({
           class_grade: classGrade,
           class_section: classSection,
           quote_category: trimmedCategory,
+          image_url: quoteImageUrl || undefined,
+          pledge_accepted: quotePledgeAccepted,
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -359,12 +479,17 @@ export const MagazinesPortalPage: React.FC<MagazinesPortalPageProps> = ({
           page_number: trimmedPage,
           class_grade: classGrade,
           class_section: classSection,
+          image_url: quoteImageUrl || undefined,
         }
       );
       setQuoteText('');
       setBookTitle('');
       setQuotePageNumber('');
       setQuoteCategory('');
+      setQuoteImageUrl('');
+      setQuoteImageError(null);
+      setQuotePledgeAccepted(false);
+      setQuotePledgeError(null);
       onQuoteSubmitted?.();
     } catch (err: any) {
       setSubmitError(err?.message || 'حدث خطأ أثناء تسجيل الاقتباس');
@@ -610,6 +735,17 @@ export const MagazinesPortalPage: React.FC<MagazinesPortalPageProps> = ({
                     </div>
                   </div>
 
+                  {submitReceipt.image_url && isSafeQuoteImageUrl(submitReceipt.image_url) && (
+                    <div className="bg-stone-50 dark:bg-slate-800/70 border border-stone-200 dark:border-slate-700 rounded-2xl p-3 space-y-2">
+                      <span className="block text-xs font-bold text-slate-600 dark:text-slate-300">الصورة المرفقة مع الاقتباس:</span>
+                      <img
+                        src={submitReceipt.image_url}
+                        alt="صورة مرفقة مع الاقتباس"
+                        className="max-h-60 rounded-xl border border-stone-200 dark:border-slate-700 object-contain bg-white dark:bg-slate-900"
+                      />
+                    </div>
+                  )}
+
                   <div className="flex items-center gap-3 flex-wrap pt-1">
                     <button
                       type="button"
@@ -770,10 +906,158 @@ export const MagazinesPortalPage: React.FC<MagazinesPortalPageProps> = ({
                     />
                   </div>
 
+                  {/* 8. إرفاق صورة مع الاقتباس (اختياري) */}
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between flex-wrap gap-2">
+                      <label className="block text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-200">
+                        إرفاق صورة (اختياري)
+                      </label>
+                      <span className="text-[11px] text-slate-400">
+                        PNG, JPG, WebP أو GIF — حتى 10 ميجابايت
+                      </span>
+                    </div>
+
+                    <input
+                      ref={quoteImageInputRef}
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp,image/gif"
+                      onChange={handleSelectQuoteImage}
+                      className="hidden"
+                    />
+
+                    {quoteImageError && (
+                      <div className="bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 rounded-xl px-3.5 py-2 text-xs font-bold">
+                        {quoteImageError}
+                      </div>
+                    )}
+
+                    {quoteImageUrl && isSafeQuoteImageUrl(quoteImageUrl) ? (
+                      <div className="bg-stone-50/80 dark:bg-slate-800/70 border border-stone-200 dark:border-slate-700 rounded-2xl p-3.5 space-y-3">
+                        <div className="flex items-center justify-between gap-2 flex-wrap">
+                          <span className="text-xs font-bold text-emerald-700 dark:text-emerald-400 inline-flex items-center gap-1.5">
+                            <CheckCircle2 className="w-4 h-4" />
+                            <span>تم إرفاق الصورة بنجاح</span>
+                          </span>
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              disabled={processingQuoteImage}
+                              onClick={() => quoteImageInputRef.current?.click()}
+                              className="bg-white dark:bg-slate-900 hover:bg-stone-100 dark:hover:bg-slate-700 border border-stone-300 dark:border-slate-600 text-slate-700 dark:text-slate-200 text-xs font-bold px-3 py-1.5 rounded-xl transition inline-flex items-center gap-1.5 cursor-pointer"
+                            >
+                              <ImagePlus className="w-3.5 h-3.5" />
+                              <span>تغيير الصورة</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setQuoteImageUrl('');
+                                setQuoteImageError(null);
+                              }}
+                              className="bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-xs font-bold px-3 py-1.5 rounded-xl transition inline-flex items-center gap-1.5 cursor-pointer"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                              <span>إزالة</span>
+                            </button>
+                          </div>
+                        </div>
+                        <img
+                          src={quoteImageUrl}
+                          alt="معاينة الصورة المرفقة"
+                          className="max-h-64 w-auto rounded-xl border border-stone-200 dark:border-slate-700 object-contain bg-white dark:bg-slate-900"
+                        />
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={processingQuoteImage}
+                        onClick={() => quoteImageInputRef.current?.click()}
+                        className="w-full border-2 border-dashed border-stone-300 dark:border-slate-700 hover:border-blue-400 dark:hover:border-blue-500 bg-stone-50/50 dark:bg-slate-800/40 hover:bg-blue-50/40 dark:hover:bg-blue-950/20 rounded-2xl p-5 transition flex flex-col items-center justify-center gap-2 text-center cursor-pointer disabled:opacity-60"
+                      >
+                        <div className="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center">
+                          <ImagePlus className="w-5 h-5" />
+                        </div>
+                        <div className="text-xs sm:text-sm font-bold text-slate-700 dark:text-slate-200">
+                          {processingQuoteImage ? 'جاري تجهيز وضغط الصورة...' : 'اضغط لاختيار صورة من جهازك وإرفاقها مع الاقتباس'}
+                        </div>
+                        <p className="text-[11px] text-slate-400">
+                          يمكنك تصوير صفحة الكتاب أو إرفاق صورة معبّرة مرتبطة بالاقتباس (اختياري)
+                        </p>
+                      </button>
+                    )}
+                  </div>
+
+                  {/* 9. تعهد صحة ودقة الاقتباس (إلزامي عند التفعيل) + التنويه أسفله */}
+                  {(effectiveQuotesPledgeEnabled || (effectiveQuotesNoticeVisible && effectiveQuotesNoticeText)) && (
+                    <div className="space-y-3 pt-1">
+                      {effectiveQuotesPledgeEnabled && (
+                        <div
+                          className={`rounded-2xl border p-4 space-y-3 transition ${
+                            quotePledgeAccepted
+                              ? 'bg-emerald-50/80 dark:bg-emerald-950/30 border-emerald-300 dark:border-emerald-700'
+                              : quotePledgeError
+                              ? 'bg-rose-50/70 dark:bg-rose-950/30 border-rose-300 dark:border-rose-700'
+                              : 'bg-amber-50/70 dark:bg-amber-950/25 border-amber-200 dark:border-amber-800/70'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
+                              <ShieldCheck
+                                className={`w-4 h-4 shrink-0 ${
+                                  quotePledgeAccepted
+                                    ? 'text-emerald-600 dark:text-emerald-400'
+                                    : 'text-amber-600 dark:text-amber-400'
+                                }`}
+                              />
+                              <span>التعهد بصحة ودقة الاقتباس *</span>
+                            </span>
+                            <span className="text-[11px] font-bold px-2.5 py-0.5 rounded bg-white/90 dark:bg-slate-900/80 text-amber-800 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/60">
+                              إلزامي
+                            </span>
+                          </div>
+
+                          <p className="text-xs sm:text-sm font-semibold text-slate-800 dark:text-slate-100 leading-relaxed bg-white/90 dark:bg-slate-900/80 border border-slate-200/80 dark:border-slate-700/80 rounded-xl p-3">
+                            {effectiveQuotesPledgeText}
+                          </p>
+
+                          <label className="flex items-start gap-2.5 cursor-pointer select-none pt-0.5">
+                            <input
+                              type="checkbox"
+                              checked={quotePledgeAccepted}
+                              onChange={(e) => {
+                                setQuotePledgeAccepted(e.target.checked);
+                                if (quotePledgeError) setQuotePledgeError(null);
+                                if (submitError) setSubmitError(null);
+                              }}
+                              className="mt-0.5 w-4 h-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer shrink-0"
+                            />
+                            <span className="text-xs font-bold text-slate-800 dark:text-slate-200 leading-snug">
+                              أقر وأوافق على هذا التعهد.
+                            </span>
+                          </label>
+
+                          {quotePledgeError && (
+                            <p className="text-[11px] text-rose-600 dark:text-rose-400 font-bold flex items-center gap-1">
+                              <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                              <span>{quotePledgeError}</span>
+                            </p>
+                          )}
+                        </div>
+                      )}
+
+                      {effectiveQuotesNoticeVisible && effectiveQuotesNoticeText && (
+                        <div className="bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 rounded-2xl px-4 py-3 text-xs sm:text-sm text-slate-700 dark:text-slate-200 flex items-start gap-2.5 leading-relaxed">
+                          <Info className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                          <span className="font-semibold">{effectiveQuotesNoticeText}</span>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
                   <div className="pt-2 flex justify-end border-t border-stone-100 dark:border-slate-800">
                     <button
                       type="submit"
-                      disabled={submittingQuote}
+                      disabled={submittingQuote || processingQuoteImage}
                       className="bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white text-sm font-bold px-6 py-2.5 rounded-xl transition inline-flex items-center justify-center gap-2 cursor-pointer min-h-[44px] w-full sm:w-auto"
                     >
                       <Send className="w-4 h-4" />

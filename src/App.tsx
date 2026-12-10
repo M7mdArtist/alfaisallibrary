@@ -1146,6 +1146,18 @@ export default function App() {
   const magazineQuotesManagerToggleVisible = rawSiteSettings
     ? rawSiteSettings.magazines_quotes_manager_toggle_visible !== 'false'
     : true;
+  const magazineQuotesPledgeEnabled = rawSiteSettings
+    ? rawSiteSettings.magazines_quotes_pledge_enabled !== 'false'
+    : true;
+  const magazineQuotesPledgeText =
+    String(rawSiteSettings?.magazines_quotes_pledge_text || '').trim() ||
+    'أتعهد أن المعلومات المرفقة أعلاه صحيحة ودقيقة لغوياً';
+  const magazineQuotesNoticeText =
+    String(rawSiteSettings?.magazines_quotes_notice_text || '').trim() ||
+    'علمًا أنه لن يُعتمد اقتباسك في مجلة الفيصل إذا كان غير دقيق لغوياً';
+  const magazineQuotesNoticeVisible = rawSiteSettings
+    ? rawSiteSettings.magazines_quotes_notice_visible !== 'false'
+    : true;
   const readingGroupName =
     String(rawSiteSettings?.reading_group_name || '').trim() || 'مجموعة القراءة';
   const allowedMagazineRoles = String(rawSiteSettings?.magazines_upload_roles || 'admin,manager')
@@ -1264,6 +1276,10 @@ export default function App() {
             isEnabled={magazinesEnabled}
             quotesEnabled={magazineQuotesEnabled}
             quotesRequireAuth={magazineQuotesRequireAuth}
+            quotesPledgeEnabled={magazineQuotesPledgeEnabled}
+            quotesPledgeText={magazineQuotesPledgeText}
+            quotesNoticeText={magazineQuotesNoticeText}
+            quotesNoticeVisible={magazineQuotesNoticeVisible}
             isSubmitMode={isMagazinesSubmitRoute}
             currentUser={currentUser}
             onBackToHome={() => navigateToPath('/')}

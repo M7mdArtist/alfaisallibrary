@@ -31,7 +31,10 @@ import {
   Star,
   Monitor,
   Database,
-  UserCheck
+  UserCheck,
+  Archive,
+  Quote,
+  Image as ImageIcon
 } from 'lucide-react';
 import { AuditLog, LogActionType, User as UserType } from '../types';
 import { getStoredAuthHeaders } from '../utils/authInterceptor';
@@ -1103,14 +1106,62 @@ export const AuditLogsModule: React.FC<AuditLogsModuleProps> = ({ currentUser })
                       </div>
                     )}
 
-                    {/* Rich Metadata Chips for Avatars, Profiles, Magazines, Settings, Saved Books & System */}
-                    {!isCirculationAction && (changedTags.length > 0 || isMagazineAction || extra.avatar_action || extra.device_id || log.details.book_title || extra.securityEvent) && (
+                    {/* Rich Metadata Chips for Avatars, Profiles, Magazines, Quotes, Settings, Saved Books & System */}
+                    {!isCirculationAction && (changedTags.length > 0 || isMagazineAction || extra.avatar_action || extra.device_id || log.details.book_title || extra.securityEvent || extra.quote_id || extra.archived_by || extra.archive_reason || extra.has_image) && (
                       <div className="flex flex-wrap items-center gap-2 bg-slate-50/90 dark:bg-slate-800/60 px-3 py-2 rounded-xl border border-slate-200/60 dark:border-slate-700/70 text-[11px]">
                         {log.details.book_title && (
                           <span className="inline-flex items-center gap-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-2 py-0.5 rounded-lg font-bold text-slate-700 dark:text-slate-200">
                             <BookOpen className="w-3 h-3 text-sky-500" />
                             <span>{log.details.book_title}</span>
                             {log.details.book_barcode && <span className="font-mono text-[10px] text-slate-400">({log.details.book_barcode})</span>}
+                          </span>
+                        )}
+
+                        {extra.quote_id && (
+                          <span className="inline-flex items-center gap-1 bg-emerald-50 dark:bg-emerald-900/30 border border-emerald-200 dark:border-emerald-800 px-2 py-0.5 rounded-lg font-bold text-emerald-800 dark:text-emerald-300 tabular-nums">
+                            <Quote className="w-3 h-3" />
+                            <span>اقتباس #{extra.quote_id}</span>
+                          </span>
+                        )}
+
+                        {extra.submitted_by_name && (
+                          <span className="inline-flex items-center gap-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-2 py-0.5 rounded-lg font-semibold text-slate-700 dark:text-slate-200">
+                            <User className="w-3 h-3 text-slate-400" />
+                            <span>مرسل الاقتباس: {extra.submitted_by_name}</span>
+                          </span>
+                        )}
+
+                        {extra.quote_category && (
+                          <span className="inline-flex items-center gap-1 bg-indigo-50 dark:bg-indigo-900/30 border border-indigo-200 dark:border-indigo-800 px-2 py-0.5 rounded-lg font-bold text-indigo-800 dark:text-indigo-300">
+                            <Tag className="w-3 h-3" />
+                            <span>{extra.quote_category}</span>
+                          </span>
+                        )}
+
+                        {extra.page_number && (
+                          <span className="inline-flex items-center gap-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-2 py-0.5 rounded-lg font-semibold text-slate-600 dark:text-slate-300 tabular-nums">
+                            <span>صفحة {extra.page_number}</span>
+                          </span>
+                        )}
+
+                        {extra.has_image && (
+                          <span className="inline-flex items-center gap-1 bg-sky-50 dark:bg-sky-900/30 border border-sky-200 dark:border-sky-800 px-2 py-0.5 rounded-lg font-bold text-sky-800 dark:text-sky-300">
+                            <ImageIcon className="w-3 h-3" />
+                            <span>مرفق صورة</span>
+                          </span>
+                        )}
+
+                        {extra.archived_by && (
+                          <span className="inline-flex items-center gap-1 bg-amber-50 dark:bg-amber-900/30 border border-amber-200 dark:border-amber-800 px-2 py-0.5 rounded-lg font-bold text-amber-800 dark:text-amber-300">
+                            <Archive className="w-3 h-3" />
+                            <span>أُرشف بواسطة: {extra.archived_by}</span>
+                            {extra.archived_at && <span className="opacity-75">· {formatDateTime(extra.archived_at)}</span>}
+                          </span>
+                        )}
+
+                        {extra.archive_reason && (
+                          <span className="inline-flex items-center gap-1 bg-amber-50/80 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 px-2 py-0.5 rounded-lg font-semibold text-amber-900 dark:text-amber-200">
+                            <span>سبب الأرشفة: {extra.archive_reason}</span>
                           </span>
                         )}
 
@@ -1305,6 +1356,31 @@ export const AuditLogsModule: React.FC<AuditLogsModuleProps> = ({ currentUser })
                             {l}
                           </span>
                         ))}
+                      {selectedLog.details.extra.quote_id && (
+                        <span className="bg-emerald-50 dark:bg-emerald-900/30 border border-emerald-200 dark:border-emerald-800 px-2.5 py-1 rounded-lg font-bold text-emerald-800 dark:text-emerald-300 tabular-nums">
+                          رقم الاقتباس: #{selectedLog.details.extra.quote_id}
+                        </span>
+                      )}
+                      {selectedLog.details.extra.submitted_by_name && (
+                        <span className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-2.5 py-1 rounded-lg font-semibold text-slate-700 dark:text-slate-200">
+                          مرسل الاقتباس: {selectedLog.details.extra.submitted_by_name}
+                        </span>
+                      )}
+                      {selectedLog.details.extra.quote_category && (
+                        <span className="bg-indigo-50 dark:bg-indigo-900/30 border border-indigo-200 dark:border-indigo-800 px-2.5 py-1 rounded-lg font-bold text-indigo-800 dark:text-indigo-300">
+                          تصنيف الاقتباس: {selectedLog.details.extra.quote_category}
+                        </span>
+                      )}
+                      {selectedLog.details.extra.page_number && (
+                        <span className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-2.5 py-1 rounded-lg font-semibold text-slate-700 dark:text-slate-200 tabular-nums">
+                          الصفحة: {selectedLog.details.extra.page_number}
+                        </span>
+                      )}
+                      {selectedLog.details.extra.has_image && (
+                        <span className="bg-sky-50 dark:bg-sky-900/30 border border-sky-200 dark:border-sky-800 px-2.5 py-1 rounded-lg font-bold text-sky-800 dark:text-sky-300">
+                          يحتوي على صورة مرفقة
+                        </span>
+                      )}
                       {selectedLog.details.extra.issue_number && (
                         <span className="bg-blue-50 dark:bg-blue-900/30 border border-blue-200 dark:border-blue-800 px-2.5 py-1 rounded-lg font-bold text-blue-800 dark:text-blue-300">
                           الإصدار: {selectedLog.details.extra.issue_number}
@@ -1331,6 +1407,35 @@ export const AuditLogsModule: React.FC<AuditLogsModuleProps> = ({ currentUser })
                         </span>
                       )}
                     </div>
+
+                    {(selectedLog.details.extra.archived_by ||
+                      selectedLog.details.extra.archived_at ||
+                      selectedLog.details.extra.archive_reason) && (
+                      <div className="bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/70 rounded-xl p-3 space-y-1 text-xs">
+                        <div className="font-extrabold text-amber-900 dark:text-amber-200 flex items-center gap-1.5">
+                          <Archive className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+                          <span>تفاصيل أرشفة الاقتباس</span>
+                        </div>
+                        {selectedLog.details.extra.archived_by && (
+                          <div className="text-amber-900 dark:text-amber-100">
+                            <span className="text-amber-700 dark:text-amber-400">أُرشف بواسطة: </span>
+                            <strong>{selectedLog.details.extra.archived_by}</strong>
+                          </div>
+                        )}
+                        {selectedLog.details.extra.archived_at && (
+                          <div className="text-amber-900 dark:text-amber-100 tabular-nums">
+                            <span className="text-amber-700 dark:text-amber-400">وقت الأرشفة: </span>
+                            <strong>{formatDateTime(selectedLog.details.extra.archived_at)}</strong>
+                          </div>
+                        )}
+                        {selectedLog.details.extra.archive_reason && (
+                          <div className="text-amber-900 dark:text-amber-100">
+                            <span className="text-amber-700 dark:text-amber-400">سبب الأرشفة: </span>
+                            <span className="font-semibold">{selectedLog.details.extra.archive_reason}</span>
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </div>
                 )}
 

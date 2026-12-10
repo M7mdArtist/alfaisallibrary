@@ -150,6 +150,22 @@ CREATE TABLE IF NOT EXISTS `magazines` (
   INDEX `idx_magazine_featured` (`is_featured`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- جدول تتبع قراء مجلة الفيصل الأسبوعية (يُحسب كل حساب مرة واحدة فقط)
+CREATE TABLE IF NOT EXISTS `magazine_reads` (
+  `id` INT AUTO_INCREMENT PRIMARY KEY,
+  `magazine_id` INT NOT NULL,
+  `user_id` INT NULL,
+  `visitor_key` VARCHAR(120) NULL,
+  `reader_name` VARCHAR(140) NULL,
+  `reader_role` VARCHAR(40) NULL,
+  `reader_grade` VARCHAR(100) NULL,
+  `read_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY `uq_magazine_user_read` (`magazine_id`, `user_id`),
+  UNIQUE KEY `uq_magazine_visitor_read` (`magazine_id`, `visitor_key`),
+  INDEX `idx_mr_magazine_id` (`magazine_id`),
+  INDEX `idx_mr_user_id` (`user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- جدول اقتباسات مجلة الفيصل الأسبوعية
 CREATE TABLE IF NOT EXISTS `magazine_quotes` (
   `id` INT AUTO_INCREMENT PRIMARY KEY,
@@ -167,6 +183,12 @@ CREATE TABLE IF NOT EXISTS `magazine_quotes` (
   `submitted_by_grade` VARCHAR(100) NULL,
   `submitted_by_user_id` INT NULL,
   `submitted_by_role` VARCHAR(40) NULL,
+  `image_url` VARCHAR(600) NULL,
+  `archived_by` VARCHAR(140) NULL,
+  `archived_by_id` INT NULL,
+  `archived_by_role` VARCHAR(40) NULL,
+  `archived_at` VARCHAR(64) NULL,
+  `archive_reason` TEXT NULL,
   `status` ENUM('approved', 'hidden') NOT NULL DEFAULT 'approved',
   `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,

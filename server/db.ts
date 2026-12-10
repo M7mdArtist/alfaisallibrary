@@ -171,6 +171,35 @@ export interface DBMagazineIssue {
   updated_at?: string;
 }
 
+export interface DBMagazineReaderInfo {
+  user_id: number;
+  full_name: string;
+  role: string;
+  is_teacher?: boolean;
+  is_reading_group?: boolean;
+  grade_section?: string;
+  avatar_url?: string;
+  read_at: string;
+}
+
+export interface DBMagazineReadSummary {
+  read_count: number;
+  account_readers_count: number;
+  guest_readers_count: number;
+  readers: DBMagazineReaderInfo[];
+}
+
+export interface DBMagazineRead {
+  id: number;
+  magazine_id: number;
+  user_id: number | null;
+  visitor_key?: string | null;
+  reader_name?: string;
+  reader_role?: string;
+  reader_grade?: string;
+  read_at: string;
+}
+
 export interface DBMagazineQuote {
   id: number;
   quote_text: string;
@@ -187,6 +216,12 @@ export interface DBMagazineQuote {
   submitted_by_grade?: string;
   submitted_by_user_id?: number | null;
   submitted_by_role?: string;
+  image_url?: string;
+  archived_by?: string;
+  archived_by_id?: number | null;
+  archived_by_role?: string;
+  archived_at?: string;
+  archive_reason?: string;
   status: 'approved' | 'hidden';
   created_at: string;
   updated_at?: string;
@@ -262,6 +297,7 @@ class DatabaseManager {
   private localKioskDevices: DBKioskDevice[] = [];
   private localSavedBooks: DBSavedBook[] = [];
   private localMagazines: DBMagazineIssue[] = [];
+  private localMagazineReads: DBMagazineRead[] = [];
   private localMagazineQuotes: DBMagazineQuote[] = [];
   private localSettings: Record<string, string> = {
     school_name: 'ثانوية الفيصل',
@@ -324,6 +360,10 @@ class DatabaseManager {
     magazines_quotes_student_visibility: 'reading_group',
     magazines_quotes_allowed_user_ids: '[]',
     magazines_quotes_blocked_user_ids: '[]',
+    magazines_quotes_pledge_enabled: 'true',
+    magazines_quotes_pledge_text: 'أتعهد أن المعلومات المرفقة أعلاه صحيحة ودقيقة لغوياً',
+    magazines_quotes_notice_text: 'علمًا أنه لن يُعتمد اقتباسك في مجلة الفيصل إذا كان غير دقيق لغوياً',
+    magazines_quotes_notice_visible: 'true',
     reading_group_name: 'مجموعة القراءة',
     borrowing_terms_pledge: 'أتعهد أنا المستعير أن أحافظ على الكتاب المعار وسلامته، وأن أعيده للمكتبة قبل انتهاء موعد الاستحقاق.',
     footer_copyright_text: 'جميع الحقوق محفوظة © 2026 مكتبة ثانوية الفيصل',
@@ -419,6 +459,7 @@ class DatabaseManager {
         this.localKioskDevices = data.kioskDevices || [];
         this.localSavedBooks = data.savedBooks || [];
         this.localMagazines = Array.isArray(data.magazines) ? data.magazines : [];
+        this.localMagazineReads = Array.isArray(data.magazineReads) ? data.magazineReads : [];
         this.localMagazineQuotes = Array.isArray(data.magazineQuotes) ? data.magazineQuotes : [];
         this.localSettings = { ...this.localSettings, ...data.settings };
         this.lastLoadedTime = stats.mtimeMs;
@@ -446,6 +487,7 @@ class DatabaseManager {
           this.localKioskDevices = data.kioskDevices || [];
           this.localSavedBooks = data.savedBooks || [];
           this.localMagazines = Array.isArray(data.magazines) ? data.magazines : [];
+          this.localMagazineReads = Array.isArray(data.magazineReads) ? data.magazineReads : [];
           this.localMagazineQuotes = Array.isArray(data.magazineQuotes) ? data.magazineQuotes : [];
           this.localSettings = { ...this.localSettings, ...data.settings };
           this.lastLoadedTime = fs.statSync(this.storageFile).mtimeMs;
@@ -469,6 +511,7 @@ class DatabaseManager {
     this.localLogs = [];
     this.localSavedBooks = [];
     this.localMagazines = [];
+    this.localMagazineReads = [];
     this.localMagazineQuotes = [];
     this.saveLocalStore();
   }
@@ -769,6 +812,7 @@ class DatabaseManager {
           kioskDevices: this.localKioskDevices,
           savedBooks: this.localSavedBooks,
           magazines: this.localMagazines,
+          magazineReads: this.localMagazineReads,
           magazineQuotes: this.localMagazineQuotes,
           settings: this.localSettings
         }),
@@ -908,6 +952,26 @@ class DatabaseManager {
         `);
       } catch (_) {}
 
+      // Ensure magazine_reads table exists (unique read per account & per visitor)
+      try {
+        await this.pool.query(`
+          CREATE TABLE IF NOT EXISTS magazine_reads (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            magazine_id INT NOT NULL,
+            user_id INT NULL,
+            visitor_key VARCHAR(120) NULL,
+            reader_name VARCHAR(140) NULL,
+            reader_role VARCHAR(40) NULL,
+            reader_grade VARCHAR(100) NULL,
+            read_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE KEY uq_magazine_user_read (magazine_id, user_id),
+            UNIQUE KEY uq_magazine_visitor_read (magazine_id, visitor_key),
+            INDEX idx_mr_magazine_id (magazine_id),
+            INDEX idx_mr_user_id (user_id)
+          ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+        `);
+      } catch (_) {}
+
       // Ensure magazine_quotes table exists for Al-Faisal Magazine Quotes
       try {
         await this.pool.query(`
@@ -927,6 +991,12 @@ class DatabaseManager {
             submitted_by_grade VARCHAR(100) NULL,
             submitted_by_user_id INT NULL,
             submitted_by_role VARCHAR(40) NULL,
+            image_url VARCHAR(600) NULL,
+            archived_by VARCHAR(140) NULL,
+            archived_by_id INT NULL,
+            archived_by_role VARCHAR(40) NULL,
+            archived_at VARCHAR(64) NULL,
+            archive_reason TEXT NULL,
             status ENUM('approved', 'hidden') NOT NULL DEFAULT 'approved',
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
             updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -940,6 +1010,12 @@ class DatabaseManager {
           { col: 'quote_category', ddl: 'VARCHAR(120) NULL AFTER quote_source' },
           { col: 'class_grade', ddl: 'VARCHAR(10) NULL AFTER submitted_by_name' },
           { col: 'class_section', ddl: 'VARCHAR(10) NULL AFTER class_grade' },
+          { col: 'image_url', ddl: 'VARCHAR(600) NULL AFTER submitted_by_role' },
+          { col: 'archived_by', ddl: 'VARCHAR(140) NULL AFTER image_url' },
+          { col: 'archived_by_id', ddl: 'INT NULL AFTER archived_by' },
+          { col: 'archived_by_role', ddl: 'VARCHAR(40) NULL AFTER archived_by_id' },
+          { col: 'archived_at', ddl: 'VARCHAR(64) NULL AFTER archived_by_role' },
+          { col: 'archive_reason', ddl: 'TEXT NULL AFTER archived_at' },
         ];
         for (const item of extraQuoteCols) {
           try {
@@ -997,34 +1073,46 @@ class DatabaseManager {
       const [rows] = await this.pool.query<any[]>('SELECT * FROM users WHERE id = ? LIMIT 1', [id]);
       return rows[0] ? this.normalizeUser(rows[0]) : null;
     }
+    this.reloadLocalStore();
     const found = this.localUsers.find((u) => u.id === id);
     return found ? this.normalizeUser(found) : null;
   }
 
+  private normalizeSearchDigits(val: string): string {
+    return val
+      .replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
+      .replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)));
+  }
+
   async getUserByBarcodeOrStudentId(identifier: string): Promise<DBUser | null> {
     await this.init();
-    const cleanId = identifier.trim().toLowerCase();
+    const cleanId = this.normalizeSearchDigits(String(identifier || '')).trim().toLowerCase();
+    if (!cleanId) return null;
     const digitsOnly = cleanId.replace(/[^0-9]/g, '');
     const isNum = !isNaN(Number(cleanId)) && Number(cleanId) > 0;
 
     if (this.dbType === 'mysql' && this.pool) {
       const [rows] = await this.pool.query<any[]>(
-        `SELECT * FROM users WHERE LOWER(student_id) = ? OR LOWER(barcode) = ? OR LOWER(username) = ? OR LOWER(full_name) = ? OR phone = ? OR REPLACE(REPLACE(phone, "-", ""), " ", "") = ? ${isNum ? 'OR id = ?' : ''} LIMIT 1`,
+        `SELECT * FROM users WHERE TRIM(LOWER(student_id)) = ? OR TRIM(LOWER(barcode)) = ? OR TRIM(LOWER(username)) = ? OR TRIM(LOWER(full_name)) = ? OR TRIM(phone) = ? OR REPLACE(REPLACE(phone, "-", ""), " ", "") = ? ${isNum ? 'OR id = ?' : ''} LIMIT 1`,
         isNum ? [cleanId, cleanId, cleanId, cleanId, cleanId, digitsOnly || cleanId, Number(cleanId)] : [cleanId, cleanId, cleanId, cleanId, cleanId, digitsOnly || cleanId]
       );
       return rows[0] ? this.normalizeUser(rows[0]) : null;
     }
+    this.reloadLocalStore();
+    const norm = (s?: string | null) =>
+      s ? this.normalizeSearchDigits(String(s)).trim().toLowerCase() : '';
     const found =
       this.localUsers.find(
         (u) =>
-          (u.student_id && u.student_id.toLowerCase() === cleanId) ||
-          (u.barcode && u.barcode.toLowerCase() === cleanId) ||
-          u.username.toLowerCase() === cleanId ||
-          u.full_name.toLowerCase() === cleanId ||
+          (u.student_id && norm(u.student_id) === cleanId) ||
+          (u.barcode && norm(u.barcode) === cleanId) ||
+          norm(u.username) === cleanId ||
+          norm(u.full_name) === cleanId ||
           String(u.id) === cleanId ||
           (u.phone && (
-            u.phone.trim().toLowerCase() === cleanId ||
-            (digitsOnly.length >= 7 && u.phone.replace(/[^0-9]/g, '').endsWith(digitsOnly.slice(-9)))
+            norm(u.phone) === cleanId ||
+            (digitsOnly.length >= 7 &&
+              this.normalizeSearchDigits(u.phone).replace(/[^0-9]/g, '').endsWith(digitsOnly.slice(-9)))
           ))
       ) || null;
     return found ? this.normalizeUser(found) : null;
@@ -3877,15 +3965,41 @@ class DatabaseManager {
     overrideLoanType?: 'external' | 'internal'
   ): Promise<{ success: boolean; loan?: DBBorrowRecord; error?: string }> {
     await this.init();
+    if (this.dbType !== 'mysql') {
+      this.reloadLocalStore();
+    }
     const req = this.localRequests.find((r) => r.id === requestId);
     if (!req) return { success: false, error: 'طلب الاستعارة غير موجود' };
     if (req.status !== 'pending') {
       return { success: false, error: `الطلب تمت معالجته مسبقاً بحالة: ${req.status}` };
     }
 
-    const book = await this.getBookById(req.book_id);
+    const book =
+      (req.book_id ? await this.getBookById(Number(req.book_id)) : null) ||
+      (req.book_barcode ? await this.getBookByBarcode(req.book_barcode) : null);
     if (!book || book.available_copies <= 0) {
       return { success: false, error: 'عذراً، لا توجد نسخ متوفرة حالياً من هذا الكتاب لإتمام الإعارة' };
+    }
+
+    // Resolve the requester account reliably: user_id first, then civil/student_id, phone, or full name
+    let patron: DBUser | null = null;
+    if (req.user_id && Number(req.user_id) > 0) {
+      patron = await this.getUserById(Number(req.user_id));
+    }
+    if (!patron && req.user_student_id) {
+      patron = await this.getUserByBarcodeOrStudentId(req.user_student_id);
+    }
+    if (!patron && req.user_phone) {
+      patron = await this.getUserByBarcodeOrStudentId(req.user_phone);
+    }
+    if (!patron && req.user_name) {
+      patron = await this.getUserByBarcodeOrStudentId(req.user_name);
+    }
+    if (!patron) {
+      return {
+        success: false,
+        error: 'تعذر اعتماد الطلب: حساب المستعير غير موجود أو تم حذفه من النظام.',
+      };
     }
 
     const finalLoanType = overrideLoanType || req.loan_type || 'external';
@@ -3898,10 +4012,10 @@ class DatabaseManager {
         ? 0
         : 14;
 
-    // Process checkout loan
+    // Process checkout loan using exact numeric book.id and patron.id
     const loanResult = await this.borrowBook(
-      book.barcode,
-      req.user_student_id || req.user_id,
+      book.id,
+      patron.id,
       finalDays,
       processedBy,
       req.user_phone,
@@ -4160,6 +4274,10 @@ class DatabaseManager {
       magazines_quotes_student_visibility: 'نطاق إظهار الاقتباسات للطلبة ومجموعة القراءة',
       magazines_quotes_allowed_user_ids: 'الحسابات المصرح لها برؤية الاقتباسات استثنائياً',
       magazines_quotes_blocked_user_ids: 'الحسابات المحجوبة عن رؤية الاقتباسات',
+      magazines_quotes_pledge_enabled: 'تفعيل/إزالة تعهد تسجيل الاقتباس (مجلة الفيصل)',
+      magazines_quotes_pledge_text: 'نص تعهد صحة ودقة الاقتباس (مجلة الفيصل)',
+      magazines_quotes_notice_text: 'نص التنويه أسفل تعهد الاقتباس (مجلة الفيصل)',
+      magazines_quotes_notice_visible: 'إظهار/إخفاء التنويه أسفل تعهد الاقتباس',
       reading_group_name: 'اسم مجموعة القراءة المخصص',
       site_typography_config: 'إعدادات الخطوط (بما فيها خط عنوان المكتبة)',
       site_theme_config: 'ألوان وهوية الموقع',
@@ -4798,9 +4916,11 @@ class DatabaseManager {
     if (!existing) return { success: false };
 
     if (this.dbType === 'mysql' && this.pool) {
+      await this.pool.query('DELETE FROM magazine_reads WHERE magazine_id = ?', [id]);
       await this.pool.query('DELETE FROM magazines WHERE id = ?', [id]);
     } else {
       this.localMagazines = this.localMagazines.filter((m) => m.id !== id);
+      this.localMagazineReads = this.localMagazineReads.filter((r) => r.magazine_id !== id);
       this.saveLocalStore();
     }
 
@@ -4827,6 +4947,242 @@ class DatabaseManager {
     return { success: true, deleted: existing };
   }
 
+  async recordMagazineRead(
+    magazineId: number,
+    options: { user?: DBUser | null; visitorKey?: string | null }
+  ): Promise<DBMagazineReadSummary> {
+    await this.init();
+    const activeAccount =
+      options.user &&
+      !options.user.is_search_only &&
+      options.user.role !== 'search_only' &&
+      Number.isInteger(options.user.id) &&
+      options.user.id > 0
+        ? options.user
+        : null;
+    const cleanVisitorKey = !activeAccount
+      ? String(options.visitorKey || '')
+          .trim()
+          .replace(/[^a-zA-Z0-9._-]/g, '')
+          .slice(0, 100)
+      : '';
+
+    const nowIso = new Date().toISOString();
+
+    if (this.dbType === 'mysql' && this.pool) {
+      if (activeAccount) {
+        await this.pool.query(
+          `INSERT IGNORE INTO magazine_reads (magazine_id, user_id, visitor_key, reader_name, reader_role, reader_grade)
+           VALUES (?, ?, NULL, ?, ?, ?)`,
+          [
+            magazineId,
+            activeAccount.id,
+            activeAccount.full_name || activeAccount.username,
+            activeAccount.role,
+            activeAccount.grade_section || '',
+          ]
+        );
+      } else if (cleanVisitorKey) {
+        await this.pool.query(
+          `INSERT IGNORE INTO magazine_reads (magazine_id, user_id, visitor_key, reader_name, reader_role, reader_grade)
+           VALUES (?, NULL, ?, NULL, 'guest', NULL)`,
+          [magazineId, cleanVisitorKey]
+        );
+      }
+      return this.getMagazineReadSummary(magazineId);
+    }
+
+    this.reloadLocalStore();
+    if (activeAccount) {
+      const alreadyRead = this.localMagazineReads.some(
+        (r) => r.magazine_id === magazineId && r.user_id === activeAccount.id
+      );
+      if (!alreadyRead) {
+        const nextId =
+          this.localMagazineReads.reduce((max, r) => Math.max(max, r.id || 0), 0) + 1;
+        this.localMagazineReads.push({
+          id: nextId,
+          magazine_id: magazineId,
+          user_id: activeAccount.id,
+          visitor_key: null,
+          reader_name: activeAccount.full_name || activeAccount.username,
+          reader_role: activeAccount.role,
+          reader_grade: activeAccount.grade_section || '',
+          read_at: nowIso,
+        });
+        this.saveLocalStore();
+      }
+    } else if (cleanVisitorKey) {
+      const alreadyRead = this.localMagazineReads.some(
+        (r) => r.magazine_id === magazineId && !r.user_id && r.visitor_key === cleanVisitorKey
+      );
+      if (!alreadyRead) {
+        const nextId =
+          this.localMagazineReads.reduce((max, r) => Math.max(max, r.id || 0), 0) + 1;
+        this.localMagazineReads.push({
+          id: nextId,
+          magazine_id: magazineId,
+          user_id: null,
+          visitor_key: cleanVisitorKey,
+          reader_role: 'guest',
+          read_at: nowIso,
+        });
+        this.saveLocalStore();
+      }
+    }
+
+    return this.getMagazineReadSummary(magazineId);
+  }
+
+  async getMagazineReadSummary(magazineId: number): Promise<DBMagazineReadSummary> {
+    const map = await this.getMagazineReadSummariesMap([magazineId]);
+    return (
+      map.get(magazineId) || {
+        read_count: 0,
+        account_readers_count: 0,
+        guest_readers_count: 0,
+        readers: [],
+      }
+    );
+  }
+
+  async getMagazineReadSummariesMap(
+    magazineIds: number[]
+  ): Promise<Map<number, DBMagazineReadSummary>> {
+    await this.init();
+    const result = new Map<number, DBMagazineReadSummary>();
+    const cleanIds = Array.from(
+      new Set((magazineIds || []).filter((id) => Number.isInteger(id) && id > 0))
+    );
+    for (const id of cleanIds) {
+      result.set(id, {
+        read_count: 0,
+        account_readers_count: 0,
+        guest_readers_count: 0,
+        readers: [],
+      });
+    }
+    if (cleanIds.length === 0) return result;
+
+    if (this.dbType === 'mysql' && this.pool) {
+      const placeholders = cleanIds.map(() => '?').join(',');
+      const [rows] = await this.pool.query<any[]>(
+        `SELECT mr.magazine_id, mr.user_id, mr.visitor_key, mr.reader_name, mr.reader_role, mr.reader_grade, mr.read_at,
+                u.full_name AS live_full_name, u.role AS live_role, u.is_teacher AS live_is_teacher,
+                u.is_reading_group AS live_is_reading_group, u.grade_section AS live_grade_section,
+                u.avatar_url AS live_avatar_url
+         FROM magazine_reads mr
+         LEFT JOIN users u ON mr.user_id = u.id
+         WHERE mr.magazine_id IN (${placeholders})
+         ORDER BY mr.read_at DESC`,
+        cleanIds
+      );
+      const seenAccountsByMag = new Map<number, Set<number>>();
+      const seenGuestsByMag = new Map<number, Set<string>>();
+
+      for (const row of rows || []) {
+        const magId = Number(row.magazine_id);
+        const bucket = result.get(magId);
+        if (!bucket) continue;
+        const uid = row.user_id ? Number(row.user_id) : null;
+        if (uid) {
+          let seen = seenAccountsByMag.get(magId);
+          if (!seen) {
+            seen = new Set<number>();
+            seenAccountsByMag.set(magId, seen);
+          }
+          if (seen.has(uid)) continue;
+          seen.add(uid);
+          bucket.readers.push({
+            user_id: uid,
+            full_name: String(row.live_full_name || row.reader_name || 'قارئ مسجل'),
+            role: String(row.live_role || row.reader_role || 'student'),
+            is_teacher: Boolean(row.live_is_teacher),
+            is_reading_group: Boolean(row.live_is_reading_group),
+            grade_section: String(row.live_grade_section || row.reader_grade || ''),
+            avatar_url: row.live_avatar_url ? String(row.live_avatar_url) : undefined,
+            read_at:
+              row.read_at instanceof Date
+                ? row.read_at.toISOString()
+                : String(row.read_at || new Date().toISOString()),
+          });
+        } else if (row.visitor_key) {
+          const vk = String(row.visitor_key);
+          let seenG = seenGuestsByMag.get(magId);
+          if (!seenG) {
+            seenG = new Set<string>();
+            seenGuestsByMag.set(magId, seenG);
+          }
+          if (seenG.has(vk)) continue;
+          seenG.add(vk);
+          bucket.guest_readers_count += 1;
+        }
+      }
+
+      for (const bucket of result.values()) {
+        bucket.account_readers_count = bucket.readers.length;
+        bucket.read_count = bucket.account_readers_count + bucket.guest_readers_count;
+      }
+      return result;
+    }
+
+    this.reloadLocalStore();
+    const userMap = new Map<number, DBUser>();
+    for (const u of this.localUsers) {
+      userMap.set(u.id, u);
+    }
+
+    const idSet = new Set(cleanIds);
+    const seenAccountsByMag = new Map<number, Set<number>>();
+    const seenGuestsByMag = new Map<number, Set<string>>();
+
+    const relevantReads = this.localMagazineReads
+      .filter((r) => idSet.has(r.magazine_id))
+      .sort((a, b) => new Date(b.read_at).getTime() - new Date(a.read_at).getTime());
+
+    for (const row of relevantReads) {
+      const bucket = result.get(row.magazine_id);
+      if (!bucket) continue;
+      if (row.user_id) {
+        let seen = seenAccountsByMag.get(row.magazine_id);
+        if (!seen) {
+          seen = new Set<number>();
+          seenAccountsByMag.set(row.magazine_id, seen);
+        }
+        if (seen.has(row.user_id)) continue;
+        seen.add(row.user_id);
+
+        const liveUser = userMap.get(row.user_id);
+        bucket.readers.push({
+          user_id: row.user_id,
+          full_name: String(liveUser?.full_name || row.reader_name || 'قارئ مسجل'),
+          role: String(liveUser?.role || row.reader_role || 'student'),
+          is_teacher: Boolean(liveUser?.is_teacher),
+          is_reading_group: Boolean(liveUser?.is_reading_group),
+          grade_section: String(liveUser?.grade_section || row.reader_grade || ''),
+          avatar_url: liveUser?.avatar_url ? String(liveUser.avatar_url) : undefined,
+          read_at: String(row.read_at || new Date().toISOString()),
+        });
+      } else if (row.visitor_key) {
+        let seenG = seenGuestsByMag.get(row.magazine_id);
+        if (!seenG) {
+          seenG = new Set<string>();
+          seenGuestsByMag.set(row.magazine_id, seenG);
+        }
+        if (seenG.has(row.visitor_key)) continue;
+        seenG.add(row.visitor_key);
+        bucket.guest_readers_count += 1;
+      }
+    }
+
+    for (const bucket of result.values()) {
+      bucket.account_readers_count = bucket.readers.length;
+      bucket.read_count = bucket.account_readers_count + bucket.guest_readers_count;
+    }
+
+    return result;
+  }
+
   // --- Al-Faisal Magazine Quotes (اقتباسات مجلة الفيصل) ---
   private normalizeMagazineQuoteRow(row: any): DBMagazineQuote {
     return {
@@ -4845,6 +5201,12 @@ class DatabaseManager {
       submitted_by_grade: row.submitted_by_grade ? String(row.submitted_by_grade) : '',
       submitted_by_user_id: row.submitted_by_user_id ? Number(row.submitted_by_user_id) : null,
       submitted_by_role: row.submitted_by_role ? String(row.submitted_by_role) : undefined,
+      image_url: row.image_url ? String(row.image_url) : undefined,
+      archived_by: row.archived_by ? String(row.archived_by) : undefined,
+      archived_by_id: row.archived_by_id ? Number(row.archived_by_id) : null,
+      archived_by_role: row.archived_by_role ? String(row.archived_by_role) : undefined,
+      archived_at: row.archived_at ? String(row.archived_at) : undefined,
+      archive_reason: row.archive_reason ? String(row.archive_reason) : undefined,
       status: row.status === 'hidden' ? 'hidden' : 'approved',
       created_at:
         row.created_at instanceof Date
@@ -4872,6 +5234,24 @@ class DatabaseManager {
   async isMagazineQuotesAuthRequired(): Promise<boolean> {
     const settings = await this.getSettings();
     return String(settings.magazines_quotes_require_auth ?? 'true') !== 'false';
+  }
+
+  async getMagazineQuotesPledgeConfig(): Promise<{
+    pledgeEnabled: boolean;
+    pledgeText: string;
+    noticeText: string;
+    noticeVisible: boolean;
+  }> {
+    const settings = await this.getSettings();
+    const defaultPledge = 'أتعهد أن المعلومات المرفقة أعلاه صحيحة ودقيقة لغوياً';
+    const defaultNotice = 'علمًا أنه لن يُعتمد اقتباسك في مجلة الفيصل إذا كان غير دقيق لغوياً';
+    const pledgeEnabled = String(settings.magazines_quotes_pledge_enabled ?? 'true') !== 'false';
+    const pledgeText =
+      String(settings.magazines_quotes_pledge_text ?? '').trim() || defaultPledge;
+    const noticeText =
+      String(settings.magazines_quotes_notice_text ?? '').trim() || defaultNotice;
+    const noticeVisible = String(settings.magazines_quotes_notice_visible ?? 'true') !== 'false';
+    return { pledgeEnabled, pledgeText, noticeText, noticeVisible };
   }
 
   private parseNumericIdList(raw: unknown): number[] {
@@ -5016,17 +5396,19 @@ class DatabaseManager {
       submitted_by_grade?: string;
       submitted_by_user_id?: number | null;
       submitted_by_role?: string;
+      image_url?: string;
     }
   ): Promise<DBMagazineQuote> {
     await this.init();
     const nowIso = new Date().toISOString();
     let created: DBMagazineQuote;
     const composedGrade = data.submitted_by_grade || `الفصل ${data.class_grade} - شعبة ${data.class_section}`;
+    const cleanImageUrl = data.image_url ? String(data.image_url).trim() : '';
 
     if (this.dbType === 'mysql' && this.pool) {
       const [res]: any = await this.pool.query(
-        `INSERT INTO magazine_quotes (quote_text, book_title, quote_source, quote_category, magazine_id, issue_number, issue_title, page_number, submitted_by_name, class_grade, class_section, submitted_by_grade, submitted_by_user_id, submitted_by_role, status)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'approved')`,
+        `INSERT INTO magazine_quotes (quote_text, book_title, quote_source, quote_category, magazine_id, issue_number, issue_title, page_number, submitted_by_name, class_grade, class_section, submitted_by_grade, submitted_by_user_id, submitted_by_role, image_url, status)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'approved')`,
         [
           data.quote_text,
           data.book_title,
@@ -5042,6 +5424,7 @@ class DatabaseManager {
           composedGrade,
           data.submitted_by_user_id || null,
           data.submitted_by_role || null,
+          cleanImageUrl || null,
         ]
       );
       const inserted = await this.getMagazineQuoteById(Number(res.insertId));
@@ -5050,6 +5433,7 @@ class DatabaseManager {
         this.normalizeMagazineQuoteRow({
           id: Number(res.insertId),
           ...data,
+          image_url: cleanImageUrl || undefined,
           submitted_by_grade: composedGrade,
           status: 'approved',
           created_at: nowIso,
@@ -5072,6 +5456,7 @@ class DatabaseManager {
         submitted_by_grade: composedGrade,
         submitted_by_user_id: data.submitted_by_user_id || null,
         submitted_by_role: data.submitted_by_role,
+        image_url: cleanImageUrl || undefined,
         status: 'approved',
         created_at: nowIso,
         updated_at: nowIso,
@@ -5094,14 +5479,16 @@ class DatabaseManager {
       target_id: created.id,
       target_title: created.book_title || 'اقتباس لمجلة الفيصل',
       details: {
-        summary: `تم تسجيل اقتباس جديد لمجلة الفيصل بواسطة (${data.submitted_by_name} — ${composedGrade}) من كتاب "${data.book_title}" صفحة ${data.page_number} [التصنيف: ${data.quote_category}]: "${created.quote_text.slice(0, 120)}${created.quote_text.length > 120 ? '...' : ''}"`,
+        summary: `تم تسجيل اقتباس جديد لمجلة الفيصل بواسطة (${data.submitted_by_name} — ${composedGrade}) من كتاب "${data.book_title}" صفحة ${data.page_number} [التصنيف: ${data.quote_category}]${cleanImageUrl ? ' (مع صورة مرفقة)' : ''}: "${created.quote_text.slice(0, 120)}${created.quote_text.length > 120 ? '...' : ''}"`,
         extra: {
           quote_id: created.id,
+          submitted_by_name: data.submitted_by_name,
           book_title: data.book_title,
           quote_category: data.quote_category,
           class_grade: data.class_grade,
           class_section: data.class_section,
           page_number: data.page_number,
+          has_image: Boolean(cleanImageUrl),
         },
       },
     }).catch(() => {});
@@ -5112,41 +5499,87 @@ class DatabaseManager {
   async updateMagazineQuoteStatus(
     id: number,
     status: 'approved' | 'hidden',
-    callerInfo?: { id?: number; name?: string; role?: any }
+    callerInfo?: { id?: number; name?: string; role?: any; archive_reason?: string }
   ): Promise<DBMagazineQuote | null> {
     await this.init();
     const existing = await this.getMagazineQuoteById(id);
     if (!existing) return null;
 
+    const nowIso = new Date().toISOString();
+    const actorName = callerInfo?.name || 'مسؤول المكتبة';
+    const actorRole = callerInfo?.role || 'manager';
+    const cleanReason = status === 'hidden' ? String(callerInfo?.archive_reason || '').trim().slice(0, 400) : '';
+
     if (this.dbType === 'mysql' && this.pool) {
-      await this.pool.query('UPDATE magazine_quotes SET status = ? WHERE id = ?', [status, id]);
+      if (status === 'hidden') {
+        await this.pool.query(
+          `UPDATE magazine_quotes
+           SET status = 'hidden', archived_by = ?, archived_by_id = ?, archived_by_role = ?, archived_at = ?, archive_reason = ?
+           WHERE id = ?`,
+          [actorName, callerInfo?.id || null, actorRole, nowIso, cleanReason || null, id]
+        );
+      } else {
+        await this.pool.query(
+          `UPDATE magazine_quotes
+           SET status = 'approved', archived_by = NULL, archived_by_id = NULL, archived_by_role = NULL, archived_at = NULL, archive_reason = NULL
+           WHERE id = ?`,
+          [id]
+        );
+      }
     } else {
       const idx = this.localMagazineQuotes.findIndex((q) => q.id === id);
       if (idx === -1) return null;
       this.localMagazineQuotes[idx] = {
         ...this.localMagazineQuotes[idx],
         status,
-        updated_at: new Date().toISOString(),
+        archived_by: status === 'hidden' ? actorName : undefined,
+        archived_by_id: status === 'hidden' ? (callerInfo?.id || null) : null,
+        archived_by_role: status === 'hidden' ? actorRole : undefined,
+        archived_at: status === 'hidden' ? nowIso : undefined,
+        archive_reason: status === 'hidden' ? (cleanReason || undefined) : undefined,
+        updated_at: nowIso,
       };
       this.saveLocalStore();
     }
 
-    const updated = (await this.getMagazineQuoteById(id)) || { ...existing, status };
+    const updated =
+      (await this.getMagazineQuoteById(id)) || {
+        ...existing,
+        status,
+        archived_by: status === 'hidden' ? actorName : undefined,
+        archived_by_id: status === 'hidden' ? (callerInfo?.id || null) : null,
+        archived_by_role: status === 'hidden' ? actorRole : undefined,
+        archived_at: status === 'hidden' ? nowIso : undefined,
+        archive_reason: status === 'hidden' ? (cleanReason || undefined) : undefined,
+        updated_at: nowIso,
+      };
     if (callerInfo) {
-      const actorName = callerInfo.name || 'مسؤول المكتبة';
+      const bookLabel = existing.book_title || existing.quote_source || 'غير محدد';
       this.addLog({
         action_type: 'magazine_quote_updated',
         actor_id: callerInfo.id,
         actor_name: actorName,
-        actor_role: callerInfo.role || 'manager',
+        actor_role: actorRole,
         target_type: 'magazine',
         target_id: id,
-        target_title: existing.issue_title || 'اقتباس مجلة الفيصل',
+        target_title: existing.book_title || existing.issue_title || 'اقتباس مجلة الفيصل',
         details: {
-          summary: `تم ${status === 'hidden' ? 'إخفاء' : 'نشر وإظهار'} اقتباس مجلة الفيصل (#${id}) بواسطة (${actorName}).`,
+          book_title: bookLabel,
+          summary:
+            status === 'hidden'
+              ? `تمت أرشفة اقتباس مجلة الفيصل (#${id}) المرسل من "${existing.submitted_by_name}" (كتاب: "${bookLabel}"، صفحة: ${existing.page_number || '—'}) بواسطة (${actorName})${cleanReason ? ` — سبب الأرشفة: ${cleanReason}` : ''}.`
+              : `تم إعادة اعتماد ونشر اقتباس مجلة الفيصل (#${id}) المرسل من "${existing.submitted_by_name}" (كتاب: "${bookLabel}") بواسطة (${actorName}).`,
           extra: {
             quote_id: id,
             status,
+            submitted_by_name: existing.submitted_by_name,
+            book_title: bookLabel,
+            quote_category: existing.quote_category,
+            page_number: existing.page_number,
+            archived_by: status === 'hidden' ? actorName : existing.archived_by,
+            archived_at: status === 'hidden' ? nowIso : existing.archived_at,
+            archive_reason: cleanReason || undefined,
+            has_image: Boolean(existing.image_url),
           },
         },
       }).catch(() => {});

@@ -41,9 +41,13 @@ const SERVER_SESSION_SECRET = resolveSessionSecret();
 
 const SAFE_AVATAR_DATA_REGEX = /^data:image\/(png|jpeg|jpg|webp|gif);base64,([A-Za-z0-9+/=]+)$/i;
 const SAFE_LOCAL_AVATAR_PATH_REGEX = /^\/uploads\/avatars\/[a-zA-Z0-9._-]+$/;
+const SAFE_LOCAL_QUOTE_PATH_REGEX = /^\/uploads\/quotes\/[a-zA-Z0-9._-]+$/;
 const MAX_AVATAR_DATA_URL_LENGTH = 450_000;
+const MAX_QUOTE_IMAGE_DATA_URL_LENGTH = 2_400_000;
 const AVATARS_UPLOAD_DIR = path.resolve(process.cwd(), 'uploads', 'avatars');
+const QUOTES_UPLOAD_DIR = path.resolve(process.cwd(), 'uploads', 'quotes');
 fs.mkdirSync(AVATARS_UPLOAD_DIR, { recursive: true });
+fs.mkdirSync(QUOTES_UPLOAD_DIR, { recursive: true });
 
 function sanitizeAvatarInput(raw: unknown): { valid: boolean; value: string; error?: string } {
   if (raw === null || raw === undefined) {
@@ -90,6 +94,53 @@ function persistAvatarToUploadUrl(sanitizedValue: string, userId: number): strin
   const targetPath = path.join(AVATARS_UPLOAD_DIR, fileName);
   fs.writeFileSync(targetPath, buffer);
   return `/uploads/avatars/${fileName}`;
+}
+
+function sanitizeQuoteImageInput(raw: unknown): { valid: boolean; value: string; error?: string } {
+  if (raw === null || raw === undefined) {
+    return { valid: true, value: '' };
+  }
+  if (typeof raw !== 'string') {
+    return { valid: false, value: '', error: 'صيغة الصورة المرفقة غير صالحة' };
+  }
+  const trimmed = raw.trim();
+  if (!trimmed) {
+    return { valid: true, value: '' };
+  }
+  if (SAFE_LOCAL_QUOTE_PATH_REGEX.test(trimmed)) {
+    return { valid: true, value: trimmed };
+  }
+  if (/^https?:\/\//i.test(trimmed) && trimmed.length <= 2048) {
+    try {
+      const parsed = new URL(trimmed);
+      if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+        return { valid: true, value: parsed.toString() };
+      }
+    } catch {
+      return { valid: false, value: '', error: 'رابط الصورة المرفقة غير صالح' };
+    }
+  }
+  if (trimmed.length > MAX_QUOTE_IMAGE_DATA_URL_LENGTH) {
+    return { valid: false, value: '', error: 'حجم الصورة المرفقة يتجاوز الحد المسموح به' };
+  }
+  if (!SAFE_AVATAR_DATA_REGEX.test(trimmed)) {
+    return { valid: false, value: '', error: 'يرجى إرفاق صورة صالحة بصيغة PNG أو JPG أو WebP أو GIF فقط' };
+  }
+  return { valid: true, value: trimmed };
+}
+
+function persistQuoteImageToUploadUrl(sanitizedValue: string, userIdOrZero: number): string {
+  if (!sanitizedValue) return '';
+  const match = sanitizedValue.match(SAFE_AVATAR_DATA_REGEX);
+  if (!match) return sanitizedValue;
+  const rawSubtype = match[1].toLowerCase();
+  const ext = rawSubtype === 'jpeg' ? 'jpg' : rawSubtype;
+  const buffer = Buffer.from(match[2], 'base64');
+  fs.mkdirSync(QUOTES_UPLOAD_DIR, { recursive: true });
+  const fileName = `quote-${userIdOrZero || 'guest'}-${Date.now()}-${crypto.randomBytes(4).toString('hex')}.${ext}`;
+  const targetPath = path.join(QUOTES_UPLOAD_DIR, fileName);
+  fs.writeFileSync(targetPath, buffer);
+  return `/uploads/quotes/${fileName}`;
 }
 
 function resolvePublicBaseUrl(req?: express.Request): string {
@@ -1723,6 +1774,42 @@ async function startServer() {
         payload.borrowing_terms_pledge = cleanPledge || defaultPledge;
       }
 
+      if ('magazines_quotes_pledge_enabled' in payload) {
+        payload.magazines_quotes_pledge_enabled =
+          payload.magazines_quotes_pledge_enabled === false ||
+          payload.magazines_quotes_pledge_enabled === 'false'
+            ? 'false'
+            : 'true';
+      }
+
+      if ('magazines_quotes_pledge_text' in payload) {
+        const defaultQuotePledge = 'أتعهد أن المعلومات المرفقة أعلاه صحيحة ودقيقة لغوياً';
+        const cleanQuotePledge = String(payload.magazines_quotes_pledge_text ?? '')
+          .replace(/[\r\n]+/g, ' ')
+          .replace(/\s+/g, ' ')
+          .trim()
+          .slice(0, 500);
+        payload.magazines_quotes_pledge_text = cleanQuotePledge || defaultQuotePledge;
+      }
+
+      if ('magazines_quotes_notice_text' in payload) {
+        const defaultQuoteNotice = 'علمًا أنه لن يُعتمد اقتباسك في مجلة الفيصل إذا كان غير دقيق لغوياً';
+        const cleanQuoteNotice = String(payload.magazines_quotes_notice_text ?? '')
+          .replace(/[\r\n]+/g, ' ')
+          .replace(/\s+/g, ' ')
+          .trim()
+          .slice(0, 500);
+        payload.magazines_quotes_notice_text = cleanQuoteNotice || defaultQuoteNotice;
+      }
+
+      if ('magazines_quotes_notice_visible' in payload) {
+        payload.magazines_quotes_notice_visible =
+          payload.magazines_quotes_notice_visible === false ||
+          payload.magazines_quotes_notice_visible === 'false'
+            ? 'false'
+            : 'true';
+      }
+
       if ('footer_copyright_text' in payload) {
         const defaultCopyright = 'جميع الحقوق محفوظة © 2026 مكتبة ثانوية الفيصل';
         const cleanCopyright = String(payload.footer_copyright_text ?? '')
@@ -2456,6 +2543,38 @@ async function startServer() {
     }
   });
 
+  // Public Quote Attachment Image File Route
+  app.get('/uploads/quotes/:filename', (req, res) => {
+    try {
+      const filename = String(req.params.filename || '').trim();
+      if (!/^[a-zA-Z0-9._-]+$/.test(filename)) {
+        return res.status(400).send('Invalid filename');
+      }
+      const resolved = path.resolve(QUOTES_UPLOAD_DIR, filename);
+      if (!resolved.startsWith(QUOTES_UPLOAD_DIR + path.sep) || !fs.existsSync(resolved)) {
+        return res.status(404).send('Not found');
+      }
+      const ext = path.extname(filename).toLowerCase();
+      const mimeMap: Record<string, string> = {
+        '.png': 'image/png',
+        '.jpg': 'image/jpeg',
+        '.jpeg': 'image/jpeg',
+        '.webp': 'image/webp',
+        '.gif': 'image/gif',
+      };
+      const contentType = mimeMap[ext];
+      if (!contentType) {
+        return res.status(404).send('Not found');
+      }
+      res.setHeader('Content-Type', contentType);
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+      res.sendFile(resolved);
+    } catch {
+      res.status(500).send('Error');
+    }
+  });
+
   // Auth: Student / User Update Profile (Phone, Email, Civil ID, Avatar)
   app.put('/api/auth/profile', async (req, res) => {
     try {
@@ -2570,9 +2689,35 @@ async function startServer() {
     },
   });
 
-  const toPublicMagazine = (m: any) => {
+  const toPublicMagazine = (
+    m: any,
+    readSummary?: {
+      read_count: number;
+      account_readers_count: number;
+      guest_readers_count: number;
+      readers: Array<{
+        user_id: number;
+        full_name: string;
+        role: string;
+        is_teacher?: boolean;
+        is_reading_group?: boolean;
+        grade_section?: string;
+        avatar_url?: string;
+        read_at: string;
+      }>;
+    }
+  ) => {
     const { stored_file_name, ...rest } = m || {};
-    return rest;
+    if (!readSummary) {
+      return rest;
+    }
+    return {
+      ...rest,
+      read_count: readSummary.read_count ?? 0,
+      account_readers_count: readSummary.account_readers_count ?? 0,
+      guest_readers_count: readSummary.guest_readers_count ?? 0,
+      readers: readSummary.readers ?? [],
+    };
   };
 
   const resolveSafeMagazineFilePath = (storedFileName: string): string | null => {
@@ -2635,6 +2780,7 @@ async function startServer() {
       const enabled = await db.isMagazinesEnabled();
       const quotesEnabled = await db.isMagazineQuotesEnabled();
       const quotesRequireAuth = await db.isMagazineQuotesAuthRequired();
+      const quotesPledgeConfig = await db.getMagazineQuotesPledgeConfig();
       const managerQuoteToggleVisible = await db.isMagazineQuotesManagerToggleVisible();
       const uploadRoles = await db.getMagazineUploadRoles();
       const scope = String(req.query?.scope || '');
@@ -2645,13 +2791,18 @@ async function startServer() {
           return res.status(perm.status).json({ error: perm.error });
         }
         const list = await db.getMagazines();
+        const readMap = await db.getMagazineReadSummariesMap(list.map((m) => m.id));
         return res.json({
           enabled,
           quotesEnabled,
           quotesRequireAuth,
+          quotesPledgeEnabled: quotesPledgeConfig.pledgeEnabled,
+          quotesPledgeText: quotesPledgeConfig.pledgeText,
+          quotesNoticeText: quotesPledgeConfig.noticeText,
+          quotesNoticeVisible: quotesPledgeConfig.noticeVisible,
           managerQuoteToggleVisible,
           uploadRoles,
-          magazines: list.map(toPublicMagazine),
+          magazines: list.map((m) => toPublicMagazine(m, readMap.get(m.id))),
         });
       }
 
@@ -2660,6 +2811,10 @@ async function startServer() {
           enabled: false,
           quotesEnabled,
           quotesRequireAuth,
+          quotesPledgeEnabled: quotesPledgeConfig.pledgeEnabled,
+          quotesPledgeText: quotesPledgeConfig.pledgeText,
+          quotesNoticeText: quotesPledgeConfig.noticeText,
+          quotesNoticeVisible: quotesPledgeConfig.noticeVisible,
           error: 'قسم مجلة الفيصل الأسبوعية معطّل حالياً.',
           magazines: [],
         });
@@ -2670,10 +2825,68 @@ async function startServer() {
         enabled: true,
         quotesEnabled,
         quotesRequireAuth,
-        magazines: list.map(toPublicMagazine),
+        quotesPledgeEnabled: quotesPledgeConfig.pledgeEnabled,
+        quotesPledgeText: quotesPledgeConfig.pledgeText,
+        quotesNoticeText: quotesPledgeConfig.noticeText,
+        quotesNoticeVisible: quotesPledgeConfig.noticeVisible,
+        magazines: list.map((m) => toPublicMagazine(m)),
       });
     } catch (err: any) {
       res.status(500).json({ error: err.message });
+    }
+  });
+
+  // Record a unique read for a Magazine Issue (once per registered account, or once per guest visitor)
+  // Counts & reader identities are only exposed in the admin/management endpoint (?scope=manage).
+  app.post('/api/magazines/:id/read', async (req, res) => {
+    try {
+      const enabled = await db.isMagazinesEnabled();
+      if (!enabled) {
+        return res.status(403).json({ error: 'قسم مجلة الفيصل الأسبوعية معطّل حالياً.' });
+      }
+      const id = Number(req.params.id);
+      if (!Number.isInteger(id) || id <= 0) {
+        return res.status(400).json({ error: 'معرف الإصدار غير صالح' });
+      }
+      const issue = await db.getMagazineById(id);
+      if (!issue) {
+        return res.status(404).json({ error: 'لم يتم العثور على هذا الإصدار' });
+      }
+
+      const authHeader = req.headers['authorization'] as string;
+      const tokenFromHeader =
+        authHeader && authHeader.startsWith('Bearer ')
+          ? authHeader.substring(7)
+          : (req.headers['x-auth-token'] as string);
+      const verifiedToken = verifySecureAuthToken(tokenFromHeader);
+      const liveUser = verifiedToken ? await db.getUserById(verifiedToken.userId) : null;
+      const activeUser =
+        liveUser &&
+        liveUser.status !== 'suspended' &&
+        !liveUser.is_search_only &&
+        liveUser.role !== 'search_only'
+          ? liveUser
+          : null;
+
+      let visitorKey = String(req.body?.visitor_id || '').trim();
+      if (!activeUser && !visitorKey) {
+        const forwarded = String(req.headers['x-forwarded-for'] || '').split(',')[0]?.trim();
+        const ip = forwarded || req.ip || 'unknown';
+        const ua = String(req.headers['user-agent'] || '');
+        visitorKey = `guest-${crypto.createHash('sha256').update(`${ip}|${ua}`).digest('hex').slice(0, 24)}`;
+      }
+
+      await db.recordMagazineRead(id, {
+        user: activeUser,
+        visitorKey: activeUser ? null : visitorKey,
+      });
+
+      return res.json({
+        success: true,
+        magazine_id: id,
+      });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message || 'تعذر تسجيل قراءة المجلة' });
     }
   });
 
@@ -2897,6 +3110,12 @@ async function startServer() {
       if (quoteCategory.length < 2) {
         return res.status(400).json({ error: 'يرجى كتابة تصنيف الاقتباس.' });
       }
+      const quotesPledgeConfig = await db.getMagazineQuotesPledgeConfig();
+      if (quotesPledgeConfig.pledgeEnabled && req.body?.pledge_accepted !== true) {
+        return res.status(400).json({
+          error: 'يجب الموافقة على التعهد بصحة ودقة المعلومات المرفقة لغوياً قبل إرسال الاقتباس.',
+        });
+      }
 
       const composedGrade = `الفصل ${classGrade} - شعبة ${classSection}`;
 
@@ -2918,6 +3137,14 @@ async function startServer() {
         resolvedIssueTitle = issue.title || resolvedIssueTitle;
       }
 
+      const imageCheck = sanitizeQuoteImageInput(req.body?.image_url);
+      if (!imageCheck.valid) {
+        return res.status(400).json({ error: imageCheck.error || 'الصورة المرفقة غير صالحة' });
+      }
+      const persistedImageUrl = imageCheck.value
+        ? persistQuoteImageToUploadUrl(imageCheck.value, activeUser ? activeUser.id : 0)
+        : '';
+
       const created = await db.createMagazineQuote({
         quote_text: quoteText,
         book_title: bookTitle,
@@ -2933,6 +3160,7 @@ async function startServer() {
         submitted_by_grade: composedGrade,
         submitted_by_user_id: activeUser ? activeUser.id : null,
         submitted_by_role: activeUser ? activeUser.role : 'student',
+        image_url: persistedImageUrl || undefined,
       });
 
       return res.status(201).json({
@@ -2946,6 +3174,8 @@ async function startServer() {
           page_number: created.page_number,
           class_grade: created.class_grade,
           class_section: created.class_section,
+          image_url: created.image_url,
+          created_at: created.created_at,
         },
       });
     } catch (err: any) {
@@ -3021,11 +3251,16 @@ async function startServer() {
       if (status !== 'approved' && status !== 'hidden') {
         return res.status(400).json({ error: 'حالة الاقتباس غير صالحة' });
       }
+      const archiveReason =
+        status === 'hidden'
+          ? String(req.body?.archive_reason || '').trim().slice(0, 400)
+          : '';
 
       const updated = await db.updateMagazineQuoteStatus(id, status, {
         id: perm.user.id,
         name: perm.user.full_name || perm.user.username,
         role: perm.user.role,
+        archive_reason: archiveReason || undefined,
       });
       if (!updated) {
         return res.status(404).json({ error: 'لم يتم العثور على الاقتباس المطلوب' });
@@ -3033,7 +3268,10 @@ async function startServer() {
       return res.json({
         success: true,
         quote: updated,
-        message: status === 'hidden' ? 'تم إخفاء الاقتباس بنجاح.' : 'تم إظهار ونشر الاقتباس بنجاح.',
+        message:
+          status === 'hidden'
+            ? 'تمت أرشفة الاقتباس وتسجيل تفاصيل الأرشفة بنجاح.'
+            : 'تم إعادة اعتماد وإظهار الاقتباس بنجاح.',
       });
     } catch (err: any) {
       res.status(500).json({ error: err.message });

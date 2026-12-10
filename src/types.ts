@@ -236,6 +236,17 @@ export type LogActionType =
   | 'magazine_quote_settings_updated' // تفعيل أو تعطيل ميزة اقتباسات المجلة
   | 'user_login';              // تسجيل دخول إلى النظام
 
+export interface MagazineReader {
+  user_id: number;
+  full_name: string;
+  role: string;
+  is_teacher?: boolean;
+  is_reading_group?: boolean;
+  grade_section?: string;
+  avatar_url?: string;
+  read_at: string;
+}
+
 export interface MagazineIssue {
   id: number;
   title: string;
@@ -249,6 +260,10 @@ export interface MagazineIssue {
   is_featured?: boolean;
   uploaded_by?: string;
   uploaded_by_id?: number;
+  read_count?: number;
+  account_readers_count?: number;
+  guest_readers_count?: number;
+  readers?: MagazineReader[];
   created_at: string;
   updated_at?: string;
 }
@@ -272,6 +287,12 @@ export interface MagazineQuote {
   submitted_by_user_id?: number | null;
   submitted_by_role?: string;
   submitter_is_reading_group?: boolean;
+  image_url?: string;
+  archived_by?: string;
+  archived_by_id?: number | null;
+  archived_by_role?: string;
+  archived_at?: string;
+  archive_reason?: string;
   status: MagazineQuoteStatus;
   created_at: string;
   updated_at?: string;

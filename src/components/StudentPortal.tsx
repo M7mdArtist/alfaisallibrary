@@ -45,9 +45,14 @@ import {
   Newspaper,
   ChevronLeft,
   Camera,
-  Quote
+  Quote,
+  Archive,
+  Image as ImageIcon,
+  Maximize2,
+  Calendar
 } from 'lucide-react';
 import { getUserRoleLabel, isStudentAccount } from '../utils/userRoles';
+import { isSafeQuoteImageUrl } from '../utils/quoteImage';
 import { Book, Category, User as UserType, BorrowRequest, BorrowRecord, SavedBookItem, SavedBookListType, MagazineQuote } from '../types';
 import { matchesArabic, searchAndRankBooks, getBookStickerCode } from '../utils/arabicSearch';
 import { sortBooksByShelfLocation } from '../utils/shelfSorter';
@@ -145,6 +150,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
     'requests' | 'loans' | 'quotes' | 'quotes_feed' | 'favorites' | 'read_later' | 'avatar' | 'password' | 'settings'
   >('requests');
   const [quotesFeedSearch, setQuotesFeedSearch] = useState('');
+  const [quoteImageLightboxUrl, setQuoteImageLightboxUrl] = useState<string | null>(null);
   const [selectedBookModal, setSelectedBookModal] = useState<Book | null>(null);
   const [showInlineAvatarEditor, setShowInlineAvatarEditor] = useState(false);
 
@@ -2274,20 +2280,49 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                   ) : (
                     studentQuotes.map((quote) => {
                       const createdDateStr = quote.created_at
-                        ? new Date(quote.created_at).toLocaleDateString('ar-SA', {
+                        ? new Date(quote.created_at).toLocaleString('ar-SA', {
                             year: 'numeric',
                             month: 'short',
                             day: 'numeric',
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          })
+                        : '';
+                      const updatedDateStr =
+                        quote.updated_at && quote.updated_at !== quote.created_at
+                          ? new Date(quote.updated_at).toLocaleString('ar-SA', {
+                              year: 'numeric',
+                              month: 'short',
+                              day: 'numeric',
+                              hour: '2-digit',
+                              minute: '2-digit',
+                            })
+                          : '';
+                      const archivedDateStr = quote.archived_at
+                        ? new Date(quote.archived_at).toLocaleString('ar-SA', {
+                            year: 'numeric',
+                            month: 'short',
+                            day: 'numeric',
+                            hour: '2-digit',
+                            minute: '2-digit',
                           })
                         : '';
                       const isHidden = quote.status === 'hidden';
+                      const safeImage = isSafeQuoteImageUrl(quote.image_url) ? quote.image_url! : null;
                       return (
                         <div
                           key={`my-quote-${quote.id}`}
-                          className="bg-slate-50 dark:bg-slate-800/70 rounded-2xl p-4 border border-slate-200 dark:border-slate-700 space-y-2.5"
+                          className={`rounded-2xl p-4 border space-y-3 ${
+                            isHidden
+                              ? 'bg-amber-50/40 dark:bg-amber-950/15 border-amber-200 dark:border-amber-800/60'
+                              : 'bg-slate-50 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700'
+                          }`}
                         >
                           <div className="flex items-center justify-between gap-2 flex-wrap">
                             <div className="flex items-center gap-1.5 flex-wrap text-[11px]">
+                              <span className="bg-slate-200/80 dark:bg-slate-700 text-slate-700 dark:text-slate-200 px-2 py-0.5 rounded-full font-mono font-bold tabular-nums">
+                                #{quote.id}
+                              </span>
                               {quote.quote_category && (
                                 <span className="bg-blue-100 dark:bg-blue-950/70 text-blue-800 dark:text-blue-300 px-2.5 py-0.5 rounded-full font-bold">
                                   {quote.quote_category}
@@ -2303,13 +2338,14 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                             </div>
 
                             <span
-                              className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full ${
+                              className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full inline-flex items-center gap-1 ${
                                 isHidden
                                   ? 'bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300'
                                   : 'bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300'
                               }`}
                             >
-                              {isHidden ? 'مؤرشف لدى الإدارة' : 'تم الإرسال للإدارة'}
+                              {isHidden && <Archive className="w-3 h-3" />}
+                              <span>{isHidden ? 'مؤرشف لدى الإدارة' : 'تم الإرسال للإدارة'}</span>
                             </span>
                           </div>
 
@@ -2317,20 +2353,108 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                             «{quote.quote_text}»
                           </blockquote>
 
-                          <div className="flex items-center justify-between gap-2 flex-wrap text-[11px] text-slate-500 dark:text-slate-400">
-                            <div className="flex items-center gap-2 flex-wrap">
-                              {(quote.book_title || quote.quote_source) && (
-                                <span className="inline-flex items-center gap-1 font-semibold text-slate-700 dark:text-slate-300">
-                                  <BookOpen className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
-                                  <span>{quote.book_title || quote.quote_source}</span>
+                          {safeImage && (
+                            <div className="bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-700 rounded-xl p-2 space-y-1.5">
+                              <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 px-1">
+                                <span className="inline-flex items-center gap-1 font-bold text-slate-700 dark:text-slate-300">
+                                  <ImageIcon className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                                  <span>صورة مرفقة مع الاقتباس</span>
                                 </span>
-                              )}
-                              {quote.page_number && (
-                                <span className="tabular-nums">• صفحة {quote.page_number}</span>
-                              )}
+                                <button
+                                  type="button"
+                                  onClick={() => setQuoteImageLightboxUrl(safeImage)}
+                                  className="inline-flex items-center gap-1 font-bold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+                                >
+                                  <Maximize2 className="w-3 h-3" />
+                                  <span>تكبير</span>
+                                </button>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => setQuoteImageLightboxUrl(safeImage)}
+                                className="block w-full overflow-hidden rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-950 cursor-zoom-in"
+                              >
+                                <img
+                                  src={safeImage}
+                                  alt="صورة مرفقة مع الاقتباس"
+                                  loading="lazy"
+                                  className="w-full max-h-56 object-contain mx-auto"
+                                />
+                              </button>
                             </div>
-                            {createdDateStr && <span className="tabular-nums">{createdDateStr}</span>}
+                          )}
+
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px] text-slate-600 dark:text-slate-300 bg-white/70 dark:bg-slate-900/50 border border-slate-200/60 dark:border-slate-700/60 rounded-xl px-3 py-2">
+                            {(quote.book_title || quote.quote_source) && (
+                              <div className="inline-flex items-center gap-1 font-semibold">
+                                <BookOpen className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
+                                <span className="text-slate-400">المصدر:</span>
+                                <span>{quote.book_title || quote.quote_source}</span>
+                              </div>
+                            )}
+                            {quote.page_number && (
+                              <div className="inline-flex items-center gap-1 tabular-nums">
+                                <span className="text-slate-400">رقم الصفحة:</span>
+                                <strong className="text-slate-700 dark:text-slate-200">{quote.page_number}</strong>
+                              </div>
+                            )}
+                            {(quote.issue_title || quote.issue_number) && (
+                              <div className="inline-flex items-center gap-1">
+                                <Newspaper className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
+                                <span className="text-slate-400">الإصدار:</span>
+                                <span>
+                                  {quote.issue_title || ''}
+                                  {quote.issue_number ? ` (${quote.issue_number})` : ''}
+                                </span>
+                              </div>
+                            )}
+                            {createdDateStr && (
+                              <div className="inline-flex items-center gap-1 tabular-nums">
+                                <Calendar className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                                <span className="text-slate-400">تاريخ الإرسال:</span>
+                                <span>{createdDateStr}</span>
+                              </div>
+                            )}
+                            {updatedDateStr && (
+                              <div className="inline-flex items-center gap-1 tabular-nums">
+                                <Clock className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                                <span className="text-slate-400">آخر تحديث:</span>
+                                <span>{updatedDateStr}</span>
+                              </div>
+                            )}
                           </div>
+
+                          {isHidden && (
+                            <div className="bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/70 rounded-xl p-3 space-y-1.5 text-[11px]">
+                              <div className="flex items-center gap-1.5 font-extrabold text-amber-900 dark:text-amber-200">
+                                <Archive className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+                                <span>تفاصيل أرشفة الاقتباس</span>
+                              </div>
+                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-amber-900/90 dark:text-amber-200/90">
+                                <div>
+                                  <span className="text-amber-700 dark:text-amber-400">أُرشف بواسطة: </span>
+                                  <strong>{quote.archived_by || 'إدارة المكتبة'}</strong>
+                                  {quote.archived_by_role && (
+                                    <span className="text-[10px] opacity-80">
+                                      {' '}({getUserRoleLabel(quote.archived_by_role)})
+                                    </span>
+                                  )}
+                                </div>
+                                {archivedDateStr && (
+                                  <div className="tabular-nums">
+                                    <span className="text-amber-700 dark:text-amber-400">وقت الأرشفة: </span>
+                                    <strong>{archivedDateStr}</strong>
+                                  </div>
+                                )}
+                                <div className="sm:col-span-2">
+                                  <span className="text-amber-700 dark:text-amber-400">سبب الأرشفة: </span>
+                                  <span className="font-semibold">
+                                    {quote.archive_reason || 'أرشفة إدارية بدون سبب مرفق'}
+                                  </span>
+                                </div>
+                              </div>
+                            </div>
+                          )}
                         </div>
                       );
                     })
@@ -2386,22 +2510,43 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
 
                     return visibleFeed.map((quote) => {
                       const createdDateStr = quote.created_at
-                        ? new Date(quote.created_at).toLocaleDateString('ar-SA', {
+                        ? new Date(quote.created_at).toLocaleString('ar-SA', {
                             year: 'numeric',
                             month: 'short',
                             day: 'numeric',
+                            hour: '2-digit',
+                            minute: '2-digit',
                           })
                         : '';
+                      const updatedDateStr =
+                        quote.updated_at && quote.updated_at !== quote.created_at
+                          ? new Date(quote.updated_at).toLocaleString('ar-SA', {
+                              year: 'numeric',
+                              month: 'short',
+                              day: 'numeric',
+                              hour: '2-digit',
+                              minute: '2-digit',
+                            })
+                          : '';
+                      const safeImage = isSafeQuoteImageUrl(quote.image_url) ? quote.image_url! : null;
                       return (
                         <div
                           key={`feed-quote-${quote.id}`}
-                          className="bg-slate-50 dark:bg-slate-800/70 rounded-2xl p-4 border border-slate-200 dark:border-slate-700 space-y-2.5"
+                          className="bg-slate-50 dark:bg-slate-800/70 rounded-2xl p-4 border border-slate-200 dark:border-slate-700 space-y-3"
                         >
                           <div className="flex items-center justify-between gap-2 flex-wrap">
                             <div className="flex items-center gap-1.5 flex-wrap text-[11px]">
+                              <span className="bg-slate-200/80 dark:bg-slate-700 text-slate-700 dark:text-slate-200 px-2 py-0.5 rounded-full font-mono font-bold tabular-nums">
+                                #{quote.id}
+                              </span>
                               {quote.submitted_by_name && (
                                 <span className="font-bold text-slate-900 dark:text-slate-100">
                                   {quote.submitted_by_name}
+                                </span>
+                              )}
+                              {quote.submitter_role && (
+                                <span className="bg-slate-200/80 dark:bg-slate-700 text-slate-700 dark:text-slate-200 px-2 py-0.5 rounded-full font-semibold text-[10px]">
+                                  {getUserRoleLabel(quote.submitter_role)}
                                 </span>
                               )}
                               {quote.submitter_is_reading_group && (
@@ -2429,19 +2574,75 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                             «{quote.quote_text}»
                           </blockquote>
 
-                          <div className="flex items-center justify-between gap-2 flex-wrap text-[11px] text-slate-500 dark:text-slate-400">
-                            <div className="flex items-center gap-2 flex-wrap">
-                              {(quote.book_title || quote.quote_source) && (
-                                <span className="inline-flex items-center gap-1 font-semibold text-slate-700 dark:text-slate-300">
-                                  <BookOpen className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
-                                  <span>{quote.book_title || quote.quote_source}</span>
+                          {safeImage && (
+                            <div className="bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-700 rounded-xl p-2 space-y-1.5">
+                              <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 px-1">
+                                <span className="inline-flex items-center gap-1 font-bold text-slate-700 dark:text-slate-300">
+                                  <ImageIcon className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                                  <span>صورة مرفقة مع الاقتباس</span>
                                 </span>
-                              )}
-                              {quote.page_number && (
-                                <span className="tabular-nums">• صفحة {quote.page_number}</span>
-                              )}
+                                <button
+                                  type="button"
+                                  onClick={() => setQuoteImageLightboxUrl(safeImage)}
+                                  className="inline-flex items-center gap-1 font-bold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+                                >
+                                  <Maximize2 className="w-3 h-3" />
+                                  <span>تكبير</span>
+                                </button>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => setQuoteImageLightboxUrl(safeImage)}
+                                className="block w-full overflow-hidden rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-950 cursor-zoom-in"
+                              >
+                                <img
+                                  src={safeImage}
+                                  alt="صورة مرفقة مع الاقتباس"
+                                  loading="lazy"
+                                  className="w-full max-h-56 object-contain mx-auto"
+                                />
+                              </button>
                             </div>
-                            {createdDateStr && <span className="tabular-nums">{createdDateStr}</span>}
+                          )}
+
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px] text-slate-600 dark:text-slate-300 bg-white/70 dark:bg-slate-900/50 border border-slate-200/60 dark:border-slate-700/60 rounded-xl px-3 py-2">
+                            {(quote.book_title || quote.quote_source) && (
+                              <div className="inline-flex items-center gap-1 font-semibold">
+                                <BookOpen className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
+                                <span className="text-slate-400">المصدر:</span>
+                                <span>{quote.book_title || quote.quote_source}</span>
+                              </div>
+                            )}
+                            {quote.page_number && (
+                              <div className="inline-flex items-center gap-1 tabular-nums">
+                                <span className="text-slate-400">رقم الصفحة:</span>
+                                <strong className="text-slate-700 dark:text-slate-200">{quote.page_number}</strong>
+                              </div>
+                            )}
+                            {(quote.issue_title || quote.issue_number) && (
+                              <div className="inline-flex items-center gap-1">
+                                <Newspaper className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
+                                <span className="text-slate-400">الإصدار:</span>
+                                <span>
+                                  {quote.issue_title || ''}
+                                  {quote.issue_number ? ` (${quote.issue_number})` : ''}
+                                </span>
+                              </div>
+                            )}
+                            {createdDateStr && (
+                              <div className="inline-flex items-center gap-1 tabular-nums">
+                                <Calendar className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                                <span className="text-slate-400">تاريخ الإرسال:</span>
+                                <span>{createdDateStr}</span>
+                              </div>
+                            )}
+                            {updatedDateStr && (
+                              <div className="inline-flex items-center gap-1 tabular-nums">
+                                <Clock className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                                <span className="text-slate-400">آخر تحديث:</span>
+                                <span>{updatedDateStr}</span>
+                              </div>
+                            )}
                           </div>
                         </div>
                       );
@@ -3164,6 +3365,40 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
           }
         }}
       />
+      {/* Quote Image Lightbox Modal */}
+      {quoteImageLightboxUrl && (
+        <div
+          className="fixed inset-0 z-[100] bg-slate-950/85 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setQuoteImageLightboxUrl(null)}
+        >
+          <div
+            className="relative max-w-4xl w-full bg-slate-900 rounded-2xl border border-slate-700 overflow-hidden shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between px-4 py-3 border-b border-slate-800 text-white text-xs font-bold">
+              <span className="inline-flex items-center gap-1.5">
+                <ImageIcon className="w-4 h-4 text-emerald-400" />
+                <span>معاينة الصورة المرفقة مع الاقتباس</span>
+              </span>
+              <button
+                type="button"
+                onClick={() => setQuoteImageLightboxUrl(null)}
+                className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-slate-800 transition cursor-pointer"
+                aria-label="إغلاق المعاينة"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-3 sm:p-5 bg-slate-950 flex items-center justify-center max-h-[80vh]">
+              <img
+                src={quoteImageLightboxUrl}
+                alt="معاينة الصورة المرفقة"
+                className="max-w-full max-h-[72vh] object-contain rounded-lg"
+              />
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
