@@ -4,7 +4,13 @@ import path from 'path';
 import { INITIAL_BOOKS, INITIAL_CATEGORIES, INITIAL_BORROW_RECORDS, INITIAL_BORROW_REQUESTS, getSeedUsers } from './initial-data.ts';
 import { matchesArabic, normalizeArabic, searchAndRankBooks } from './arabicSearch.ts';
 import { searchBestBookCover, generateBookCoverSvg, buildCompactCoverUrl } from './coverFinder.ts';
-import { sortBooksByShelfLocation } from './shelfSorter.ts';
+import {
+  sortBooksByShelfLocation,
+  parseColumnAndShelf,
+  sanitizeColumnNumber,
+  sanitizeShelfLetter,
+  formatColumnAndShelfLocation,
+} from './shelfSorter.ts';
 import { routeLogToBotChannel } from './discordBotService.ts';
 import { sendDiscordNotification } from './discordService.ts';
 
@@ -52,6 +58,8 @@ export interface DBBook {
   category_name?: string;
   dewey_code?: string;
   shelf_location?: string;
+  column_number?: string;
+  shelf_letter?: string;
   total_copies: number;
   available_copies: number;
   barcode: string;
@@ -365,6 +373,10 @@ class DatabaseManager {
     magazines_quotes_notice_text: 'علمًا أنه لن يُعتمد اقتباسك في مجلة الفيصل إذا كان غير دقيق لغوياً',
     magazines_quotes_notice_visible: 'true',
     reading_group_name: 'مجموعة القراءة',
+    restrict_external_low_copies_enabled: 'true',
+    restrict_external_min_copies: '1',
+    restrict_external_copies_basis: 'total',
+    restrict_external_allow_staff_override: 'false',
     borrowing_terms_pledge: 'أتعهد أنا المستعير أن أحافظ على الكتاب المعار وسلامته، وأن أعيده للمكتبة قبل انتهاء موعد الاستحقاق.',
     footer_copyright_text: 'جميع الحقوق محفوظة © 2026 مكتبة ثانوية الفيصل',
     footer_creator_ar: '',
@@ -2008,6 +2020,60 @@ class DatabaseManager {
   }
 
   // --- Books ---
+  private enrichBookLocationFields(book: DBBook): DBBook {
+    const parsed = parseColumnAndShelf(book.shelf_location || '', book.column_number, book.shelf_letter);
+    const col = sanitizeColumnNumber(book.column_number) || (parsed.col < 99999 ? String(parsed.col) : '');
+    const letter = sanitizeShelfLetter(book.shelf_letter) || sanitizeShelfLetter(parsed.shelf);
+    return {
+      ...book,
+      column_number: col || undefined,
+      shelf_letter: letter || undefined,
+    };
+  }
+
+  private resolveBookLocationPayload(
+    data: Partial<DBBook>,
+    existing?: DBBook
+  ): { column_number?: string; shelf_letter?: string; shelf_location: string } {
+    const hasExplicitCol = data.column_number !== undefined;
+    const hasExplicitShelf = data.shelf_letter !== undefined;
+    const rawShelfInput = data.shelf_location !== undefined ? data.shelf_location : existing?.shelf_location || '';
+    const parsedIncoming = parseColumnAndShelf(rawShelfInput, data.column_number, data.shelf_letter);
+
+    const col = hasExplicitCol
+      ? sanitizeColumnNumber(data.column_number)
+      : data.shelf_location !== undefined
+        ? sanitizeColumnNumber(parsedIncoming.col < 99999 ? parsedIncoming.col : '')
+        : sanitizeColumnNumber(existing?.column_number) ||
+          sanitizeColumnNumber(parsedIncoming.col < 99999 ? parsedIncoming.col : '');
+
+    const letter = hasExplicitShelf
+      ? sanitizeShelfLetter(data.shelf_letter)
+      : data.shelf_location !== undefined
+        ? sanitizeShelfLetter(parsedIncoming.shelf)
+        : sanitizeShelfLetter(existing?.shelf_letter) || sanitizeShelfLetter(parsedIncoming.shelf);
+
+    const existingSticker = parseColumnAndShelf(existing?.shelf_location || '').stickerCode;
+    const stickerCode = parsedIncoming.stickerCode || existingSticker;
+    const fallbackClean = String(rawShelfInput || '')
+      .replace(/\s*-\s*\(ملصق:[^)]*\)/gi, '')
+      .replace(/\s*\(ملصق:[^)]*\)/gi, '')
+      .trim();
+
+    const shelf_location = formatColumnAndShelfLocation({
+      columnNumber: col || undefined,
+      shelfLetter: letter || undefined,
+      stickerCode,
+      fallbackLocation: fallbackClean || 'المكتبة المدرسية',
+    });
+
+    return {
+      column_number: col || undefined,
+      shelf_letter: letter || undefined,
+      shelf_location,
+    };
+  }
+
   async getBooks(search?: string, categoryId?: number, availableOnly?: boolean): Promise<DBBook[]> {
     await this.init();
     let books: DBBook[] = [];
@@ -2047,7 +2113,7 @@ class DatabaseManager {
       }
       query += ' ORDER BY b.id DESC';
       const [rows] = await this.pool.query<any[]>(query, params);
-      books = rows;
+      books = rows.map((r) => this.enrichBookLocationFields(r));
 
       if (search && search.trim()) {
         books = searchAndRankBooks(books, search.trim());
@@ -2067,6 +2133,7 @@ class DatabaseManager {
       } else {
         books = [...books];
       }
+      books = books.map((b) => this.enrichBookLocationFields(b));
     }
 
     return books;
@@ -2082,9 +2149,10 @@ class DatabaseManager {
          WHERE b.id = ? LIMIT 1`,
         [id]
       );
-      return rows[0] || null;
+      return rows[0] ? this.enrichBookLocationFields(rows[0]) : null;
     }
-    return this.localBooks.find((b) => b.id === id) || null;
+    const found = this.localBooks.find((b) => b.id === id);
+    return found ? this.enrichBookLocationFields(found) : null;
   }
 
   async getBookByBarcode(barcode: string): Promise<DBBook | null> {
@@ -2100,16 +2168,16 @@ class DatabaseManager {
          WHERE LOWER(b.barcode) = ? OR LOWER(b.isbn) = ? OR LOWER(b.title) = ? ${isNum ? 'OR b.id = ?' : ''} LIMIT 1`,
         isNum ? [clean, clean, clean, maybeId] : [clean, clean, clean]
       );
-      return rows[0] || null;
+      return rows[0] ? this.enrichBookLocationFields(rows[0]) : null;
     }
-    return (
+    const found =
       this.localBooks.find((b) => 
         b.barcode.toLowerCase() === clean || 
         (b.isbn && b.isbn.toLowerCase() === clean) ||
         b.title.toLowerCase() === clean ||
         (!isNaN(maybeId) && maybeId > 0 && b.id === maybeId)
-      ) || null
-    );
+      ) || null;
+    return found ? this.enrichBookLocationFields(found) : null;
   }
 
   async isBarcodeTaken(barcode: string, excludeId?: number): Promise<boolean> {
@@ -2182,6 +2250,8 @@ class DatabaseManager {
       finalCoverUrl = buildCompactCoverUrl(title, author, category?.name);
     }
 
+    const resolvedLoc = this.resolveBookLocationPayload(data);
+
     let createdBook: DBBook;
     if (this.dbType === 'mysql' && this.pool) {
       const [res]: any = await this.pool.query(
@@ -2196,7 +2266,7 @@ class DatabaseManager {
           data.publish_year ? Number(data.publish_year) : null,
           resolvedCategoryId || null,
           (data.dewey_code || category?.dewey_code || null)?.toString().slice(0, 50) || null,
-          (data.shelf_location || 'المكتبة المدرسية').slice(0, 100),
+          resolvedLoc.shelf_location,
           total,
           available,
           barcode,
@@ -2219,7 +2289,9 @@ class DatabaseManager {
         category_id: resolvedCategoryId,
         category_name: category?.name || data.category_name,
         dewey_code: data.dewey_code || category?.dewey_code,
-        shelf_location: (data.shelf_location || 'المكتبة المدرسية').slice(0, 100),
+        shelf_location: resolvedLoc.shelf_location,
+        column_number: resolvedLoc.column_number,
+        shelf_letter: resolvedLoc.shelf_letter,
         total_copies: total,
         available_copies: available,
         barcode,
@@ -2232,7 +2304,7 @@ class DatabaseManager {
       this.localBooks.unshift(newBook);
       this.localBooks = sortBooksByShelfLocation(this.localBooks);
       this.saveLocalStore();
-      createdBook = newBook;
+      createdBook = this.enrichBookLocationFields(newBook);
     }
 
     if (callerInfo) {
@@ -2378,7 +2450,8 @@ class DatabaseManager {
 
         const bookTitle = data.title.trim().slice(0, 255);
         const bookAuthor = (data.author?.trim() || 'المكتبة المدرسية').slice(0, 150);
-        const shelfLoc = (data.shelf_location || 'المكتبة المدرسية').slice(0, 100);
+        const resolvedLoc = this.resolveBookLocationPayload(data);
+        const shelfLoc = resolvedLoc.shelf_location;
         const dewey = (data.dewey_code || '').toString().slice(0, 50) || undefined;
 
         if (this.dbType === 'mysql' && this.pool) {
@@ -2388,6 +2461,8 @@ class DatabaseManager {
             author: bookAuthor,
             category_id: categoryId,
             shelf_location: shelfLoc,
+            column_number: resolvedLoc.column_number,
+            shelf_letter: resolvedLoc.shelf_letter,
             dewey_code: dewey,
             total_copies: total,
             available_copies: available,
@@ -2407,6 +2482,8 @@ class DatabaseManager {
             category_name: categoryName,
             dewey_code: dewey,
             shelf_location: shelfLoc,
+            column_number: resolvedLoc.column_number,
+            shelf_letter: resolvedLoc.shelf_letter,
             total_copies: total,
             available_copies: available,
             barcode: candidateBarcode,
@@ -2417,7 +2494,7 @@ class DatabaseManager {
             created_at: new Date().toISOString()
           };
           this.localBooks.unshift(newBook);
-          created.push(newBook);
+          created.push(this.enrichBookLocationFields(newBook));
         }
       } catch (err: any) {
         console.error(`Failed to bulk create book "${data.title}":`, err);
@@ -2455,6 +2532,18 @@ class DatabaseManager {
     callerInfo?: { name?: string; role?: any; id?: number }
   ): Promise<DBBook | null> {
     await this.init();
+    const existingBook = await this.getBookById(id);
+    if (!existingBook) return null;
+
+    const touchesLocation =
+      data.column_number !== undefined ||
+      data.shelf_letter !== undefined ||
+      data.shelf_location !== undefined;
+
+    const resolvedLoc = touchesLocation
+      ? this.resolveBookLocationPayload(data, existingBook)
+      : null;
+
     let updatedBook: DBBook | null = null;
     if (this.dbType === 'mysql' && this.pool) {
       await this.pool.query(
@@ -2480,7 +2569,7 @@ class DatabaseManager {
           data.publish_year || null,
           data.category_id || null,
           data.dewey_code || null,
-          data.shelf_location || null,
+          resolvedLoc ? resolvedLoc.shelf_location : data.shelf_location || null,
           data.total_copies ?? null,
           data.available_copies ?? null,
           data.cover_url || null,
@@ -2493,6 +2582,11 @@ class DatabaseManager {
       const book = this.localBooks.find((b) => b.id === id);
       if (!book) return null;
       Object.assign(book, data);
+      if (resolvedLoc) {
+        book.shelf_location = resolvedLoc.shelf_location;
+        book.column_number = resolvedLoc.column_number;
+        book.shelf_letter = resolvedLoc.shelf_letter;
+      }
       if (data.category_id !== undefined) {
         book.category_id = data.category_id ? Number(data.category_id) : undefined;
         const cat = this.localCategories.find((c) => c.id === book.category_id);
@@ -2500,7 +2594,7 @@ class DatabaseManager {
       }
       this.localBooks = sortBooksByShelfLocation(this.localBooks);
       this.saveLocalStore();
-      updatedBook = book;
+      updatedBook = this.enrichBookLocationFields(book);
     }
 
     if (callerInfo && updatedBook) {
@@ -2668,6 +2762,13 @@ class DatabaseManager {
     const patronLoans = await this.getPatronLoans(patron.id);
     const activeLoans = patronLoans.filter((l) => l.status === 'active' || l.status === 'overdue' || l.status === 'renewed');
     const isStaff = callerRole === 'admin' || callerRole === 'manager' || callerRole === 'librarian';
+
+    if (loanType === 'external') {
+      const restriction = await this.evaluateExternalBorrowRestriction(book, { isStaffAction: isStaff });
+      if (restriction.blocked) {
+        return { success: false, message: restriction.reason };
+      }
+    }
 
     if (activeLoans.length >= patron.max_borrow_limit && !overrideLimit && !isStaff) {
       return { success: false, message: `تجاوز المستعير الحد الأقصى المسموح به للإعارة (${patron.max_borrow_limit} كتب).` };
@@ -3504,6 +3605,177 @@ class DatabaseManager {
     };
   }
 
+  async syncExistingBooksLocations(
+    callerInfo?: { name?: string; role?: any; id?: number },
+    manualUpdates?: Array<{ id: number; column_number?: string; shelf_letter?: string; shelf_location?: string }>
+  ): Promise<{
+    success: boolean;
+    totalBooks: number;
+    syncedCount: number;
+    alreadySyncedCount: number;
+    missingCount: number;
+    missingBooks: Array<{
+      id: number;
+      title: string;
+      author: string;
+      shelf_location?: string;
+      column_number?: string;
+      shelf_letter?: string;
+    }>;
+    syncedAt: string;
+  }> {
+    await this.init();
+    if (this.dbType !== 'mysql') {
+      this.reloadLocalStore();
+    }
+
+    const manualMap = new Map<
+      number,
+      { column_number?: string; shelf_letter?: string; shelf_location?: string }
+    >();
+    if (Array.isArray(manualUpdates)) {
+      for (const item of manualUpdates) {
+        const bId = Number(item?.id);
+        if (bId > 0) {
+          manualMap.set(bId, item);
+        }
+      }
+    }
+
+    const booksList = this.dbType === 'mysql' ? await this.getBooks() : this.localBooks;
+    let syncedCount = 0;
+    let alreadySyncedCount = 0;
+    const missingBooks: Array<{
+      id: number;
+      title: string;
+      author: string;
+      shelf_location?: string;
+      column_number?: string;
+      shelf_letter?: string;
+    }> = [];
+
+    for (const book of booksList) {
+      const manual = manualMap.get(Number(book.id));
+      const parsedFromLoc = parseColumnAndShelf(
+        book.shelf_location || '',
+        book.column_number,
+        book.shelf_letter
+      );
+
+      let descCol = '';
+      let descLetter = '';
+      if (parsedFromLoc.col >= 99999 || !parsedFromLoc.shelf) {
+        const descMatch = String(book.description || '').match(/الموقع:\s*([^\n|]+)/i);
+        if (descMatch) {
+          const parsedDesc = parseColumnAndShelf(descMatch[1].trim());
+          if (parsedDesc.col < 99999) descCol = String(parsedDesc.col);
+          descLetter = sanitizeShelfLetter(parsedDesc.shelf);
+        }
+      }
+
+      let finalCol =
+        manual && manual.column_number !== undefined
+          ? sanitizeColumnNumber(manual.column_number)
+          : sanitizeColumnNumber(book.column_number) ||
+            (parsedFromLoc.col < 99999 ? String(parsedFromLoc.col) : '') ||
+            descCol;
+
+      let finalLetter =
+        manual && manual.shelf_letter !== undefined
+          ? sanitizeShelfLetter(manual.shelf_letter)
+          : sanitizeShelfLetter(book.shelf_letter) ||
+            sanitizeShelfLetter(parsedFromLoc.shelf) ||
+            descLetter;
+
+      const stickerCode = parsedFromLoc.stickerCode;
+      const cleanExistingFallback = String(book.shelf_location || '')
+        .replace(/\s*-\s*\(ملصق:[^)]*\)/gi, '')
+        .replace(/\s*\(ملصق:[^)]*\)/gi, '')
+        .trim();
+
+      const finalShelfLocation =
+        finalCol || finalLetter
+          ? formatColumnAndShelfLocation({
+              columnNumber: finalCol || undefined,
+              shelfLetter: finalLetter || undefined,
+              stickerCode,
+            })
+          : manual?.shelf_location?.trim()
+            ? formatColumnAndShelfLocation({
+                stickerCode,
+                fallbackLocation: manual.shelf_location.trim(),
+              })
+            : book.shelf_location || cleanExistingFallback || 'المكتبة المدرسية';
+
+      const prevCol = sanitizeColumnNumber(book.column_number);
+      const prevLetter = sanitizeShelfLetter(book.shelf_letter);
+      const prevLoc = (book.shelf_location || '').trim();
+
+      const changed =
+        prevCol !== finalCol ||
+        prevLetter !== finalLetter ||
+        prevLoc !== finalShelfLocation;
+
+      if (changed) {
+        if (this.dbType === 'mysql' && this.pool) {
+          await this.pool.query('UPDATE books SET shelf_location = ? WHERE id = ?', [
+            finalShelfLocation,
+            book.id,
+          ]);
+        } else {
+          book.column_number = finalCol || undefined;
+          book.shelf_letter = finalLetter || undefined;
+          book.shelf_location = finalShelfLocation;
+        }
+        syncedCount++;
+      } else {
+        alreadySyncedCount++;
+      }
+
+      if (!finalCol || !finalLetter) {
+        missingBooks.push({
+          id: book.id,
+          title: book.title,
+          author: book.author,
+          shelf_location: finalShelfLocation,
+          column_number: finalCol || '',
+          shelf_letter: finalLetter || '',
+        });
+      }
+    }
+
+    if (this.dbType !== 'mysql') {
+      this.localBooks = sortBooksByShelfLocation(this.localBooks);
+      this.saveLocalStore();
+    }
+
+    const syncedAt = new Date().toISOString();
+    const actorName = callerInfo?.name || 'أمين الفهرسة';
+    const actorRole = callerInfo?.role && callerInfo.role !== 'system' ? callerInfo.role : 'librarian';
+
+    this.addLog({
+      action_type: 'catalog_recalculated',
+      actor_id: callerInfo?.id,
+      actor_name: actorName,
+      actor_role: actorRole,
+      target_type: 'book',
+      target_title: 'مزامنة مواقع العامود والرف للكتب الحالية',
+      details: {
+        summary: `تمت مزامنة مواقع العامود والرف لـ ${booksList.length} كتاب بواسطة (${actorName}): تم تحديث ${syncedCount} كتاب، وتبقي ${missingBooks.length} كتاب بحاجة لتحديد العامود أو الرف.`,
+      },
+    }).catch(() => {});
+
+    return {
+      success: true,
+      totalBooks: booksList.length,
+      syncedCount,
+      alreadySyncedCount,
+      missingCount: missingBooks.length,
+      missingBooks,
+      syncedAt,
+    };
+  }
+
   async syncCirculationAndLoans(callerInfo?: {
     name?: string;
     role?: any;
@@ -3714,6 +3986,15 @@ class DatabaseManager {
 
     const finalLoanType = data.loan_type === 'internal' ? 'internal' : 'external';
     const settingsObj = await this.getSettings();
+    if (finalLoanType === 'external') {
+      const restriction = await this.evaluateExternalBorrowRestriction(book, {
+        isStaffAction: false,
+        settings: settingsObj,
+      });
+      if (restriction.blocked) {
+        return { success: false, error: restriction.reason };
+      }
+    }
     const defaultExternalDays = Math.max(
       1,
       Math.min(365, parseInt(String(settingsObj?.default_loan_days || '14'), 10) || 14)
@@ -4003,6 +4284,13 @@ class DatabaseManager {
     }
 
     const finalLoanType = overrideLoanType || req.loan_type || 'external';
+    const isStaff = callerRole === 'admin' || callerRole === 'manager' || callerRole === 'librarian';
+    if (finalLoanType === 'external') {
+      const restriction = await this.evaluateExternalBorrowRestriction(book, { isStaffAction: isStaff });
+      if (restriction.blocked) {
+        return { success: false, error: restriction.reason };
+      }
+    }
     const finalDays =
       days !== undefined
         ? days
@@ -4241,6 +4529,59 @@ class DatabaseManager {
     return { ...this.localSettings };
   }
 
+  async evaluateExternalBorrowRestriction(
+    book: Pick<DBBook, 'total_copies' | 'available_copies'> | null | undefined,
+    options?: { isStaffAction?: boolean; settings?: Record<string, string> }
+  ): Promise<{ blocked: boolean; reason: string; basisCount: number; threshold: number; basis: 'total' | 'available' }> {
+    const settingsObj = options?.settings || (await this.getSettings());
+    const enabled = settingsObj?.restrict_external_low_copies_enabled !== 'false';
+    const parsedThreshold = parseInt(String(settingsObj?.restrict_external_min_copies ?? '1'), 10);
+    const threshold = Number.isFinite(parsedThreshold)
+      ? Math.max(1, Math.min(100, parsedThreshold))
+      : 1;
+    const basis: 'total' | 'available' =
+      settingsObj?.restrict_external_copies_basis === 'available' ? 'available' : 'total';
+    const allowStaffOverride = settingsObj?.restrict_external_allow_staff_override === 'true';
+
+    const totalCopies = Math.max(0, Number(book?.total_copies ?? 1));
+    const availableCopies = Math.max(0, Number(book?.available_copies ?? 0));
+    const basisCount = basis === 'available' ? availableCopies : totalCopies;
+
+    if (!enabled || !book) {
+      return { blocked: false, reason: '', basisCount, threshold, basis };
+    }
+
+    if (basisCount > threshold) {
+      return { blocked: false, reason: '', basisCount, threshold, basis };
+    }
+
+    if (options?.isStaffAction && allowStaffOverride) {
+      return { blocked: false, reason: '', basisCount, threshold, basis };
+    }
+
+    const formatCount = (n: number) => {
+      if (n === 0) return '0 نسخة';
+      if (n === 1) return 'نسخة واحدة';
+      if (n === 2) return 'نسختين';
+      if (n >= 3 && n <= 10) return `${n} نسخ`;
+      return `${n} نسخة`;
+    };
+
+    const basisLabel =
+      basis === 'available'
+        ? `النسخ المتوفرة حالياً (${formatCount(basisCount)})`
+        : `نسخ هذا الكتاب (${formatCount(basisCount)})`;
+    const thresholdLabel = threshold === 1 ? 'نسخة واحدة فقط' : `${formatCount(threshold)} فأقل`;
+
+    return {
+      blocked: true,
+      basisCount,
+      threshold,
+      basis,
+      reason: `عذراً، الاستعارة الخارجية ممنوعة لهذا الكتاب لأن ${basisLabel} ضمن حد التقييد (${thresholdLabel}). يمكنك استعارته استعارة داخلية داخل قاعة المكتبة فقط.`,
+    };
+  }
+
   async updateSettings(
     settings: Record<string, string>,
     callerInfo?: { name?: string; role?: any; id?: number },
@@ -4279,6 +4620,10 @@ class DatabaseManager {
       magazines_quotes_notice_text: 'نص التنويه أسفل تعهد الاقتباس (مجلة الفيصل)',
       magazines_quotes_notice_visible: 'إظهار/إخفاء التنويه أسفل تعهد الاقتباس',
       reading_group_name: 'اسم مجموعة القراءة المخصص',
+      restrict_external_low_copies_enabled: 'تفعيل/إيقاف منع الاستعارة الخارجية حسب عدد النسخ',
+      restrict_external_min_copies: 'الحد الأقصى لعدد النسخ الممنوعة من الاستعارة الخارجية',
+      restrict_external_copies_basis: 'معيار احتساب النسخ لمنع الاستعارة الخارجية',
+      restrict_external_allow_staff_override: 'سماح المشرفين بالاستثناء من منع الاستعارة الخارجية',
       site_typography_config: 'إعدادات الخطوط (بما فيها خط عنوان المكتبة)',
       site_theme_config: 'ألوان وهوية الموقع',
       portal_allow_card_print: 'طباعة بطاقة المكتبة',

@@ -646,6 +646,8 @@ export const GoogleSheetsImporterModal: React.FC<GoogleSheetsImporterModalProps>
           category_name: finalCatName,
           category_raw: finalCatName,
           shelf_location: r.shelfLocation,
+          column_number: r.columnNum || undefined,
+          shelf_letter: r.shelfLetter || undefined,
           dewey_code: r.numberCode || '000',
           total_copies: r.copies,
           available_copies: r.copies,

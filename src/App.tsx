@@ -1040,6 +1040,40 @@ export default function App() {
     }
   };
 
+  const handleSyncBookLocations = async (
+    updates?: Array<{ id: number; column_number?: string; shelf_letter?: string; shelf_location?: string }>
+  ) => {
+    try {
+      const res = await fetch('/api/books/sync-locations', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...getAuthHeaders(),
+        },
+        body: JSON.stringify({
+          updates,
+          caller_name: currentUser?.full_name || currentUser?.username,
+          caller_role: currentUser?.role,
+          caller_id: currentUser?.id,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        return {
+          success: false,
+          error: data.error || 'تعذر مزامنة مواقع الكتب الحالية',
+        };
+      }
+      await refreshData();
+      return data;
+    } catch (err: any) {
+      return {
+        success: false,
+        error: err?.message || 'حدث خطأ في الاتصال بالخادم أثناء مزامنة المواقع',
+      };
+    }
+  };
+
   const handleSyncCirculation = async (): Promise<{
     success: boolean;
     message?: string;
@@ -1624,6 +1658,7 @@ export default function App() {
                   <BorrowRequestsReviewModule
                     requests={borrowRequests}
                     books={books}
+                    siteSettings={rawSiteSettings}
                     onRefresh={handleSyncCirculation}
                     onApprove={handleApproveBorrowRequest}
                     onReject={handleRejectBorrowRequest}
@@ -1651,6 +1686,7 @@ export default function App() {
                   <CatalogingModule
                     books={books}
                     categories={categories}
+                    siteSettings={rawSiteSettings}
                     onAddBook={handleAddBook}
                     onUpdateBook={handleUpdateBook}
                     onDeleteBook={handleDeleteBook}
@@ -1658,6 +1694,7 @@ export default function App() {
                     onRefreshCategories={refreshData}
                     onClearAllBooks={handleClearAllBooks}
                     onRecalculateLibrary={handleRecalculateLibrary}
+                    onSyncBookLocations={handleSyncBookLocations}
                   />
                 )}
 
@@ -1667,6 +1704,7 @@ export default function App() {
                     books={books}
                     patrons={patrons}
                     activeLoans={activeLoans}
+                    siteSettings={rawSiteSettings}
                     onBorrow={handleBorrow}
                     onReturn={handleReturn}
                     onRenew={handleRenew}

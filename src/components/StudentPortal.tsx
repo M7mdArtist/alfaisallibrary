@@ -56,6 +56,7 @@ import { isSafeQuoteImageUrl } from '../utils/quoteImage';
 import { Book, Category, User as UserType, BorrowRequest, BorrowRecord, SavedBookItem, SavedBookListType, MagazineQuote } from '../types';
 import { matchesArabic, searchAndRankBooks, getBookStickerCode } from '../utils/arabicSearch';
 import { sortBooksByShelfLocation } from '../utils/shelfSorter';
+import { evaluateExternalBorrowRestriction } from '../utils/borrowRestrictions';
 import type { StudentPreferences } from './StudentSettingsModal';
 const StudentSettingsModal = lazy(() =>
   import('./StudentSettingsModal').then((m) => ({ default: m.StudentSettingsModal }))
@@ -136,6 +137,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategories, setSelectedCategories] = useState<number[]>([]);
   const [onlyAvailable, setOnlyAvailable] = useState(false);
+  const [onlyExternalBorrowable, setOnlyExternalBorrowable] = useState(false);
   const [listFilter, setListFilter] = useState<'all' | 'favorites' | 'read_later'>('all');
 
   const toggleCategoryFilter = (catId: number) => {
@@ -431,9 +433,22 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
     }
   }, [currentUser]);
 
+  const selectedBookExternalRestriction = useMemo(
+    () =>
+      evaluateExternalBorrowRestriction(selectedBookModal, librarySettings, {
+        isStaffAction: false,
+      }),
+    [selectedBookModal, librarySettings]
+  );
+
   useEffect(() => {
     if (selectedBookModal) {
-      const preferredType = studentPrefs.defaultLoanType || 'external';
+      const restriction = evaluateExternalBorrowRestriction(selectedBookModal, librarySettings, {
+        isStaffAction: false,
+      });
+      const preferredType = restriction.blocked
+        ? 'internal'
+        : studentPrefs.defaultLoanType || 'external';
       setRequestLoanType(preferredType);
       setRequestDays(preferredType === 'internal' ? 0 : defaultExternalLoanDays);
       setIsCustomRequestDays(false);
@@ -444,7 +459,16 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
       setPledgeAccepted(false);
       setPledgeError(null);
     }
-  }, [selectedBookModal, studentPrefs.defaultLoanType, defaultExternalLoanDays]);
+  }, [selectedBookModal, studentPrefs.defaultLoanType, defaultExternalLoanDays, librarySettings]);
+
+  useEffect(() => {
+    if (selectedBookExternalRestriction.blocked && requestLoanType === 'external') {
+      setRequestLoanType('internal');
+      setRequestDays(0);
+      setIsCustomRequestDays(false);
+      setDurationError(null);
+    }
+  }, [selectedBookExternalRestriction.blocked, requestLoanType]);
 
   const effectiveRequestDays = useMemo(() => {
     const min = requestLoanType === 'internal' ? 0 : 1;
@@ -541,6 +565,13 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
     if (onlyAvailable) {
       result = result.filter((b) => b.available_copies > 0);
     }
+    if (onlyExternalBorrowable) {
+      result = result.filter(
+        (b) =>
+          b.available_copies > 0 &&
+          !evaluateExternalBorrowRestriction(b, librarySettings, { isStaffAction: false }).blocked
+      );
+    }
     if (deferredSearchQuery.trim()) {
       result = searchAndRankBooks(result, deferredSearchQuery.trim());
     } else {
@@ -555,7 +586,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
       }
     }
     return result;
-  }, [books, listFilter, favoriteBookIds, readLaterBookIds, selectedCategories, onlyAvailable, deferredSearchQuery, studentPrefs.defaultSort]);
+  }, [books, listFilter, favoriteBookIds, readLaterBookIds, selectedCategories, onlyAvailable, onlyExternalBorrowable, librarySettings, deferredSearchQuery, studentPrefs.defaultSort]);
 
   // Incremental rendering window to keep DOM lightweight on low-end school devices
   const PAGE_SIZE = 24;
@@ -563,7 +594,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
 
   useEffect(() => {
     setVisibleCount(PAGE_SIZE);
-  }, [searchQuery, listFilter, selectedCategories, onlyAvailable, studentPrefs.defaultSort, studentPrefs.cardDensity]);
+  }, [searchQuery, listFilter, selectedCategories, onlyAvailable, onlyExternalBorrowable, studentPrefs.defaultSort, studentPrefs.cardDensity]);
 
   const visibleBooks = useMemo(
     () => filteredBooks.slice(0, visibleCount),
@@ -629,6 +660,17 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
 
     if (!allowStudentRequests) {
       setBorrowErrorNotice('تم تعطيل تقديم طلبات الاستعارة الإلكترونية للطلاب حالياً من إعدادات المكتبة. يرجى مراجعة مكتب الإعارة.');
+      return;
+    }
+
+    const restriction = evaluateExternalBorrowRestriction(book, librarySettings, {
+      isStaffAction: false,
+    });
+    if (requestLoanType === 'external' && restriction.blocked) {
+      setBorrowErrorNotice(restriction.reason);
+      setRequestLoanType('internal');
+      setRequestDays(0);
+      setIsCustomRequestDays(false);
       return;
     }
 
@@ -1065,6 +1107,22 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
               <span>المتوفر فقط</span>
             </label>
 
+            <button
+              type="button"
+              aria-pressed={onlyExternalBorrowable}
+              onClick={() => setOnlyExternalBorrowable((prev) => !prev)}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold transition cursor-pointer shrink-0 ${
+                onlyExternalBorrowable
+                  ? 'bg-blue-600 text-white shadow-xs ring-2 ring-blue-200 dark:ring-blue-900/60'
+                  : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-blue-50 dark:hover:bg-blue-950/40'
+              }`}
+              title="تصفية الكتب المتاحة للاستعارة الخارجية (للمنزل) فقط"
+            >
+              <Home className={`w-3.5 h-3.5 shrink-0 ${onlyExternalBorrowable ? 'text-white' : 'text-blue-600 dark:text-blue-400'}`} />
+              <span>متاح للإعارة الخارجية</span>
+              {onlyExternalBorrowable && <Check className="w-3.5 h-3.5 shrink-0" />}
+            </button>
+
             {currentUser && !isSearchOnlyUser && allowStudentSavedBooks && (
               <>
                 <button
@@ -1103,7 +1161,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
             <span>عرض </span>
             <strong className="text-slate-800 dark:text-slate-100 font-bold">{filteredBooks.length}</strong>
             <span> كتاب</span>
-            {(searchQuery || selectedCategories.length > 0 || onlyAvailable || listFilter !== 'all') && (
+            {(searchQuery || selectedCategories.length > 0 || onlyAvailable || onlyExternalBorrowable || listFilter !== 'all') && (
               <span className="text-blue-600 dark:text-blue-400 mr-1 font-bold">
                 (مُصفى{selectedCategories.length > 1 ? ` - ${selectedCategories.length} تصنيفات` : ''})
               </span>
@@ -1151,13 +1209,14 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
               </button>
             </div>
 
-            {(searchQuery || selectedCategories.length > 0 || onlyAvailable || listFilter !== 'all') && (
+            {(searchQuery || selectedCategories.length > 0 || onlyAvailable || onlyExternalBorrowable || listFilter !== 'all') && (
               <button
                 type="button"
                 onClick={() => {
                   setSearchQuery('');
                   setSelectedCategories([]);
                   setOnlyAvailable(false);
+                  setOnlyExternalBorrowable(false);
                   setListFilter('all');
                 }}
                 className="text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300 font-semibold cursor-pointer"
@@ -1589,6 +1648,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                 setSearchQuery('');
                 setSelectedCategories([]);
                 setOnlyAvailable(false);
+                setOnlyExternalBorrowable(false);
                 setListFilter('all');
               }}
               className="bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-900/60 text-xs font-bold px-4 py-2 rounded-xl transition cursor-pointer"
@@ -2942,23 +3002,53 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       <button
                         type="button"
+                        disabled={selectedBookExternalRestriction.blocked}
                         onClick={() => {
+                          if (selectedBookExternalRestriction.blocked) return;
                           setRequestLoanType('external');
                           setIsCustomRequestDays(false);
                           setRequestDays(defaultExternalLoanDays);
                           setDurationError(null);
                         }}
-                        className={`p-2.5 rounded-xl border text-right transition cursor-pointer flex items-start gap-2.5 ${
-                          requestLoanType === 'external'
-                            ? 'bg-blue-600 text-white border-blue-600 shadow-2xs ring-2 ring-blue-200 dark:ring-blue-500/40'
-                            : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-blue-50/50 dark:hover:bg-slate-800'
+                        className={`p-2.5 rounded-xl border text-right transition flex items-start gap-2.5 ${
+                          selectedBookExternalRestriction.blocked
+                            ? 'bg-slate-100 dark:bg-slate-900/50 border-slate-200 dark:border-slate-800 text-slate-400 dark:text-slate-500 opacity-75 cursor-not-allowed'
+                            : requestLoanType === 'external'
+                            ? 'bg-blue-600 text-white border-blue-600 shadow-2xs ring-2 ring-blue-200 dark:ring-blue-500/40 cursor-pointer'
+                            : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-blue-50/50 dark:hover:bg-slate-800 cursor-pointer'
                         }`}
                       >
-                        <Home className={`w-4 h-4 shrink-0 mt-0.5 ${requestLoanType === 'external' ? 'text-white' : 'text-blue-600 dark:text-blue-400'}`} />
+                        <Home
+                          className={`w-4 h-4 shrink-0 mt-0.5 ${
+                            selectedBookExternalRestriction.blocked
+                              ? 'text-slate-400'
+                              : requestLoanType === 'external'
+                              ? 'text-white'
+                              : 'text-blue-600 dark:text-blue-400'
+                          }`}
+                        />
                         <div>
-                          <strong className="text-xs font-bold block">استعارة خارجية (للمنزل)</strong>
-                          <span className={`text-[10px] block mt-0.5 ${requestLoanType === 'external' ? 'text-blue-100' : 'text-slate-500 dark:text-slate-400'}`}>
-                            أخذ الكتاب إلى المنزل بالمدة التي تحددها
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <strong className="text-xs font-bold block">استعارة خارجية (للمنزل)</strong>
+                            {selectedBookExternalRestriction.blocked && (
+                              <span className="inline-flex items-center gap-0.5 text-[9px] font-bold px-1.5 py-0.5 rounded bg-rose-100 dark:bg-rose-950/70 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800/70">
+                                <Lock className="w-2.5 h-2.5" />
+                                <span>غير متاحة</span>
+                              </span>
+                            )}
+                          </div>
+                          <span
+                            className={`text-[10px] block mt-0.5 ${
+                              selectedBookExternalRestriction.blocked
+                                ? 'text-slate-400 dark:text-slate-500'
+                                : requestLoanType === 'external'
+                                ? 'text-blue-100'
+                                : 'text-slate-500 dark:text-slate-400'
+                            }`}
+                          >
+                            {selectedBookExternalRestriction.blocked
+                              ? 'متاح للمطالعة الداخلية داخل المكتبة فقط'
+                              : 'أخذ الكتاب إلى المنزل بالمدة التي تحددها'}
                           </span>
                         </div>
                       </button>
@@ -2986,6 +3076,12 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                         </div>
                       </button>
                     </div>
+                    {selectedBookExternalRestriction.blocked && (
+                      <div className="mt-2 bg-amber-50/90 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/70 rounded-xl p-2.5 flex items-start gap-2 text-[11px] text-amber-900 dark:text-amber-200 font-semibold">
+                        <Lock className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                        <span>{selectedBookExternalRestriction.reason}</span>
+                      </div>
+                    )}
                   </div>
 
                   {/* Select loan duration */}

@@ -723,6 +723,24 @@ async function startServer() {
     }
   });
 
+  // Books: Sync column (number) & shelf (letter) locations across existing catalog
+  app.post('/api/books/sync-locations', async (req, res) => {
+    try {
+      const caller = getCaller(req);
+      if (caller.role !== 'admin' && caller.role !== 'manager' && caller.role !== 'librarian') {
+        return res.status(403).json({ error: 'غير مصرح: الكادر الإداري فقط يملك صلاحية مزامنة مواقع الكتب.' });
+      }
+      const updates = Array.isArray(req.body?.updates) ? req.body.updates : undefined;
+      const result = await db.syncExistingBooksLocations(caller, updates);
+      res.json({
+        ...result,
+        message: `تمت مزامنة ${result.totalBooks} كتاب (تم تحديث ${result.syncedCount} كتاب).`,
+      });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message || 'تعذر مزامنة مواقع الكتب الحالية' });
+    }
+  });
+
   // Circulation: Borrow (Check-out)
   const handleBorrowHandler = async (req: any, res: any) => {
     try {
@@ -1808,6 +1826,33 @@ async function startServer() {
           payload.magazines_quotes_notice_visible === 'false'
             ? 'false'
             : 'true';
+      }
+
+      if ('restrict_external_low_copies_enabled' in payload) {
+        payload.restrict_external_low_copies_enabled =
+          payload.restrict_external_low_copies_enabled === false ||
+          payload.restrict_external_low_copies_enabled === 'false'
+            ? 'false'
+            : 'true';
+      }
+
+      if ('restrict_external_min_copies' in payload) {
+        const parsedMin = parseInt(String(payload.restrict_external_min_copies ?? '1'), 10);
+        const clampedMin = Number.isFinite(parsedMin) ? Math.max(1, Math.min(100, parsedMin)) : 1;
+        payload.restrict_external_min_copies = String(clampedMin);
+      }
+
+      if ('restrict_external_copies_basis' in payload) {
+        payload.restrict_external_copies_basis =
+          payload.restrict_external_copies_basis === 'available' ? 'available' : 'total';
+      }
+
+      if ('restrict_external_allow_staff_override' in payload) {
+        payload.restrict_external_allow_staff_override =
+          payload.restrict_external_allow_staff_override === true ||
+          payload.restrict_external_allow_staff_override === 'true'
+            ? 'true'
+            : 'false';
       }
 
       if ('footer_copyright_text' in payload) {

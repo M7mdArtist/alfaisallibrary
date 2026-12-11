@@ -41,6 +41,8 @@ export interface Book {
   category_name?: string;
   dewey_code?: string;
   shelf_location?: string;
+  column_number?: string;
+  shelf_letter?: string;
   total_copies: number;
   available_copies: number;
   barcode: string;

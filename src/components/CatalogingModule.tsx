@@ -1,17 +1,44 @@
 import React, { useState, useMemo, useEffect, useDeferredValue, lazy, Suspense } from 'react';
-import { PlusCircle, Book, Tag, Printer, Trash2, Edit3, Check, Layers, RefreshCw, FileSpreadsheet, X, AlertCircle, Sparkles, FolderPlus, Search, CheckCircle2, Image as ImageIcon, SlidersHorizontal, RotateCcw, Filter, Bookmark } from 'lucide-react';
+import { PlusCircle, Book, Tag, Printer, Trash2, Edit3, Check, Layers, RefreshCw, FileSpreadsheet, X, AlertCircle, Sparkles, FolderPlus, Search, CheckCircle2, Image as ImageIcon, SlidersHorizontal, RotateCcw, Filter, Bookmark, Columns3, MapPin } from 'lucide-react';
 import { Book as BookType, Category } from '../types';
 import { matchesArabic, searchAndRankBooks, getBookStickerCode } from '../utils/arabicSearch';
 
 const GoogleSheetsImporterModal = lazy(() =>
   import('./GoogleSheetsImporterModal').then((m) => ({ default: m.GoogleSheetsImporterModal }))
 );
-import { sortBooksByShelfLocation } from '../utils/shelfSorter';
+import {
+  sortBooksByShelfLocation,
+  parseColumnAndShelf,
+  sanitizeColumnNumber,
+  sanitizeShelfLetter,
+  formatColumnAndShelfLocation,
+  COMMON_SHELF_LETTERS,
+} from '../utils/shelfSorter';
+import { evaluateExternalBorrowRestriction } from '../utils/borrowRestrictions';
 import { BookSpineInput, QuickSpineModal, SpineLabelData, parseSpineCode, formatSpineCode } from './BookSpineEditor';
+
+export interface SyncBookLocationsResult {
+  success: boolean;
+  totalBooks?: number;
+  syncedCount?: number;
+  alreadySyncedCount?: number;
+  missingCount?: number;
+  missingBooks?: Array<{
+    id: number;
+    title: string;
+    author: string;
+    shelf_location?: string;
+    column_number?: string;
+    shelf_letter?: string;
+  }>;
+  message?: string;
+  error?: string;
+}
 
 interface CatalogingModuleProps {
   books: BookType[];
   categories: Category[];
+  siteSettings?: Record<string, any> | null;
   onAddBook: (bookData: Partial<BookType>) => Promise<boolean>;
   onUpdateBook: (id: number, bookData: Partial<BookType>) => Promise<boolean>;
   onDeleteBook: (id: number) => Promise<boolean>;
@@ -19,11 +46,15 @@ interface CatalogingModuleProps {
   onRefreshCategories?: () => void;
   onClearAllBooks?: () => Promise<boolean>;
   onRecalculateLibrary?: () => Promise<any>;
+  onSyncBookLocations?: (
+    updates?: Array<{ id: number; column_number?: string; shelf_letter?: string; shelf_location?: string }>
+  ) => Promise<SyncBookLocationsResult>;
 }
 
 export const CatalogingModule: React.FC<CatalogingModuleProps> = ({
   books,
   categories,
+  siteSettings,
   onAddBook,
   onUpdateBook,
   onDeleteBook,
@@ -31,6 +62,7 @@ export const CatalogingModule: React.FC<CatalogingModuleProps> = ({
   onRefreshCategories,
   onClearAllBooks,
   onRecalculateLibrary,
+  onSyncBookLocations,
 }) => {
   const [isAddingNew, setIsAddingNew] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
@@ -39,6 +71,12 @@ export const CatalogingModule: React.FC<CatalogingModuleProps> = ({
   const [isImporterOpen, setIsImporterOpen] = useState(false);
   const [isClearConfirmOpen, setIsClearConfirmOpen] = useState(false);
   const [isClearingAll, setIsClearingAll] = useState(false);
+
+  // Sync Existing Book Locations Modal State
+  const [isSyncLocationsOpen, setIsSyncLocationsOpen] = useState(false);
+  const [isSyncingLocations, setIsSyncingLocations] = useState(false);
+  const [syncLocationsResult, setSyncLocationsResult] = useState<SyncBookLocationsResult | null>(null);
+  const [manualLocationEdits, setManualLocationEdits] = useState<Record<number, { col: string; letter: string }>>({});
 
   // Category Manager Modal State
   const [isCategoryModalOpen, setIsCategoryModalOpen] = useState(false);
@@ -57,7 +95,10 @@ export const CatalogingModule: React.FC<CatalogingModuleProps> = ({
   const [publisher, setPublisher] = useState('');
   const [publishYear, setPublishYear] = useState<number | ''>('');
   const [categoryId, setCategoryId] = useState<number | ''>(categories[0]?.id || '');
+  const [columnNumber, setColumnNumber] = useState('');
+  const [shelfLetter, setShelfLetter] = useState('');
   const [shelfLocation, setShelfLocation] = useState('');
+  const [showCustomShelfNote, setShowCustomShelfNote] = useState(false);
   const [totalCopies, setTotalCopies] = useState<number>(1);
   const [barcode, setBarcode] = useState(`BOOK-${Math.floor(100000 + Math.random() * 900000)}`);
   const [coverUrl, setCoverUrl] = useState('');
@@ -65,6 +106,55 @@ export const CatalogingModule: React.FC<CatalogingModuleProps> = ({
   const [pages, setPages] = useState<number | ''>('');
   const [catalogSearch, setCatalogSearch] = useState('');
   const deferredCatalogSearch = useDeferredValue(catalogSearch);
+
+  const computedShelfLocation = useMemo(() => {
+    const cleanCol = sanitizeColumnNumber(columnNumber);
+    const cleanLetter = sanitizeShelfLetter(shelfLetter);
+    if (cleanCol || cleanLetter) {
+      return formatColumnAndShelfLocation({
+        columnNumber: cleanCol || undefined,
+        shelfLetter: cleanLetter || undefined,
+      });
+    }
+    return shelfLocation.trim() || 'المكتبة المدرسية';
+  }, [columnNumber, shelfLetter, shelfLocation]);
+
+  const locationStats = useMemo(() => {
+    const missingList: Array<{
+      id: number;
+      title: string;
+      author: string;
+      shelf_location?: string;
+      column_number: string;
+      shelf_letter: string;
+    }> = [];
+    let withBoth = 0;
+
+    for (const b of books) {
+      const parsed = parseColumnAndShelf(b.shelf_location || '', b.column_number, b.shelf_letter);
+      const col = sanitizeColumnNumber(b.column_number) || (parsed.col < 99999 ? String(parsed.col) : '');
+      const letter = sanitizeShelfLetter(b.shelf_letter) || sanitizeShelfLetter(parsed.shelf);
+      if (col && letter) {
+        withBoth++;
+      } else {
+        missingList.push({
+          id: b.id,
+          title: b.title,
+          author: b.author,
+          shelf_location: b.shelf_location,
+          column_number: col,
+          shelf_letter: letter,
+        });
+      }
+    }
+
+    return {
+      total: books.length,
+      withBoth,
+      missingCount: missingList.length,
+      missingList,
+    };
+  }, [books]);
 
   // Book Spine Label State (كعب الكتاب: خانة للرقم و 3 خانات للحروف وكعب مخصص مختلف)
   const [spineData, setSpineData] = useState<SpineLabelData>({
@@ -88,6 +178,7 @@ export const CatalogingModule: React.FC<CatalogingModuleProps> = ({
   const [advBookShelf, setAdvBookShelf] = useState('');
   const [advBookBarcode, setAdvBookBarcode] = useState('');
   const [advBookAvailableOnly, setAdvBookAvailableOnly] = useState(false);
+  const [advBookExternalOnly, setAdvBookExternalOnly] = useState(false);
   const [advBookYear, setAdvBookYear] = useState('');
 
   const activeAdvBookFilterCount = [
@@ -97,6 +188,7 @@ export const CatalogingModule: React.FC<CatalogingModuleProps> = ({
     advBookShelf.trim(),
     advBookBarcode.trim(),
     advBookAvailableOnly,
+    advBookExternalOnly,
     advBookYear.trim(),
   ].filter(Boolean).length;
 
@@ -107,6 +199,7 @@ export const CatalogingModule: React.FC<CatalogingModuleProps> = ({
     setAdvBookShelf('');
     setAdvBookBarcode('');
     setAdvBookAvailableOnly(false);
+    setAdvBookExternalOnly(false);
     setAdvBookYear('');
   };
 
@@ -124,6 +217,13 @@ export const CatalogingModule: React.FC<CatalogingModuleProps> = ({
     }
     if (advBookAvailableOnly) {
       result = result.filter((b) => (b.available_copies ?? b.total_copies ?? 0) > 0);
+    }
+    if (advBookExternalOnly) {
+      result = result.filter(
+        (b) =>
+          (b.available_copies ?? b.total_copies ?? 0) > 0 &&
+          !evaluateExternalBorrowRestriction(b, siteSettings, { isStaffAction: false }).blocked
+      );
     }
     if (advBookTitle.trim()) {
       result = result.filter((b) => matchesArabic(b.title || '', advBookTitle.trim()));
@@ -148,7 +248,7 @@ export const CatalogingModule: React.FC<CatalogingModuleProps> = ({
     const trimmedSearch = deferredCatalogSearch.trim();
     if (!trimmedSearch) return sortBooksByShelfLocation(result);
     return searchAndRankBooks(result, trimmedSearch, { includeShelfLocation: true });
-  }, [books, deferredCatalogSearch, advBookCatId, advBookAvailableOnly, advBookTitle, advBookAuthor, advBookShelf, advBookBarcode, advBookYear]);
+  }, [books, deferredCatalogSearch, advBookCatId, advBookAvailableOnly, advBookExternalOnly, siteSettings, advBookTitle, advBookAuthor, advBookShelf, advBookBarcode, advBookYear]);
 
   const ITEMS_PER_PAGE = 25;
   const [currentPage, setCurrentPage] = useState(1);
@@ -264,7 +364,10 @@ export const CatalogingModule: React.FC<CatalogingModuleProps> = ({
     setPublisher('');
     setPublishYear('');
     setCategoryId(categories[0]?.id || '');
+    setColumnNumber('');
+    setShelfLetter('');
     setShelfLocation('');
+    setShowCustomShelfNote(false);
     setTotalCopies(1);
     setBarcode(`BOOK-${Math.floor(100000 + Math.random() * 900000)}`);
     setCoverUrl('');
@@ -412,8 +515,17 @@ export const CatalogingModule: React.FC<CatalogingModuleProps> = ({
 
     setIsSubmitting(true);
     const selectedCat = categories.find((c) => c.id === categoryId);
+    const cleanCol = sanitizeColumnNumber(columnNumber);
+    const cleanLetter = sanitizeShelfLetter(shelfLetter);
     const spineCode = formatSpineCode(spineData);
-    const finalShelf = updateShelfWithSpine(shelfLocation, spineCode);
+    const baseLocation =
+      cleanCol || cleanLetter
+        ? formatColumnAndShelfLocation({
+            columnNumber: cleanCol || undefined,
+            shelfLetter: cleanLetter || undefined,
+          })
+        : shelfLocation.trim() || 'المكتبة المدرسية';
+    const finalShelf = updateShelfWithSpine(baseLocation, spineCode);
     const finalDesc = updateDescWithSpine(description, spineCode);
 
     try {
@@ -427,6 +539,8 @@ export const CatalogingModule: React.FC<CatalogingModuleProps> = ({
           category_id: categoryId ? Number(categoryId) : undefined,
           category_name: selectedCat?.name || undefined,
           dewey_code: spineData.number || spineCode || undefined,
+          column_number: cleanCol || '',
+          shelf_letter: cleanLetter || '',
           shelf_location: finalShelf,
           total_copies: totalCopies,
           cover_url: coverUrl,
@@ -445,6 +559,8 @@ export const CatalogingModule: React.FC<CatalogingModuleProps> = ({
           category_id: categoryId ? Number(categoryId) : undefined,
           category_name: selectedCat?.name || undefined,
           dewey_code: spineData.number || spineCode || undefined,
+          column_number: cleanCol || undefined,
+          shelf_letter: cleanLetter || undefined,
           shelf_location: finalShelf,
           total_copies: totalCopies,
           available_copies: totalCopies,
@@ -471,13 +587,19 @@ export const CatalogingModule: React.FC<CatalogingModuleProps> = ({
     setPublisher(book.publisher || '');
     setPublishYear(book.publish_year || '');
     setCategoryId(book.category_id || categories[0]?.id || '');
-    // Clean physical shelf location to avoid mixing sticker label into shelf name
+    // Clean physical shelf location and parse structured column & shelf
     const cleanShelf = (book.shelf_location || '')
       .replace(/\s*-\s*\(ملصق:[^)]*\)/gi, '')
       .replace(/\s*\(ملصق:[^)]*\)/gi, '')
       .replace(/\s*\|\s*ملصق الكعب:[^|]*/gi, '')
       .trim();
-    setShelfLocation(cleanShelf || 'القسم العام');
+    const parsedLoc = parseColumnAndShelf(cleanShelf, book.column_number, book.shelf_letter);
+    const parsedCol = sanitizeColumnNumber(book.column_number) || (parsedLoc.col < 99999 ? String(parsedLoc.col) : '');
+    const parsedLetter = sanitizeShelfLetter(book.shelf_letter) || sanitizeShelfLetter(parsedLoc.shelf);
+    setColumnNumber(parsedCol);
+    setShelfLetter(parsedLetter);
+    setShelfLocation(cleanShelf);
+    setShowCustomShelfNote(!parsedCol && !parsedLetter && !!cleanShelf);
 
     setTotalCopies(book.total_copies);
     setBarcode(book.barcode);
@@ -500,6 +622,62 @@ export const CatalogingModule: React.FC<CatalogingModuleProps> = ({
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const handleOpenSyncLocations = () => {
+    setSyncLocationsResult(null);
+    const draft: Record<number, { col: string; letter: string }> = {};
+    for (const item of locationStats.missingList) {
+      draft[item.id] = { col: item.column_number || '', letter: item.shelf_letter || '' };
+    }
+    setManualLocationEdits(draft);
+    setIsSyncLocationsOpen(true);
+  };
+
+  const handleRunAutoSyncLocations = async () => {
+    if (!onSyncBookLocations || isSyncingLocations) return;
+    setIsSyncingLocations(true);
+    try {
+      const res = await onSyncBookLocations();
+      setSyncLocationsResult(res);
+      const nextDraft: Record<number, { col: string; letter: string }> = {};
+      for (const item of res.missingBooks || []) {
+        nextDraft[item.id] = { col: item.column_number || '', letter: item.shelf_letter || '' };
+      }
+      setManualLocationEdits(nextDraft);
+    } finally {
+      setIsSyncingLocations(false);
+    }
+  };
+
+  const handleSaveManualSyncedLocations = async () => {
+    if (!onSyncBookLocations || isSyncingLocations) return;
+    const entries = Object.entries(manualLocationEdits) as Array<[string, { col: string; letter: string }]>;
+    const updates = entries
+      .map(([idStr, val]) => ({
+        id: Number(idStr),
+        column_number: sanitizeColumnNumber(val?.col),
+        shelf_letter: sanitizeShelfLetter(val?.letter),
+      }))
+      .filter((u) => u.id > 0 && (u.column_number || u.shelf_letter));
+
+    if (updates.length === 0) {
+      await handleRunAutoSyncLocations();
+      return;
+    }
+
+    setIsSyncingLocations(true);
+    try {
+      const res = await onSyncBookLocations(updates);
+      setSyncLocationsResult(res);
+      const nextDraft: Record<number, { col: string; letter: string }> = {};
+      for (const item of res.missingBooks || []) {
+        nextDraft[item.id] = { col: item.column_number || '', letter: item.shelf_letter || '' };
+      }
+      setManualLocationEdits(nextDraft);
+    } finally {
+      setIsSyncingLocations(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -515,7 +693,7 @@ export const CatalogingModule: React.FC<CatalogingModuleProps> = ({
           </p>
         </div>
 
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 w-full lg:w-auto">
+        <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2.5 w-full lg:w-auto">
           <button
             onClick={() => setIsCategoryModalOpen(true)}
             className="bg-indigo-50 dark:bg-indigo-950/40 hover:bg-indigo-100 dark:hover:bg-indigo-950/70 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 text-xs font-bold px-4 py-2.5 rounded-xl shadow-2xs transition flex items-center justify-center gap-2 cursor-pointer w-full sm:w-auto"
@@ -523,6 +701,24 @@ export const CatalogingModule: React.FC<CatalogingModuleProps> = ({
             <Layers className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
             <span>إدارة وتخصيص الأقسام ({categories.length})</span>
           </button>
+
+          {onSyncBookLocations && (
+            <button
+              type="button"
+              id="btn-sync-book-locations"
+              onClick={handleOpenSyncLocations}
+              className="bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 dark:hover:bg-amber-950/70 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800 text-xs font-bold px-4 py-2.5 rounded-xl shadow-2xs transition flex items-center justify-center gap-2 cursor-pointer w-full sm:w-auto"
+              title="مزامنة وتوحيد خانات العامود والرف لجميع الكتب الحالية"
+            >
+              <RefreshCw className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+              <span>مزامنة الكتب الحالية</span>
+              {locationStats.missingCount > 0 && (
+                <span className="bg-amber-600 text-white text-[10px] font-black px-1.5 py-0.5 rounded-full">
+                  {locationStats.missingCount}
+                </span>
+              )}
+            </button>
+          )}
 
           <button
             onClick={() => setIsImporterOpen(true)}
@@ -644,16 +840,138 @@ export const CatalogingModule: React.FC<CatalogingModuleProps> = ({
                 )}
               </div>
 
-              {/* Shelf Location */}
-              <div className="sm:col-span-2">
-                <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">موقع الرف والقسم</label>
-                <input
-                  type="text"
-                  value={shelfLocation}
-                  onChange={(e) => setShelfLocation(e.target.value)}
-                  placeholder="موقع الرف والقسم"
-                  className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 outline-none focus:bg-white dark:focus:bg-slate-800 focus:ring-2 focus:ring-blue-500"
-                />
+              {/* Column (Number) & Shelf (Letter) Dedicated Inputs */}
+              <div className="sm:col-span-2 bg-slate-50/90 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl p-3 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 text-slate-800 dark:text-slate-100 font-bold text-xs">
+                    <Columns3 className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                    <span>تحديد موقع الكتاب بالعامود والرف</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-[11px] font-bold bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 px-2.5 py-0.5 rounded-lg">
+                      الموقع النهائي: {computedShelfLocation}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setShowCustomShelfNote(!showCustomShelfNote)}
+                      className="text-[10px] font-bold text-slate-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 underline cursor-pointer"
+                    >
+                      {showCustomShelfNote ? 'إخفاء الوصف الحر' : 'ملاحظة موقع نصية'}
+                    </button>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {/* Column Number Input */}
+                  <div>
+                    <label htmlFor="input-cat-column" className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
+                      العامود <span className="text-[10px] font-normal text-slate-500 dark:text-slate-400">(رقم)</span>
+                    </label>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const cur = Number(sanitizeColumnNumber(columnNumber) || '0');
+                          setColumnNumber(cur > 1 ? String(cur - 1) : '');
+                        }}
+                        className="w-8 h-9 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 font-bold text-slate-700 dark:text-slate-200 cursor-pointer shrink-0"
+                        title="إنقاص رقم العامود"
+                      >
+                        -
+                      </button>
+                      <input
+                        id="input-cat-column"
+                        type="text"
+                        inputMode="numeric"
+                        value={columnNumber}
+                        onChange={(e) => {
+                          const raw = e.target.value;
+                          if (!raw.trim()) {
+                            setColumnNumber('');
+                            return;
+                          }
+                          const normalized = sanitizeColumnNumber(raw);
+                          if (normalized) setColumnNumber(normalized);
+                        }}
+                        placeholder="رقم العامود (مثال: 1)"
+                        className="w-full bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 font-mono font-bold text-center text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 outline-none focus:ring-2 focus:ring-blue-500"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const cur = Number(sanitizeColumnNumber(columnNumber) || '0');
+                          setColumnNumber(String(Math.min(9999, cur + 1)));
+                        }}
+                        className="w-8 h-9 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 font-bold text-slate-700 dark:text-slate-200 cursor-pointer shrink-0"
+                        title="زيادة رقم العامود"
+                      >
+                        +
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Shelf Letter Input */}
+                  <div>
+                    <label htmlFor="input-cat-shelf-letter" className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
+                      الرف <span className="text-[10px] font-normal text-slate-500 dark:text-slate-400">(حرف)</span>
+                    </label>
+                    <input
+                      id="input-cat-shelf-letter"
+                      type="text"
+                      maxLength={2}
+                      value={shelfLetter}
+                      onChange={(e) => {
+                        const raw = e.target.value;
+                        if (!raw.trim()) {
+                          setShelfLetter('');
+                          return;
+                        }
+                        if (raw.trim() === 'هـ') {
+                          setShelfLetter('هـ');
+                          return;
+                        }
+                        const cleaned = sanitizeShelfLetter(raw);
+                        if (cleaned) setShelfLetter(cleaned);
+                      }}
+                      placeholder="حرف الرف (أ، ب، ج...)"
+                      className="w-full bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 font-bold text-center text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 outline-none focus:ring-2 focus:ring-blue-500"
+                    />
+                  </div>
+                </div>
+
+                {/* Quick Shelf Letter Picker Chips */}
+                <div className="flex flex-wrap items-center gap-1 pt-0.5">
+                  <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 ml-1">اختيار سريع للحرف:</span>
+                  {COMMON_SHELF_LETTERS.slice(0, 14).map((letter) => (
+                    <button
+                      key={letter}
+                      type="button"
+                      onClick={() => setShelfLetter(shelfLetter === letter ? '' : letter)}
+                      className={`px-2 py-0.5 rounded-md text-[11px] font-bold border transition cursor-pointer ${
+                        shelfLetter === letter
+                          ? 'bg-blue-600 text-white border-blue-600 shadow-2xs'
+                          : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-blue-400'
+                      }`}
+                    >
+                      {letter}
+                    </button>
+                  ))}
+                </div>
+
+                {showCustomShelfNote && (
+                  <div className="pt-1">
+                    <label className="block text-[10px] font-bold text-slate-600 dark:text-slate-400 mb-1">
+                      موقع نصي بديل (يُستخدم فقط عند ترك العامود والرف فارغين)
+                    </label>
+                    <input
+                      type="text"
+                      value={shelfLocation}
+                      onChange={(e) => setShelfLocation(e.target.value)}
+                      placeholder="مثال: خزانة المراجع النادرة"
+                      className="w-full bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-1.5 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 outline-none focus:ring-2 focus:ring-blue-500"
+                    />
+                  </div>
+                )}
               </div>
 
               {/* Book Spine Label & Call Number Editor (كعب الكتاب وبطاقة التصنيف المادي) */}
@@ -664,7 +982,7 @@ export const CatalogingModule: React.FC<CatalogingModuleProps> = ({
                   title={title}
                   author={author}
                   categoryName={categories.find((c) => c.id === categoryId)?.name}
-                  shelfLocation={shelfLocation}
+                  shelfLocation={computedShelfLocation}
                   barcode={barcode}
                 />
               </div>
@@ -1033,8 +1351,8 @@ export const CatalogingModule: React.FC<CatalogingModuleProps> = ({
                 />
               </div>
 
-              <div className="sm:col-span-2 flex items-end pb-1">
-                <label className="flex items-center gap-2 cursor-pointer select-none text-xs text-slate-700 dark:text-slate-300 font-bold bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-600 px-3.5 py-2.5 rounded-xl w-full">
+              <div className="sm:col-span-2 flex flex-col sm:flex-row items-stretch gap-2.5 pb-1">
+                <label className="flex items-center gap-2 cursor-pointer select-none text-xs text-slate-700 dark:text-slate-300 font-bold bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-600 px-3.5 py-2.5 rounded-xl flex-1">
                   <input
                     type="checkbox"
                     checked={advBookAvailableOnly}
@@ -1042,6 +1360,15 @@ export const CatalogingModule: React.FC<CatalogingModuleProps> = ({
                     className="w-4 h-4 text-emerald-600 rounded border-slate-300 dark:border-slate-600 focus:ring-emerald-500"
                   />
                   <span className="text-emerald-700 dark:text-emerald-400">عرض الكتب المتاحة للإعارة فقط (نسخ متوفرة &gt; 0)</span>
+                </label>
+                <label className="flex items-center gap-2 cursor-pointer select-none text-xs text-slate-700 dark:text-slate-300 font-bold bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-600 px-3.5 py-2.5 rounded-xl flex-1">
+                  <input
+                    type="checkbox"
+                    checked={advBookExternalOnly}
+                    onChange={(e) => setAdvBookExternalOnly(e.target.checked)}
+                    className="w-4 h-4 text-blue-600 rounded border-slate-300 dark:border-slate-600 focus:ring-blue-500"
+                  />
+                  <span className="text-blue-700 dark:text-blue-400">المتوفر للإعارة الخارجية فقط (حسب قاعدة النسخ)</span>
                 </label>
               </div>
             </div>
@@ -1114,9 +1441,33 @@ export const CatalogingModule: React.FC<CatalogingModuleProps> = ({
                 </div>
 
                 <div className="bg-slate-50 dark:bg-slate-800/70 p-2.5 rounded-lg text-[11px] flex items-center justify-between">
-                  <div>
-                    <span className="text-slate-500 dark:text-slate-400">الموقع: </span>
-                    <span className="text-slate-800 dark:text-slate-200 font-medium">{b.shelf_location || 'القسم العام'}</span>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {(() => {
+                      const p = parseColumnAndShelf(b.shelf_location || '', b.column_number, b.shelf_letter);
+                      const col = b.column_number || (p.col < 99999 ? String(p.col) : '');
+                      const letter = b.shelf_letter || sanitizeShelfLetter(p.shelf);
+                      if (col || letter) {
+                        return (
+                          <>
+                            {col && (
+                              <span className="bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 px-1.5 py-0.5 rounded font-bold">
+                                عامود {col}
+                              </span>
+                            )}
+                            {letter && (
+                              <span className="bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 px-1.5 py-0.5 rounded font-bold">
+                                رف {letter}
+                              </span>
+                            )}
+                          </>
+                        );
+                      }
+                      return (
+                        <span className="text-slate-800 dark:text-slate-200 font-medium">
+                          {b.shelf_location || 'القسم العام'}
+                        </span>
+                      );
+                    })()}
                   </div>
                   <div>
                     <span className="text-slate-500 dark:text-slate-400">النسخ: </span>
@@ -1224,7 +1575,30 @@ export const CatalogingModule: React.FC<CatalogingModuleProps> = ({
                   <td className="py-3 px-3 font-semibold text-slate-700 dark:text-slate-300">
                     {b.category_name || 'عام'}
                   </td>
-                  <td className="py-3 px-3 text-slate-600 dark:text-slate-400">{b.shelf_location || 'المستودع الرئيسي'}</td>
+                  <td className="py-3 px-3 text-slate-600 dark:text-slate-400">
+                    {(() => {
+                      const p = parseColumnAndShelf(b.shelf_location || '', b.column_number, b.shelf_letter);
+                      const col = b.column_number || (p.col < 99999 ? String(p.col) : '');
+                      const letter = b.shelf_letter || sanitizeShelfLetter(p.shelf);
+                      if (col || letter) {
+                        return (
+                          <div className="flex flex-wrap items-center gap-1">
+                            {col && (
+                              <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-bold bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
+                                عامود {col}
+                              </span>
+                            )}
+                            {letter && (
+                              <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-bold bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
+                                رف {letter}
+                              </span>
+                            )}
+                          </div>
+                        );
+                      }
+                      return <span>{b.shelf_location || 'المستودع الرئيسي'}</span>;
+                    })()}
+                  </td>
                   <td className="py-3 px-3">
                     <div className="flex flex-col gap-1 items-start">
                       <div className="flex items-center gap-1.5">
@@ -1812,6 +2186,227 @@ export const CatalogingModule: React.FC<CatalogingModuleProps> = ({
                   <span>{isClearingAll ? 'جاري التفريغ...' : 'نعم، تفريغ وحذف كل الكتب'}</span>
                 </button>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Sync Existing Book Locations Modal (مزامنة العامود والرف للكتب الحالية) */}
+      {isSyncLocationsOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 dark:bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-3xl w-full shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col my-auto animate-in fade-in zoom-in-95 duration-150">
+            <div className="bg-slate-900 dark:bg-slate-950 text-white p-4 sm:p-5 flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-amber-500/20 border border-amber-400/30 flex items-center justify-center text-amber-400">
+                  <Columns3 className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-white">مزامنة مواقع العامود والرف للكتب الحالية</h3>
+                  <p className="text-xs text-slate-300">
+                    استخراج وتوحيد رقم العامود وحرف الرف لجميع الكتب المسجلة وإعادة ترتيب الفهرس تلقائياً
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsSyncLocationsOpen(false)}
+                className="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800 transition cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-4 sm:p-6 space-y-5 max-h-[75vh] overflow-y-auto text-right">
+              {/* Summary Stats */}
+              <div className="grid grid-cols-3 gap-3 text-center">
+                <div className="bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 rounded-xl p-3">
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 font-semibold">إجمالي الكتب</p>
+                  <p className="text-lg font-black text-slate-900 dark:text-slate-100 font-mono mt-0.5">
+                    {syncLocationsResult?.totalBooks ?? locationStats.total}
+                  </p>
+                </div>
+                <div className="bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 rounded-xl p-3">
+                  <p className="text-[11px] text-emerald-700 dark:text-emerald-400 font-semibold">مكتملة (عامود + رف)</p>
+                  <p className="text-lg font-black text-emerald-700 dark:text-emerald-300 font-mono mt-0.5">
+                    {syncLocationsResult
+                      ? (syncLocationsResult.totalBooks || 0) - (syncLocationsResult.missingCount || 0)
+                      : locationStats.withBoth}
+                  </p>
+                </div>
+                <div className="bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 rounded-xl p-3">
+                  <p className="text-[11px] text-amber-700 dark:text-amber-400 font-semibold">ينقصها عامود أو رف</p>
+                  <p className="text-lg font-black text-amber-700 dark:text-amber-300 font-mono mt-0.5">
+                    {syncLocationsResult?.missingCount ?? locationStats.missingCount}
+                  </p>
+                </div>
+              </div>
+
+              {/* Result Message Banner */}
+              {syncLocationsResult && (
+                <div
+                  className={`p-3.5 rounded-xl text-xs font-semibold flex items-start gap-2.5 border ${
+                    syncLocationsResult.success
+                      ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-900 dark:text-emerald-200 border-emerald-200 dark:border-emerald-800'
+                      : 'bg-rose-50 dark:bg-rose-950/40 text-rose-900 dark:text-rose-200 border-rose-200 dark:border-rose-800'
+                  }`}
+                >
+                  {syncLocationsResult.success ? (
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+                  ) : (
+                    <AlertCircle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
+                  )}
+                  <div className="space-y-1">
+                    {syncLocationsResult.success ? (
+                      <>
+                        <p className="font-bold">
+                          تمت مزامنة الكتب بنجاح: تم تحديث وتوحيد ({syncLocationsResult.syncedCount ?? 0}) كتاب، وتطابق ({syncLocationsResult.alreadySyncedCount ?? 0}) كتاب مسبقاً.
+                        </p>
+                        {(syncLocationsResult.missingCount ?? 0) > 0 ? (
+                          <p className="text-[11px] opacity-90">
+                            تبقى {syncLocationsResult.missingCount} كتاب بدون رقم عامود أو حرف رف؛ يمكنك إضافتها مباشرة من القائمة أدناه ثم الحفظ.
+                          </p>
+                        ) : (
+                          <p className="text-[11px] opacity-90">جميع الكتب الآن تحتوي على رقم العامود وحرف الرف ومرتبة تلقائياً.</p>
+                        )}
+                      </>
+                    ) : (
+                      <p>{syncLocationsResult.error || 'تعذر مزامنة الكتب الحالية'}</p>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* Primary Auto Sync Action */}
+              <div className="bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                <div className="space-y-1">
+                  <p className="text-xs font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
+                    <MapPin className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+                    <span>مزامنة وتوحيد بيانات المواقع تلقائياً</span>
+                  </p>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                    يفحص النصوص المسجلة سابقاً (مثل: 3 د، عمود ٤ رف هـ، وصف الكتاب) ويستخرج العامود والرف ويرتب الكتب تصاعدياً.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  id="btn-run-auto-sync-locations"
+                  onClick={handleRunAutoSyncLocations}
+                  disabled={isSyncingLocations || books.length === 0}
+                  className="bg-amber-600 hover:bg-amber-700 disabled:opacity-50 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-xs transition flex items-center gap-2 cursor-pointer shrink-0 w-full sm:w-auto justify-center"
+                >
+                  <RefreshCw className={`w-4 h-4 ${isSyncingLocations ? 'animate-spin' : ''}`} />
+                  <span>{isSyncingLocations ? 'جاري المزامنة...' : 'مزامنة الكتب الحالية تلقائياً'}</span>
+                </button>
+              </div>
+
+              {/* Quick Bulk Fill for Books Missing Column or Shelf */}
+              {(() => {
+                const itemsToFix = syncLocationsResult?.missingBooks ?? locationStats.missingList;
+                if (itemsToFix.length === 0) {
+                  return (
+                    <div className="text-center py-6 bg-emerald-50/60 dark:bg-emerald-950/20 rounded-xl border border-dashed border-emerald-300 dark:border-emerald-800">
+                      <CheckCircle2 className="w-7 h-7 text-emerald-600 dark:text-emerald-400 mx-auto mb-1.5" />
+                      <p className="text-xs font-bold text-emerald-800 dark:text-emerald-200">
+                        جميع الكتب في الفهرس مضبوطة برقم العامود وحرف الرف.
+                      </p>
+                    </div>
+                  );
+                }
+
+                return (
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <h4 className="text-xs font-bold text-slate-800 dark:text-slate-100">
+                        كتب ينقصها رقم العامود أو حرف الرف ({itemsToFix.length})
+                      </h4>
+                      <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                        أدخل العامود (رقم) والرف (حرف) مباشرة ثم احفظ
+                      </span>
+                    </div>
+
+                    <div className="border border-slate-200 dark:border-slate-700 rounded-xl divide-y divide-slate-100 dark:divide-slate-800 max-h-64 overflow-y-auto">
+                      {itemsToFix.map((item) => {
+                        const draft = manualLocationEdits[item.id] || {
+                          col: item.column_number || '',
+                          letter: item.shelf_letter || '',
+                        };
+                        return (
+                          <div
+                            key={`sync-miss-${item.id}`}
+                            className="p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 bg-white dark:bg-slate-900"
+                          >
+                            <div className="min-w-0 flex-1">
+                              <p className="text-xs font-bold text-slate-900 dark:text-slate-100 truncate">{item.title}</p>
+                              <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
+                                {item.author} • المسجل حالياً: {item.shelf_location || 'غير محدد'}
+                              </p>
+                            </div>
+                            <div className="flex items-center gap-2 shrink-0">
+                              <input
+                                type="text"
+                                inputMode="numeric"
+                                value={draft.col}
+                                onChange={(e) => {
+                                  const val = e.target.value;
+                                  const cleaned = val.trim() ? sanitizeColumnNumber(val) : '';
+                                  setManualLocationEdits((prev) => ({
+                                    ...prev,
+                                    [item.id]: { ...draft, col: val.trim() ? (cleaned || draft.col) : '' },
+                                  }));
+                                }}
+                                placeholder="العامود (رقم)"
+                                className="w-24 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg px-2 py-1.5 text-xs text-center font-mono font-bold text-slate-900 dark:text-slate-100 outline-none focus:ring-2 focus:ring-blue-500"
+                              />
+                              <input
+                                type="text"
+                                maxLength={2}
+                                value={draft.letter}
+                                onChange={(e) => {
+                                  const val = e.target.value;
+                                  const cleaned =
+                                    val.trim() === 'هـ'
+                                      ? 'هـ'
+                                      : val.trim()
+                                        ? sanitizeShelfLetter(val)
+                                        : '';
+                                  setManualLocationEdits((prev) => ({
+                                    ...prev,
+                                    [item.id]: { ...draft, letter: val.trim() ? (cleaned || draft.letter) : '' },
+                                  }));
+                                }}
+                                placeholder="الرف (حرف)"
+                                className="w-24 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg px-2 py-1.5 text-xs text-center font-bold text-slate-900 dark:text-slate-100 outline-none focus:ring-2 focus:ring-blue-500"
+                              />
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    <div className="flex justify-end">
+                      <button
+                        type="button"
+                        onClick={handleSaveManualSyncedLocations}
+                        disabled={isSyncingLocations}
+                        className="bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-xs font-bold px-5 py-2 rounded-xl transition flex items-center gap-1.5 cursor-pointer shadow-xs"
+                      >
+                        <Check className="w-3.5 h-3.5" />
+                        <span>حفظ ومزامنة المواقع المدخلة</span>
+                      </button>
+                    </div>
+                  </div>
+                );
+              })()}
+            </div>
+
+            <div className="bg-slate-50 dark:bg-slate-800/60 p-4 border-t border-slate-200 dark:border-slate-800 flex justify-end">
+              <button
+                type="button"
+                onClick={() => setIsSyncLocationsOpen(false)}
+                className="bg-slate-900 hover:bg-slate-800 dark:bg-slate-700 dark:hover:bg-slate-600 text-white font-bold text-xs px-5 py-2 rounded-xl transition cursor-pointer"
+              >
+                إغلاق
+              </button>
             </div>
           </div>
         </div>

@@ -22,18 +22,21 @@ import {
   UserCheck,
   Sparkles,
   Wifi,
-  WifiOff
+  WifiOff,
+  Lock
 } from 'lucide-react';
 import { Book, BorrowRecord, User as UserType } from '../types';
 import { matchesArabic, searchAndRankBooks } from '../utils/arabicSearch';
 import { getStoredAuthHeaders } from '../utils/authInterceptor';
 import { getUserRoleLabel, isTeacherAccount, isStudentAccount } from '../utils/userRoles';
+import { evaluateExternalBorrowRestriction } from '../utils/borrowRestrictions';
 import { UserAvatar } from './UserAvatar';
 
 interface CirculationDeskProps {
   books: Book[];
   patrons?: UserType[];
   activeLoans: BorrowRecord[];
+  siteSettings?: Record<string, any> | null;
   onBorrow: (barcode: string, studentId: string, days: number, patronPhone?: string, loanType?: 'external' | 'internal', userId?: number) => Promise<{ success: boolean; message: string }>;
   onReturn: (recordIdOrBarcode: number | string) => Promise<{ success: boolean; message: string }>;
   onRenew: (recordId: number, extraDays: number) => Promise<{ success: boolean; message: string }>;
@@ -55,6 +58,7 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
   books,
   patrons = [],
   activeLoans,
+  siteSettings,
   onBorrow,
   onReturn,
   onRenew,
@@ -488,6 +492,21 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
         String(p.id) === patronIdentifier.trim()
     );
 
+  const externalBorrowRestriction = useMemo(
+    () =>
+      evaluateExternalBorrowRestriction(foundBook, siteSettings, {
+        isStaffAction: true,
+      }),
+    [foundBook, siteSettings]
+  );
+
+  useEffect(() => {
+    if (externalBorrowRestriction.blocked && loanType === 'external') {
+      setLoanType('internal');
+      setIsCustomDays(false);
+    }
+  }, [externalBorrowRestriction.blocked, loanType]);
+
   const handleQuickRegisterPatron = async (): Promise<UserType | null> => {
     if (!newFullName.trim()) {
       setActionMessage({ type: 'error', text: 'يرجى إدخال اسم المستعير الكامل أولاً لإنشاء الحساب' });
@@ -566,6 +585,13 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
     e.preventDefault();
     if (!bookBarcode || !bookBarcode.trim()) {
       setActionMessage({ type: 'error', text: 'يرجى إدخال اسم أو باركود الكتاب أولاً' });
+      return;
+    }
+
+    if (loanType === 'external' && externalBorrowRestriction.blocked) {
+      setActionMessage({ type: 'error', text: externalBorrowRestriction.reason });
+      setLoanType('internal');
+      setIsCustomDays(false);
       return;
     }
 
@@ -1725,23 +1751,46 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <button
                     type="button"
-                    onClick={() => setLoanType('external')}
-                    className={`p-3 rounded-2xl border text-right transition cursor-pointer flex items-start gap-3 ${
-                      loanType === 'external'
-                        ? 'bg-blue-50/80 dark:bg-blue-950/50 border-blue-500 dark:border-blue-600 text-blue-900 dark:text-blue-100 shadow-2xs ring-2 ring-blue-100 dark:ring-blue-900/40'
-                        : 'bg-white dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
+                    disabled={externalBorrowRestriction.blocked}
+                    onClick={() => {
+                      if (externalBorrowRestriction.blocked) return;
+                      setLoanType('external');
+                    }}
+                    className={`p-3 rounded-2xl border text-right transition flex items-start gap-3 ${
+                      externalBorrowRestriction.blocked
+                        ? 'bg-slate-100/80 dark:bg-slate-900/50 border-slate-200 dark:border-slate-800 text-slate-400 dark:text-slate-500 opacity-75 cursor-not-allowed'
+                        : loanType === 'external'
+                        ? 'bg-blue-50/80 dark:bg-blue-950/50 border-blue-500 dark:border-blue-600 text-blue-900 dark:text-blue-100 shadow-2xs ring-2 ring-blue-100 dark:ring-blue-900/40 cursor-pointer'
+                        : 'bg-white dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer'
                     }`}
                   >
-                    <div className={`p-2 rounded-xl shrink-0 ${loanType === 'external' ? 'bg-blue-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400'}`}>
+                    <div
+                      className={`p-2 rounded-xl shrink-0 ${
+                        externalBorrowRestriction.blocked
+                          ? 'bg-slate-200 dark:bg-slate-800 text-slate-400'
+                          : loanType === 'external'
+                          ? 'bg-blue-600 text-white'
+                          : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400'
+                      }`}
+                    >
                       <Home className="w-4 h-4" />
                     </div>
                     <div>
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex items-center gap-1.5 flex-wrap">
                         <strong className="text-xs font-bold block">استعارة خارجية (للمنزل)</strong>
-                        {loanType === 'external' && <Check className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />}
+                        {externalBorrowRestriction.blocked ? (
+                          <span className="inline-flex items-center gap-0.5 text-[9px] font-bold px-1.5 py-0.5 rounded bg-rose-100 dark:bg-rose-950/70 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800/70">
+                            <Lock className="w-2.5 h-2.5" />
+                            <span>ممنوعة</span>
+                          </span>
+                        ) : (
+                          loanType === 'external' && <Check className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                        )}
                       </div>
                       <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 leading-snug">
-                        خروج الكتاب خارج المدرسة للقراءة المنزلية لفترة محددة بالأيام.
+                        {externalBorrowRestriction.blocked
+                          ? 'غير متاحة لهذا الكتاب وفق إعدادات حد النسخ (متاح داخلياً فقط).'
+                          : 'خروج الكتاب خارج المدرسة للقراءة المنزلية لفترة محددة بالأيام.'}
                       </p>
                     </div>
                   </button>
@@ -1772,6 +1821,18 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
                     </div>
                   </button>
                 </div>
+                {externalBorrowRestriction.blocked && (
+                  <div className="mt-2 bg-amber-50/90 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/70 rounded-xl p-2.5 flex items-start gap-2 text-[11px] text-amber-900 dark:text-amber-200 font-semibold">
+                    <Lock className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                    <span>{externalBorrowRestriction.reason}</span>
+                  </div>
+                )}
+                {externalBorrowRestriction.matchesThreshold && !externalBorrowRestriction.blocked && (
+                  <div className="mt-2 bg-blue-50/80 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800/70 rounded-xl p-2.5 flex items-start gap-2 text-[11px] text-blue-900 dark:text-blue-200 font-semibold">
+                    <ShieldCheck className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" />
+                    <span>ملاحظة: الاستعارة الخارجية لهذا الكتاب محظورة على الطلاب في البوابة، ويمكنك اعتمادها هنا استثنائياً بصفتك من طاقم المكتبة.</span>
+                  </div>
+                )}
               </div>
 
               {/* Loan Duration Selector - Supports both External & Internal Loans + Custom Duration */}

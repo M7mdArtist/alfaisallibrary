@@ -19,14 +19,18 @@ import {
   School,
   Layers,
   AlertTriangle,
-  MapPin
+  MapPin,
+  Lock,
+  ShieldCheck
 } from 'lucide-react';
 import { Book as BookType, BorrowRequest, BorrowRequestStatus } from '../types';
 import { getUserRoleLabel } from '../utils/userRoles';
+import { evaluateExternalBorrowRestriction } from '../utils/borrowRestrictions';
 
 interface BorrowRequestsReviewModuleProps {
   requests: BorrowRequest[];
   books?: BookType[];
+  siteSettings?: Record<string, any> | null;
   onRefresh: () => void;
   onApprove: (requestId: number, days?: number, loanType?: 'external' | 'internal') => Promise<boolean>;
   onReject: (requestId: number, reason: string) => Promise<boolean>;
@@ -35,6 +39,7 @@ interface BorrowRequestsReviewModuleProps {
 export const BorrowRequestsReviewModule: React.FC<BorrowRequestsReviewModuleProps> = ({
   requests,
   books = [],
+  siteSettings,
   onRefresh,
   onApprove,
   onReject,
@@ -60,9 +65,21 @@ export const BorrowRequestsReviewModule: React.FC<BorrowRequestsReviewModuleProp
 
   const openApproveModal = (req: BorrowRequest) => {
     setLoanDaysModal(req);
-    const type = req.loan_type === 'internal' ? 'internal' : 'external';
+    const copies = getBookCopiesInfo(req);
+    const restriction = evaluateExternalBorrowRestriction(
+      { total_copies: copies.total, available_copies: copies.available },
+      siteSettings,
+      { isStaffAction: true }
+    );
+    const type: 'external' | 'internal' = restriction.blocked
+      ? 'internal'
+      : req.loan_type === 'internal'
+      ? 'internal'
+      : 'external';
     const reqDays =
-      req.requested_days !== undefined && req.requested_days !== null
+      type === 'internal' && req.loan_type !== 'internal'
+        ? 0
+        : req.requested_days !== undefined && req.requested_days !== null
         ? req.requested_days
         : type === 'internal'
         ? 0
@@ -581,52 +598,87 @@ export const BorrowRequestsReviewModule: React.FC<BorrowRequestsReviewModuleProp
               </div>
 
             {/* Loan Type Choice */}
-            <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">نوع الاستعارة المعتمدة:</label>
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setApprovalLoanType('external');
-                    if (selectedDays === 0) setSelectedDays(14);
-                  }}
-                  className={`p-2.5 rounded-xl border text-right transition cursor-pointer flex items-center gap-2 ${
-                    approvalLoanType === 'external'
-                      ? 'bg-blue-600 text-white border-blue-600 shadow-2xs font-bold'
-                      : 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700'
-                  }`}
-                >
-                  <Home className="w-4 h-4 shrink-0" />
-                  <div>
-                    <span className="text-xs block">استعارة خارجية</span>
-                    <span className={`text-[10px] block ${approvalLoanType === 'external' ? 'text-blue-100' : 'text-slate-500 dark:text-slate-400'}`}>
-                      للمنزل (أيام محددة)
-                    </span>
-                  </div>
-                </button>
+            {(() => {
+              const modalRestriction = evaluateExternalBorrowRestriction(
+                { total_copies: modalCopies.total, available_copies: modalCopies.available },
+                siteSettings,
+                { isStaffAction: true }
+              );
+              return (
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">نوع الاستعارة المعتمدة:</label>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      disabled={modalRestriction.blocked}
+                      onClick={() => {
+                        if (modalRestriction.blocked) return;
+                        setApprovalLoanType('external');
+                        if (selectedDays === 0) setSelectedDays(14);
+                      }}
+                      className={`p-2.5 rounded-xl border text-right transition flex items-center gap-2 ${
+                        modalRestriction.blocked
+                          ? 'bg-slate-100 dark:bg-slate-900/50 text-slate-400 dark:text-slate-500 border-slate-200 dark:border-slate-800 opacity-75 cursor-not-allowed'
+                          : approvalLoanType === 'external'
+                          ? 'bg-blue-600 text-white border-blue-600 shadow-2xs font-bold cursor-pointer'
+                          : 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer'
+                      }`}
+                    >
+                      <Home className="w-4 h-4 shrink-0" />
+                      <div>
+                        <span className="text-xs block">
+                          استعارة خارجية {modalRestriction.blocked ? '(ممنوعة)' : ''}
+                        </span>
+                        <span
+                          className={`text-[10px] block ${
+                            modalRestriction.blocked
+                              ? 'text-slate-400 dark:text-slate-500'
+                              : approvalLoanType === 'external'
+                              ? 'text-blue-100'
+                              : 'text-slate-500 dark:text-slate-400'
+                          }`}
+                        >
+                          {modalRestriction.blocked ? 'متاح داخلياً فقط' : 'للمنزل (أيام محددة)'}
+                        </span>
+                      </div>
+                    </button>
 
-                <button
-                  type="button"
-                  onClick={() => {
-                    setApprovalLoanType('internal');
-                    setSelectedDays(0);
-                  }}
-                  className={`p-2.5 rounded-xl border text-right transition cursor-pointer flex items-center gap-2 ${
-                    approvalLoanType === 'internal'
-                      ? 'bg-amber-600 text-white border-amber-600 shadow-2xs font-bold'
-                      : 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700'
-                  }`}
-                >
-                  <School className="w-4 h-4 shrink-0" />
-                  <div>
-                    <span className="text-xs block">استعارة داخلية</span>
-                    <span className={`text-[10px] block ${approvalLoanType === 'internal' ? 'text-amber-100' : 'text-slate-500 dark:text-slate-400'}`}>
-                      قاعة المكتبة (نفس اليوم)
-                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setApprovalLoanType('internal');
+                        setSelectedDays(0);
+                      }}
+                      className={`p-2.5 rounded-xl border text-right transition cursor-pointer flex items-center gap-2 ${
+                        approvalLoanType === 'internal'
+                          ? 'bg-amber-600 text-white border-amber-600 shadow-2xs font-bold'
+                          : 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700'
+                      }`}
+                    >
+                      <School className="w-4 h-4 shrink-0" />
+                      <div>
+                        <span className="text-xs block">استعارة داخلية</span>
+                        <span className={`text-[10px] block ${approvalLoanType === 'internal' ? 'text-amber-100' : 'text-slate-500 dark:text-slate-400'}`}>
+                          قاعة المكتبة (نفس اليوم)
+                        </span>
+                      </div>
+                    </button>
                   </div>
-                </button>
-              </div>
-            </div>
+                  {modalRestriction.blocked && (
+                    <div className="mt-2 p-2.5 bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800/70 rounded-xl text-amber-900 dark:text-amber-200 text-[11px] font-semibold flex items-start gap-2">
+                      <Lock className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                      <span>{modalRestriction.reason}</span>
+                    </div>
+                  )}
+                  {modalRestriction.matchesThreshold && !modalRestriction.blocked && (
+                    <div className="mt-2 p-2.5 bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-800/70 rounded-xl text-blue-900 dark:text-blue-200 text-[11px] font-semibold flex items-start gap-2">
+                      <ShieldCheck className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" />
+                      <span>ملاحظة: يُسمح لك بصلاحية المشرف بالاستثناء واعتماد الاستعارة الخارجية لهذا الكتاب.</span>
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
 
             {/* Duration Selector for Approved Loan */}
             <div className="bg-slate-50 dark:bg-slate-800/70 p-3.5 rounded-2xl border border-slate-200 dark:border-slate-700 space-y-2.5">

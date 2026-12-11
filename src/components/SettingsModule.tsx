@@ -149,6 +149,10 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
   const [allowReserveUnavailable, setAllowReserveUnavailable] = useState('true');
   const [minReturnHours, setMinReturnHours] = useState('0');
   const [conductPointsFine, setConductPointsFine] = useState('0');
+  const [restrictExternalLowCopiesEnabled, setRestrictExternalLowCopiesEnabled] = useState<'true' | 'false'>('true');
+  const [restrictExternalMinCopies, setRestrictExternalMinCopies] = useState('1');
+  const [restrictExternalCopiesBasis, setRestrictExternalCopiesBasis] = useState<'total' | 'available'>('total');
+  const [restrictExternalAllowStaffOverride, setRestrictExternalAllowStaffOverride] = useState<'true' | 'false'>('false');
 
   // 2. Branding, Theme & School Emblem Freedom
   const [libraryAccentColor, setLibraryAccentColor] = useState<'blue' | 'emerald' | 'indigo' | 'rose' | 'purple' | 'slate'>('blue');
@@ -570,6 +574,23 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
         if (data.allow_reserve_unavailable !== undefined) setAllowReserveUnavailable(String(data.allow_reserve_unavailable));
         if (data.min_return_hours !== undefined) setMinReturnHours(String(data.min_return_hours));
         if (data.conduct_points_fine !== undefined) setConductPointsFine(String(data.conduct_points_fine));
+        if (data.restrict_external_low_copies_enabled !== undefined) {
+          setRestrictExternalLowCopiesEnabled(
+            String(data.restrict_external_low_copies_enabled) === 'false' ? 'false' : 'true'
+          );
+        }
+        if (data.restrict_external_min_copies !== undefined) {
+          const parsedMin = parseInt(String(data.restrict_external_min_copies), 10);
+          setRestrictExternalMinCopies(String(Number.isFinite(parsedMin) ? Math.max(1, Math.min(100, parsedMin)) : 1));
+        }
+        if (data.restrict_external_copies_basis !== undefined) {
+          setRestrictExternalCopiesBasis(data.restrict_external_copies_basis === 'available' ? 'available' : 'total');
+        }
+        if (data.restrict_external_allow_staff_override !== undefined) {
+          setRestrictExternalAllowStaffOverride(
+            String(data.restrict_external_allow_staff_override) === 'true' ? 'true' : 'false'
+          );
+        }
 
         if (data.library_accent_color) setLibraryAccentColor(data.library_accent_color as any);
         if (data.school_emblem_icon) setSchoolEmblemIcon(data.school_emblem_icon as any);
@@ -841,6 +862,10 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
       allow_reserve_unavailable: allowReserveUnavailable,
       min_return_hours: minReturnHours,
       conduct_points_fine: conductPointsFine,
+      restrict_external_low_copies_enabled: restrictExternalLowCopiesEnabled,
+      restrict_external_min_copies: String(Math.max(1, Math.min(100, parseInt(restrictExternalMinCopies, 10) || 1))),
+      restrict_external_copies_basis: restrictExternalCopiesBasis,
+      restrict_external_allow_staff_override: restrictExternalAllowStaffOverride,
 
       library_accent_color: libraryAccentColor,
       school_emblem_icon: schoolEmblemIcon,
@@ -2223,6 +2248,204 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
                 <option value="24">بعد 24 ساعة (يوم كامل)</option>
               </select>
             </div>
+          </div>
+
+          {/* Low-Copy External Borrowing Restriction Settings (Super Admin) */}
+          <div className="bg-slate-50/90 dark:bg-slate-800/60 p-5 rounded-2xl border border-slate-200 dark:border-slate-700 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h4 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
+                    <Lock className="w-4 h-4 text-rose-600 dark:text-rose-400" />
+                    <span>منع الاستعارة الخارجية للكتب ذات النسخ القليلة</span>
+                  </h4>
+                  <span
+                    className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full border ${
+                      restrictExternalLowCopiesEnabled === 'true'
+                        ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/70'
+                        : 'bg-slate-100 dark:bg-slate-900 text-slate-600 dark:text-slate-400 border-slate-300 dark:border-slate-700'
+                    }`}
+                  >
+                    {restrictExternalLowCopiesEnabled === 'true'
+                      ? `مفعّل (منع عند ${Math.max(1, Math.min(100, parseInt(restrictExternalMinCopies, 10) || 1))} ${
+                          (parseInt(restrictExternalMinCopies, 10) || 1) === 1 ? 'نسخة فقط' : 'نسخ فأقل'
+                        })`
+                      : 'معطّل حالياً'}
+                  </span>
+                </div>
+                <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-1">
+                  يتيح لك التحكم في إيقاف الاستعارة الخارجية للكتب التي يقل عدد نسخها عن حد معين وإلزام قراءتها داخل المكتبة فقط.
+                </p>
+              </div>
+
+              <div className="flex items-center gap-2 shrink-0 flex-wrap">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setRestrictExternalLowCopiesEnabled('true');
+                    setRestrictExternalMinCopies('1');
+                    setRestrictExternalCopiesBasis('total');
+                    setRestrictExternalAllowStaffOverride('false');
+                  }}
+                  className="bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700 text-[11px] font-bold px-3 py-1.5 rounded-xl transition flex items-center gap-1 cursor-pointer"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>الافتراضي (نسخة واحدة)</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSaveSettings()}
+                  disabled={saving}
+                  className="bg-slate-900 dark:bg-blue-600 hover:bg-slate-800 dark:hover:bg-blue-700 disabled:opacity-60 text-white text-[11px] font-bold px-3.5 py-1.5 rounded-xl transition flex items-center gap-1 cursor-pointer shadow-2xs"
+                >
+                  <Save className="w-3.5 h-3.5" />
+                  <span>{saving ? 'جاري الحفظ...' : 'حفظ القاعدة'}</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Master Enable / Disable Toggle */}
+            <div className="bg-white dark:bg-slate-900 p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <strong className="text-xs font-bold text-slate-800 dark:text-slate-200 block">حالة الميزة</strong>
+                <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                  يمكنك إيقاف هذا القيد مؤقتاً أو نهائياً للسماح بالاستعارة الخارجية لجميع الكتب مهما كان عدد نسخها
+                </span>
+              </div>
+              <div className="inline-flex rounded-xl border border-slate-200 dark:border-slate-700 p-1 bg-slate-100 dark:bg-slate-800 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setRestrictExternalLowCopiesEnabled('true')}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+                    restrictExternalLowCopiesEnabled === 'true'
+                      ? 'bg-emerald-600 text-white shadow-2xs'
+                      : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                  }`}
+                >
+                  تفعيل المنع
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setRestrictExternalLowCopiesEnabled('false')}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+                    restrictExternalLowCopiesEnabled === 'false'
+                      ? 'bg-rose-600 text-white shadow-2xs'
+                      : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                  }`}
+                >
+                  إيقاف الميزة
+                </button>
+              </div>
+            </div>
+
+            {restrictExternalLowCopiesEnabled === 'true' && (
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3 animate-in fade-in duration-150">
+                {/* Threshold Copies Count */}
+                <div className="bg-white dark:bg-slate-900 p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 space-y-2.5">
+                  <label className="text-xs font-bold text-slate-800 dark:text-slate-200 block">
+                    عدد النسخ المشمولة بالمنع (فأقل)
+                  </label>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const cur = parseInt(restrictExternalMinCopies, 10) || 1;
+                        setRestrictExternalMinCopies(String(Math.max(1, cur - 1)));
+                      }}
+                      className="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-bold text-slate-800 dark:text-slate-100 hover:bg-slate-200 dark:hover:bg-slate-700 cursor-pointer"
+                    >
+                      -
+                    </button>
+                    <input
+                      type="number"
+                      min={1}
+                      max={100}
+                      value={restrictExternalMinCopies}
+                      onChange={(e) => setRestrictExternalMinCopies(e.target.value)}
+                      onBlur={() => {
+                        const parsed = parseInt(restrictExternalMinCopies, 10);
+                        setRestrictExternalMinCopies(String(Number.isFinite(parsed) ? Math.max(1, Math.min(100, parsed)) : 1));
+                      }}
+                      className="flex-1 text-center font-bold font-mono py-1.5 px-2 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 rounded-lg text-xs outline-none focus:ring-2 focus:ring-blue-500"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const cur = parseInt(restrictExternalMinCopies, 10) || 1;
+                        setRestrictExternalMinCopies(String(Math.min(100, cur + 1)));
+                      }}
+                      className="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-bold text-slate-800 dark:text-slate-100 hover:bg-slate-200 dark:hover:bg-slate-700 cursor-pointer"
+                    >
+                      +
+                    </button>
+                  </div>
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    {[
+                      { val: '1', label: 'نسخة واحدة (1)' },
+                      { val: '2', label: 'نسختين فأقل (2)' },
+                      { val: '3', label: '3 نسخ فأقل' },
+                    ].map((preset) => (
+                      <button
+                        key={preset.val}
+                        type="button"
+                        onClick={() => setRestrictExternalMinCopies(preset.val)}
+                        className={`text-[10px] font-bold px-2 py-1 rounded-lg border transition cursor-pointer ${
+                          String(parseInt(restrictExternalMinCopies, 10) || 1) === preset.val
+                            ? 'bg-blue-600 text-white border-blue-600'
+                            : 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700'
+                        }`}
+                      >
+                        {preset.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Basis Selector (total_copies vs available_copies) */}
+                <div className="bg-white dark:bg-slate-900 p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 space-y-2">
+                  <label className="text-xs font-bold text-slate-800 dark:text-slate-200 block">
+                    معيار احتساب عدد النسخ
+                  </label>
+                  <select
+                    value={restrictExternalCopiesBasis}
+                    onChange={(e) =>
+                      setRestrictExternalCopiesBasis(e.target.value === 'available' ? 'available' : 'total')
+                    }
+                    className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-xl px-2.5 py-2 text-xs font-bold outline-none focus:ring-2 focus:ring-blue-500"
+                  >
+                    <option value="total">إجمالي نسخ الكتاب في الفهرس</option>
+                    <option value="available">النسخ المتوفرة حالياً على الرف</option>
+                  </select>
+                  <p className="text-[10px] text-slate-500 dark:text-slate-400 leading-relaxed">
+                    {restrictExternalCopiesBasis === 'total'
+                      ? 'يُطبق المنع إذا كان إجمالي نسخ الكتاب المسجلة في المكتبة ضمن الحد المحدد.'
+                      : 'يُطبق المنع إذا كان المتبقي المتوفر حالياً ضمن الحد المحدد (لحفظ آخر نسخة بالمكتبة).'}
+                  </p>
+                </div>
+
+                {/* Staff Override Selector */}
+                <div className="bg-white dark:bg-slate-900 p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 space-y-2">
+                  <label className="text-xs font-bold text-slate-800 dark:text-slate-200 block">
+                    نطاق تطبيق المنع
+                  </label>
+                  <select
+                    value={restrictExternalAllowStaffOverride}
+                    onChange={(e) =>
+                      setRestrictExternalAllowStaffOverride(e.target.value === 'true' ? 'true' : 'false')
+                    }
+                    className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-xl px-2.5 py-2 text-xs font-bold outline-none focus:ring-2 focus:ring-blue-500"
+                  >
+                    <option value="false">منع شامل (الطلاب ومكتب الإعارة)</option>
+                    <option value="true">منع للطلاب فقط (يسمح للمشرف بالاستثناء)</option>
+                  </select>
+                  <p className="text-[10px] text-slate-500 dark:text-slate-400 leading-relaxed">
+                    {restrictExternalAllowStaffOverride === 'false'
+                      ? 'تُمنع الاستعارة الخارجية تماماً في البوابة ولوحة الإدارة وتُتاح الداخلية فقط.'
+                      : 'لا يستطيع الطالب طلب استعارة خارجية، بينما يستطيع المشرف الموافقة أو الإعارة استثنائياً.'}
+                  </p>
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Editable Borrower Preservation Pledge (Super Admin) */}
