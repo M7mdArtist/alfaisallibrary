@@ -94,6 +94,11 @@ import {
   loadTypographyConfigFromCache,
   SITE_TYPOGRAPHY_EVENT,
 } from '../utils/siteTypography';
+import {
+  DEFAULT_PRIVACY_POLICY_TEXT,
+  DEFAULT_TERMS_OF_USE_TEXT,
+  DEFAULT_HELP_FAQ_TEXT,
+} from '../utils/legalPages';
 
 interface SettingsModuleProps {
   currentUser: UserType | null;
@@ -168,6 +173,13 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
   const [footerCopyrightText, setFooterCopyrightText] = useState(
     'جميع الحقوق محفوظة © 2026 مكتبة ثانوية الفيصل'
   );
+  const [legalPagesEnabled, setLegalPagesEnabled] = useState<'true' | 'false'>('true');
+  const [privacyPolicyEnabled, setPrivacyPolicyEnabled] = useState<'true' | 'false'>('true');
+  const [privacyPolicyText, setPrivacyPolicyText] = useState(DEFAULT_PRIVACY_POLICY_TEXT);
+  const [termsOfUseEnabled, setTermsOfUseEnabled] = useState<'true' | 'false'>('true');
+  const [termsOfUseText, setTermsOfUseText] = useState(DEFAULT_TERMS_OF_USE_TEXT);
+  const [helpFaqEnabled, setHelpFaqEnabled] = useState<'true' | 'false'>('true');
+  const [helpFaqText, setHelpFaqText] = useState(DEFAULT_HELP_FAQ_TEXT);
 
   // 2b. Full Site Light & Dark Theme Colors (Super Admin Only)
   const [themeColorsLight, setThemeColorsLight] = useState<ThemeColorPalette>(() => loadThemeConfigFromCache().light);
@@ -601,6 +613,21 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
         if (data.library_email_contact !== undefined) setLibraryEmailContact(data.library_email_contact);
         if (data.borrowing_terms_pledge) setBorrowingTermsPledge(data.borrowing_terms_pledge);
         if (data.footer_copyright_text) setFooterCopyrightText(data.footer_copyright_text);
+        if (data.legal_pages_enabled !== undefined) {
+          setLegalPagesEnabled(String(data.legal_pages_enabled) === 'false' ? 'false' : 'true');
+        }
+        if (data.privacy_policy_enabled !== undefined) {
+          setPrivacyPolicyEnabled(String(data.privacy_policy_enabled) === 'false' ? 'false' : 'true');
+        }
+        if (data.privacy_policy_text) setPrivacyPolicyText(data.privacy_policy_text);
+        if (data.terms_of_use_enabled !== undefined) {
+          setTermsOfUseEnabled(String(data.terms_of_use_enabled) === 'false' ? 'false' : 'true');
+        }
+        if (data.terms_of_use_text) setTermsOfUseText(data.terms_of_use_text);
+        if (data.help_faq_enabled !== undefined) {
+          setHelpFaqEnabled(String(data.help_faq_enabled) === 'false' ? 'false' : 'true');
+        }
+        if (data.help_faq_text) setHelpFaqText(data.help_faq_text);
         if (data.theme_colors_light !== undefined) {
           setThemeColorsLight(parsePaletteSetting(data.theme_colors_light, DEFAULT_LIGHT_PALETTE));
         }
@@ -876,6 +903,13 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
       library_email_contact: libraryEmailContact.trim(),
       borrowing_terms_pledge: borrowingTermsPledge.trim(),
       footer_copyright_text: footerCopyrightText.trim(),
+      legal_pages_enabled: legalPagesEnabled,
+      privacy_policy_enabled: privacyPolicyEnabled,
+      privacy_policy_text: privacyPolicyText.trim(),
+      terms_of_use_enabled: termsOfUseEnabled,
+      terms_of_use_text: termsOfUseText.trim(),
+      help_faq_enabled: helpFaqEnabled,
+      help_faq_text: helpFaqText.trim(),
 
       portal_allow_card_print: portalAllowCardPrint,
       portal_allow_ratings: portalAllowRatings,
@@ -2673,6 +2707,166 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
             <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400 flex-wrap">
               <span>إذا تُرك الحقل فارغاً فسيظهر النص الافتراضي تلقائياً.</span>
               <span className="tabular-nums font-mono">{footerCopyrightText.trim().length} / 300 حرف</span>
+            </div>
+          </div>
+
+          {/* Configurable & Toggleable Footer Legal & Help Pages (Privacy, Terms, Help) */}
+          <div className="bg-slate-50 dark:bg-slate-800/50 p-5 rounded-2xl border border-slate-200 dark:border-slate-700/80 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200/80 dark:border-slate-700/80 pb-4">
+              <div>
+                <h4 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
+                  <FileCheck className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                  <span>صفحات التذييل: سياسة الخصوصية، شروط الاستخدام، والمساعدة</span>
+                </h4>
+                <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5">
+                  نصوص جاهزة وقابلة للتعديل بالكامل مع إمكانية إخفاء أي صفحة أو تعطيل القسم بالكامل من تذييل الموقع.
+                </p>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setLegalPagesEnabled((prev) => (prev === 'true' ? 'false' : 'true'))}
+                  className={`px-3 py-1.5 rounded-xl text-[11px] font-bold border transition cursor-pointer ${
+                    legalPagesEnabled === 'true'
+                      ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-300 dark:border-emerald-700'
+                      : 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border-rose-300 dark:border-rose-700'
+                  }`}
+                >
+                  {legalPagesEnabled === 'true' ? 'القسم مفعّل في التذييل' : 'القسم معطّل ومخفي'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSaveSettings()}
+                  disabled={saving}
+                  className="bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white text-[11px] font-bold px-3.5 py-1.5 rounded-xl transition flex items-center gap-1 cursor-pointer shadow-2xs"
+                >
+                  <Save className="w-3.5 h-3.5" />
+                  <span>{saving ? 'جاري الحفظ...' : 'حفظ الصفحات'}</span>
+                </button>
+              </div>
+            </div>
+
+            {legalPagesEnabled === 'false' && (
+              <div className="bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 text-amber-800 dark:text-amber-200 rounded-xl px-3.5 py-2.5 text-[11px] font-semibold">
+                روابط الخصوصية والشروط والمساعدة معطلة حالياً ولن تظهر للزوار في التذييل العام، مع إمكانية إعادة تفعيلها في أي وقت.
+              </div>
+            )}
+
+            <div className="space-y-4">
+              {/* 1. Privacy Policy */}
+              <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-extrabold text-slate-900 dark:text-slate-100">1. سياسة الخصوصية</span>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setPrivacyPolicyText(DEFAULT_PRIVACY_POLICY_TEXT)}
+                      className="text-[11px] font-bold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white bg-slate-100 dark:bg-slate-800 px-2.5 py-1 rounded-lg transition inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <RotateCcw className="w-3 h-3" />
+                      <span>الافتراضي</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPrivacyPolicyEnabled((prev) => (prev === 'true' ? 'false' : 'true'))}
+                      className={`text-[11px] font-bold px-2.5 py-1 rounded-lg border transition cursor-pointer ${
+                        privacyPolicyEnabled === 'true'
+                          ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
+                          : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700'
+                      }`}
+                    >
+                      {privacyPolicyEnabled === 'true' ? 'مفعّلة' : 'معطّلة'}
+                    </button>
+                  </div>
+                </div>
+                <textarea
+                  rows={5}
+                  maxLength={8000}
+                  value={privacyPolicyText}
+                  onChange={(e) => setPrivacyPolicyText(e.target.value)}
+                  className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-xl p-3 text-xs text-slate-800 dark:text-slate-100 leading-relaxed outline-none focus:ring-2 focus:ring-blue-500"
+                />
+                <div className="text-left text-[10px] text-slate-400 font-mono tabular-nums">
+                  {privacyPolicyText.trim().length} / 8000
+                </div>
+              </div>
+
+              {/* 2. Terms of Use */}
+              <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-extrabold text-slate-900 dark:text-slate-100">2. شروط الاستخدام</span>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setTermsOfUseText(DEFAULT_TERMS_OF_USE_TEXT)}
+                      className="text-[11px] font-bold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white bg-slate-100 dark:bg-slate-800 px-2.5 py-1 rounded-lg transition inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <RotateCcw className="w-3 h-3" />
+                      <span>الافتراضي</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setTermsOfUseEnabled((prev) => (prev === 'true' ? 'false' : 'true'))}
+                      className={`text-[11px] font-bold px-2.5 py-1 rounded-lg border transition cursor-pointer ${
+                        termsOfUseEnabled === 'true'
+                          ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
+                          : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700'
+                      }`}
+                    >
+                      {termsOfUseEnabled === 'true' ? 'مفعّلة' : 'معطّلة'}
+                    </button>
+                  </div>
+                </div>
+                <textarea
+                  rows={5}
+                  maxLength={8000}
+                  value={termsOfUseText}
+                  onChange={(e) => setTermsOfUseText(e.target.value)}
+                  className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-xl p-3 text-xs text-slate-800 dark:text-slate-100 leading-relaxed outline-none focus:ring-2 focus:ring-blue-500"
+                />
+                <div className="text-left text-[10px] text-slate-400 font-mono tabular-nums">
+                  {termsOfUseText.trim().length} / 8000
+                </div>
+              </div>
+
+              {/* 3. Help & FAQ */}
+              <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-extrabold text-slate-900 dark:text-slate-100">3. المساعدة والتواصل</span>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setHelpFaqText(DEFAULT_HELP_FAQ_TEXT)}
+                      className="text-[11px] font-bold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white bg-slate-100 dark:bg-slate-800 px-2.5 py-1 rounded-lg transition inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <RotateCcw className="w-3 h-3" />
+                      <span>الافتراضي</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setHelpFaqEnabled((prev) => (prev === 'true' ? 'false' : 'true'))}
+                      className={`text-[11px] font-bold px-2.5 py-1 rounded-lg border transition cursor-pointer ${
+                        helpFaqEnabled === 'true'
+                          ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
+                          : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700'
+                      }`}
+                    >
+                      {helpFaqEnabled === 'true' ? 'مفعّلة' : 'معطّلة'}
+                    </button>
+                  </div>
+                </div>
+                <textarea
+                  rows={5}
+                  maxLength={8000}
+                  value={helpFaqText}
+                  onChange={(e) => setHelpFaqText(e.target.value)}
+                  className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-xl p-3 text-xs text-slate-800 dark:text-slate-100 leading-relaxed outline-none focus:ring-2 focus:ring-blue-500"
+                />
+                <div className="flex items-center justify-between gap-2 text-[10px] text-slate-400">
+                  <span>تُعرض قنوات التواصل (البريد والواتساب) تلقائياً في نافذة المساعدة عند إضافتها.</span>
+                  <span className="font-mono tabular-nums">{helpFaqText.trim().length} / 8000</span>
+                </div>
+              </div>
             </div>
           </div>
         </div>

@@ -75,6 +75,15 @@ textarea,
   }
 }
 
+/* Prevent iOS Safari auto-zoom on form controls on mobile screens */
+@media (max-width: 639px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"]),
+  select,
+  textarea {
+    font-size: max(16px, 1rem);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -495,6 +504,14 @@ html[data-font-input-scale-custom="true"] textarea:not(.typo-preview-shell *).te
 }
 html[data-font-input-scale-custom="true"] input:not(.typo-preview-shell *).text-base {
   font-size: calc(1rem * var(--site-scale-input, 1)) !important;
+}
+
+@media (max-width: 639px) {
+  html[data-font-input-scale-custom="true"] input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"]):not(.typo-preview-shell *),
+  html[data-font-input-scale-custom="true"] select:not(.typo-preview-shell *),
+  html[data-font-input-scale-custom="true"] textarea:not(.typo-preview-shell *) {
+    font-size: max(16px, calc(1rem * var(--site-scale-input, 1))) !important;
+  }
 }
 
 @media (max-width: 639px) {

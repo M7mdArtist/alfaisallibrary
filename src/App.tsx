@@ -66,6 +66,10 @@ import { saveCatalogOffline, loadCatalogOffline, clearCatalogOffline } from './u
 import { restoreKioskSession, saveKioskSessionLocally, clearKioskSessionLocally } from './utils/kioskPersistence';
 import { getUserRoleLabel } from './utils/userRoles';
 import { getStoredAuthHeaders } from './utils/authInterceptor';
+import { syncDocumentSeo } from './utils/seoManager';
+import { LegalPageKey, parseLegalPagesConfig } from './utils/legalPages';
+import { NotFoundPage } from './components/NotFoundPage';
+import { LegalPagesModal } from './components/LegalPagesModal';
 import {
   Book,
   Category,
@@ -114,6 +118,8 @@ export default function App() {
   const [currentPath, setCurrentPath] = useState<string>(() => normalizePathname(window.location.pathname));
   const isMagazinesSubmitRoute = currentPath === '/magazines/submit';
   const isMagazinesRoute = currentPath === '/magazines' || isMagazinesSubmitRoute;
+  const isNotFoundRoute = currentPath !== '/' && !isMagazinesRoute;
+  const [legalModalPage, setLegalModalPage] = useState<LegalPageKey | null>(null);
   const [themeColorsConfig, setThemeColorsConfig] = useState<SiteThemeColorsConfig>(loadThemeConfigFromCache);
   const [siteTypographyConfig, setSiteTypographyConfig] = useState<SiteTypographyConfig>(loadTypographyConfigFromCache);
   // View mode: student is primary and default
@@ -1295,9 +1301,38 @@ export default function App() {
     applyCustomTypography(siteTypographyConfig);
   }, [siteTypographyConfig]);
 
+  // Synchronize page title, meta tags, canonical URL, robots policy, and JSON-LD structured data
+  useEffect(() => {
+    syncDocumentSeo({
+      currentPath,
+      viewMode,
+      isNotFound: isNotFoundRoute,
+      libraryName: rawSiteSettings?.library_name,
+      schoolName: rawSiteSettings?.school_name,
+      heroSubtitle: rawSiteSettings?.library_hero_subtitle,
+    });
+  }, [
+    currentPath,
+    viewMode,
+    isNotFoundRoute,
+    rawSiteSettings?.library_name,
+    rawSiteSettings?.school_name,
+    rawSiteSettings?.library_hero_subtitle,
+  ]);
+
+  const legalConfig = parseLegalPagesConfig(rawSiteSettings);
+
   return (
     <div className="app-page-bg min-h-dvh bg-slate-100 dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-sans flex flex-col selection:bg-blue-100 dark:selection:bg-blue-900/50 selection:text-blue-900 dark:selection:text-blue-100 transition-colors duration-200" dir="rtl">
-      {isMagazinesRoute ? (
+      {isNotFoundRoute ? (
+        <NotFoundPage
+          requestedPath={currentPath}
+          libraryName={String(rawSiteSettings?.library_name || 'مكتبة ثانوية الفيصل').trim() || 'مكتبة ثانوية الفيصل'}
+          magazinesEnabled={magazinesEnabled}
+          onGoHome={() => navigateToPath('/')}
+          onGoMagazines={() => navigateToPath('/magazines')}
+        />
+      ) : isMagazinesRoute ? (
         <Suspense
           fallback={
             <div className="flex-1 flex flex-col items-center justify-center py-20 space-y-3">
@@ -1830,9 +1865,12 @@ export default function App() {
           `جميع الحقوق محفوظة © ${new Date().getFullYear()} ${libraryTitle}`;
         const showBothPlaceholders = !creatorAr && !creatorEn;
         const hasStudentMobileBottomNav =
+          !isNotFoundRoute &&
           !isMagazinesRoute &&
           viewMode !== 'supervisor' &&
           !(currentUser?.is_search_only || currentUser?.role === 'search_only');
+        const hasAnyLegalPage =
+          legalConfig.privacyEnabled || legalConfig.termsEnabled || legalConfig.helpEnabled;
         return (
           <footer
             className={`bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 pt-5 ${
@@ -1857,6 +1895,47 @@ export default function App() {
                 >
                   {copyrightText}
                 </p>
+
+                {hasAnyLegalPage && (
+                  <nav
+                    aria-label="الروابط التنظيمية والمساعدة"
+                    className="pt-1 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[11px] sm:text-xs"
+                  >
+                    {legalConfig.privacyEnabled && (
+                      <button
+                        type="button"
+                        onClick={() => setLegalModalPage('privacy')}
+                        className="text-slate-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 font-semibold transition cursor-pointer"
+                      >
+                        سياسة الخصوصية
+                      </button>
+                    )}
+                    {legalConfig.privacyEnabled && legalConfig.termsEnabled && (
+                      <span className="text-slate-300 dark:text-slate-700" aria-hidden="true">•</span>
+                    )}
+                    {legalConfig.termsEnabled && (
+                      <button
+                        type="button"
+                        onClick={() => setLegalModalPage('terms')}
+                        className="text-slate-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 font-semibold transition cursor-pointer"
+                      >
+                        شروط الاستخدام
+                      </button>
+                    )}
+                    {(legalConfig.privacyEnabled || legalConfig.termsEnabled) && legalConfig.helpEnabled && (
+                      <span className="text-slate-300 dark:text-slate-700" aria-hidden="true">•</span>
+                    )}
+                    {legalConfig.helpEnabled && (
+                      <button
+                        type="button"
+                        onClick={() => setLegalModalPage('help')}
+                        className="text-slate-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 font-semibold transition cursor-pointer"
+                      >
+                        المساعدة والتواصل
+                      </button>
+                    )}
+                  </nav>
+                )}
               </div>
 
               <div
@@ -1897,6 +1976,18 @@ export default function App() {
           </footer>
         );
       })()}
+
+      {/* Legal & Help Modal (Privacy, Terms, Help/FAQ) */}
+      {legalModalPage && (
+        <LegalPagesModal
+          isOpen={true}
+          activePage={legalModalPage}
+          onSelectPage={(page) => setLegalModalPage(page)}
+          onClose={() => setLegalModalPage(null)}
+          config={legalConfig}
+          libraryName={String(rawSiteSettings?.library_name || 'مكتبة ثانوية الفيصل').trim() || 'مكتبة ثانوية الفيصل'}
+        />
+      )}
 
       {/* Supervisor Profile & Avatar Modal */}
       {isSupervisorProfileOpen && (

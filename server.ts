@@ -176,9 +176,100 @@ export function verifySecureAuthToken(tokenStr?: string): { userId: number; role
   return null;
 }
 
+function getClientIpAddress(req: express.Request): string {
+  const forwarded = (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim();
+  return forwarded || req.ip || req.socket?.remoteAddress || 'unknown';
+}
+
+function escapeXmlValue(value: string): string {
+  return String(value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+}
+
+interface RateLimitBucket {
+  count: number;
+  resetAt: number;
+}
+
+function createSlidingRateLimiter(maxAttempts: number, windowMs: number) {
+  const buckets = new Map<string, RateLimitBucket>();
+  let lastPrune = Date.now();
+
+  const prune = (now: number) => {
+    if (now - lastPrune < 60_000 && buckets.size < 2000) return;
+    lastPrune = now;
+    for (const [k, v] of buckets.entries()) {
+      if (v.resetAt <= now) buckets.delete(k);
+    }
+  };
+
+  return {
+    check(key: string): { allowed: boolean; retryAfterSec: number } {
+      const now = Date.now();
+      prune(now);
+      const entry = buckets.get(key);
+      if (!entry || entry.resetAt <= now) {
+        return { allowed: true, retryAfterSec: 0 };
+      }
+      if (entry.count >= maxAttempts) {
+        return { allowed: false, retryAfterSec: Math.max(1, Math.ceil((entry.resetAt - now) / 1000)) };
+      }
+      return { allowed: true, retryAfterSec: 0 };
+    },
+    hit(key: string): void {
+      const now = Date.now();
+      prune(now);
+      const existing = buckets.get(key);
+      if (!existing || existing.resetAt <= now) {
+        buckets.set(key, { count: 1, resetAt: now + windowMs });
+      } else {
+        existing.count += 1;
+      }
+    },
+    reset(key: string): void {
+      buckets.delete(key);
+    },
+  };
+}
+
+const loginIpLimiter = createSlidingRateLimiter(20, 15 * 60 * 1000);
+const loginAccountLimiter = createSlidingRateLimiter(7, 15 * 60 * 1000);
+const publicRegisterLimiter = createSlidingRateLimiter(10, 15 * 60 * 1000);
+
+const DEFAULT_PRIVACY_POLICY_TEXT =
+  'نلتزم في مكتبة ثانوية الفيصل بالحفاظ على خصوصية بيانات الطلاب والمعلمين وأعضاء الهيئة التعليمية.\n\n1. البيانات التي يتم حفظها:\nتقتصر البيانات المسجلة على الاسم، ورقم الهوية أو الرقم الأكاديمي، والصف الدراسي، وسجل الاستعارات والاقتباسات المعتمدة لأغراض تنظيم المكتبة فقط.\n\n2. استخدام البيانات:\nتُستخدم هذه المعلومات لتسهيل عمليات البحث، واعتماد طلبات الاستعارة، ومتابعة إرجاع الكتب، ونشر الاقتباسات المعتمدة في مجلة الفيصل وفق الصلاحيات المحددة.\n\n3. حماية المعلومات:\nلا يتم مشاركة بيانات المستعيرين مع أي جهات خارجية، وتقتصر إدارتها على مشرفي المكتبة المخولين فقط.';
+const DEFAULT_TERMS_OF_USE_TEXT =
+  'يخضع استخدام بوابة مكتبة ثانوية الفيصل والخدمات المرتبطة بها للضوابط الآتية:\n\n1. المحافظة على الكتب:\nيلتزم المستعير بالمحافظة على سلامة الكتاب المعار ونظافته وعدم الكتابة عليه أو إتلافه.\n\n2. الالتزام بمواعيد الإعارة:\nتُعاد الكتب المستعارة قبل انتهاء المدة المحددة، وفي حال الاستعارة الداخلية تقتصر القراءة داخل قاعة المكتبة.\n\n3. الاستخدام المسؤول للمنصة:\nيُحظر مشاركة بيانات الدخول مع الغير أو إساءة استخدام نظام طلبات الاستعارة أو إرسال اقتباسات مخالفة للذوق العام أو الدقة اللغوية.';
+const DEFAULT_HELP_FAQ_TEXT =
+  'أهلاً بك في مركز المساعدة لبوابة مكتبة ثانوية الفيصل:\n\n• كيف أبحث عن كتاب؟\nاستخدم شريط البحث في الصفحة الرئيسية للبحث بالعنوان أو اسم المؤلف أو التصنيف أو رقم الرف والعمود.\n\n• كيف أعرف مكان الكتاب في المكتبة؟\nتظهر بطاقة كل كتاب رقم العمود وحرف الرف والرمز التصنيفي لمساعدتك في الوصول السريع إليه داخل القاعة.\n\n• كيف أطلب استعارة كتاب؟\nسجل دخولك بحسابك المدرسي، ثم اضغط على زر "طلب استعارة" في تفاصيل الكتاب، وسيقوم أمين المكتبة بمراجعة الطلب واعتماده.\n\n• هل واجهت مشكلة في حسابك أو بيانات الدخول؟\nيرجى مراجعة مشرف المكتبة في قاعة مصادر التعلم أو التواصل عبر القنوات الموضحة أدناه.';
+
 async function startServer() {
   const app = express();
   const PORT = Number(process.env.PORT) || 3000;
+
+  app.disable('x-powered-by');
+  app.set('trust proxy', 1);
+
+  // Security headers compatible with embedded preview iframes (never set X-Frame-Options DENY/SAMEORIGIN)
+  app.use((req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('X-DNS-Prefetch-Control', 'off');
+    res.setHeader('Cross-Origin-Resource-Policy', 'same-site');
+    res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+
+    const forwardedProto = (req.headers['x-forwarded-proto'] as string)?.split(',')[0]?.trim();
+    const host = (req.headers.host || '').split(':')[0];
+    const isLocalHost = host === 'localhost' || host === '127.0.0.1';
+    if (!isLocalHost && (req.secure || forwardedProto === 'https')) {
+      res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+    }
+    next();
+  });
 
   app.use(express.json({ limit: '50mb' }));
   app.use(express.urlencoded({ extended: true, limit: '50mb' }));
@@ -233,6 +324,15 @@ async function startServer() {
   };
   app.get('/api/status', getStatusHandler);
   app.get('/api/db-status', getStatusHandler);
+  app.get('/api/health', (_req, res) => {
+    const dbStatusInfo = db.getStatus();
+    res.json({
+      ok: true,
+      status: 'healthy',
+      database: dbStatusInfo.db_type,
+      timestamp: new Date().toISOString(),
+    });
+  });
 
   // Helper to extract authoritative caller info with anti-spoofing verification
   const getCaller = (req: any) => {
@@ -301,7 +401,7 @@ async function startServer() {
       else name = 'النظام';
     }
 
-    return { role, name, id };
+    return { role, name, id, hasVerifiedToken: Boolean(verifiedToken) };
   };
 
   // Auth: System Setup Status
@@ -322,9 +422,23 @@ async function startServer() {
   // Auth: Login
   app.post('/api/auth/login', async (req, res) => {
     try {
-      const { username, password } = req.body;
+      const clientIp = getClientIpAddress(req);
+      const { username, password } = req.body || {};
       if (!username || !password) {
         return res.status(400).json({ error: 'اسم المستخدم وكلمة المرور مطلوبان' });
+      }
+
+      const normalizedUsername = String(username).trim().toLowerCase();
+      const accountKey = `${clientIp}:${normalizedUsername}`;
+      const ipCheck = loginIpLimiter.check(clientIp);
+      const accountCheck = loginAccountLimiter.check(accountKey);
+      if (!ipCheck.allowed || !accountCheck.allowed) {
+        const retrySec = Math.max(ipCheck.retryAfterSec, accountCheck.retryAfterSec);
+        const waitMins = Math.max(1, Math.ceil(retrySec / 60));
+        res.setHeader('Retry-After', String(retrySec));
+        return res.status(429).json({
+          error: `تم تجاوز الحد المسموح لمحاولات تسجيل الدخول. يرجى الانتظار ${waitMins} دقيقة ثم المحاولة مجدداً.`,
+        });
       }
 
       let user = await db.getUserByUsername(username);
@@ -333,10 +447,14 @@ async function startServer() {
       }
 
       if (!user) {
+        loginIpLimiter.hit(clientIp);
+        loginAccountLimiter.hit(accountKey);
         return res.status(401).json({ error: 'اسم المستخدم أو كلمة المرور غير صحيحة' });
       }
 
       if (user.status === 'suspended') {
+        loginIpLimiter.hit(clientIp);
+        loginAccountLimiter.hit(accountKey);
         db.addLog({
           action_type: 'user_login',
           actor_id: user.id,
@@ -355,6 +473,8 @@ async function startServer() {
       }
 
       if (user.login_enabled === false) {
+        loginIpLimiter.hit(clientIp);
+        loginAccountLimiter.hit(accountKey);
         db.addLog({
           action_type: 'user_login',
           actor_id: user.id,
@@ -376,6 +496,8 @@ async function startServer() {
 
       const isMatch = await bcrypt.compare(password, user.password_hash);
       if (!isMatch) {
+        loginIpLimiter.hit(clientIp);
+        loginAccountLimiter.hit(accountKey);
         db.addLog({
           action_type: 'user_login',
           actor_id: user.id,
@@ -392,6 +514,9 @@ async function startServer() {
         }).catch(() => {});
         return res.status(401).json({ error: 'اسم المستخدم أو كلمة المرور غير صحيحة' });
       }
+
+      // Clear failed attempt counter on valid login
+      loginAccountLimiter.reset(accountKey);
 
       // Log login event
       db.addLog({
@@ -413,7 +538,6 @@ async function startServer() {
 
       // If user is search-only account, bind device as Kiosk
       if (user.is_search_only || user.role === 'search_only') {
-        const clientIp = (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() || req.ip;
         const userAgent = req.headers['user-agent'] || '';
         const deviceId = req.body.device_id || `KIOSK-${Date.now()}-${Math.random().toString(36).substring(2, 8)}`;
 
@@ -439,12 +563,26 @@ async function startServer() {
       let { username, password, full_name, student_id, grade_section, phone, email, role, login_enabled, is_search_only, is_teacher, is_reading_group } = req.body;
       const caller = getCaller(req);
       const callerRole = caller.role;
+      const isStaffCaller = callerRole === 'admin' || callerRole === 'manager' || callerRole === 'librarian';
+      const isVerifiedStaffCaller = caller.hasVerifiedToken && isStaffCaller;
+
+      if (!isVerifiedStaffCaller) {
+        const clientIp = getClientIpAddress(req);
+        const regCheck = publicRegisterLimiter.check(clientIp);
+        if (!regCheck.allowed) {
+          const waitMins = Math.max(1, Math.ceil(regCheck.retryAfterSec / 60));
+          res.setHeader('Retry-After', String(regCheck.retryAfterSec));
+          return res.status(429).json({
+            error: `تم تجاوز الحد المسموح لمحاولات إنشاء الحسابات. يرجى الانتظار ${waitMins} دقيقة ثم المحاولة مجدداً.`,
+          });
+        }
+        publicRegisterLimiter.hit(clientIp);
+      }
 
       if (!full_name || !String(full_name).trim()) {
         return res.status(400).json({ error: 'الاسم الكامل للمستعير مطلوب' });
       }
 
-      const isStaffCaller = callerRole === 'admin' || callerRole === 'manager' || callerRole === 'librarian';
       const hasExplicitPassword = Boolean(password && String(password).trim().length > 0);
       const hasExplicitUsername = Boolean(username && String(username).trim().length > 0);
 
@@ -1130,12 +1268,17 @@ async function startServer() {
     }
   });
 
-  // Patrons: List (Strict RBAC: Supervisor hidden from everyone except authenticated admins)
+  // Patrons: List (Strict RBAC: Authenticated staff only; Supervisor hidden from everyone except authenticated admins)
   app.get('/api/patrons', async (req, res) => {
     try {
       res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
-      const search = req.query.search as string;
       const caller = getCaller(req);
+      if (!caller.hasVerifiedToken || !['admin', 'manager', 'librarian'].includes(caller.role)) {
+        return res.status(caller.hasVerifiedToken ? 403 : 401).json({
+          error: 'غير مصرح: عرض سجل المستعيرين مقصور على الكادر الإداري وأمناء المكتبة المعتمدين.',
+        });
+      }
+      const search = req.query.search as string;
       const patrons = await db.getPatrons(search, caller.role);
       const safePatrons = patrons.map(({ password_hash, ...safe }) => safe);
       res.json(safePatrons);
@@ -1144,10 +1287,15 @@ async function startServer() {
     }
   });
 
-  // Patrons: Lookup
+  // Patrons: Lookup (Authenticated staff only)
   app.get('/api/patrons/lookup/:identifier', async (req, res) => {
     try {
       const caller = getCaller(req);
+      if (!caller.hasVerifiedToken || !['admin', 'manager', 'librarian'].includes(caller.role)) {
+        return res.status(caller.hasVerifiedToken ? 403 : 401).json({
+          error: 'غير مصرح: الاستعلام عن بيانات المستعيرين مقصور على الكادر الإداري فقط.',
+        });
+      }
       const patron = await db.getUserByBarcodeOrStudentId(req.params.identifier);
       if (!patron) return res.status(404).json({ error: 'المستعير غير موجود' });
       // Strict stealth: If user is admin and caller is not admin, hide the existence of admin completely
@@ -1166,6 +1314,11 @@ async function startServer() {
     try {
       const { status } = req.body;
       const caller = getCaller(req);
+      if (!caller.hasVerifiedToken || !['admin', 'manager', 'librarian'].includes(caller.role)) {
+        return res.status(caller.hasVerifiedToken ? 403 : 401).json({
+          error: 'غير مصرح: تغيير حالة حسابات المستعيرين مقصور على الكادر الإداري فقط.',
+        });
+      }
       const targetUser = await db.getUserById(Number(req.params.id));
       if (!targetUser) return res.status(404).json({ error: 'المستخدم غير موجود' });
       if (caller.role === 'librarian' && (targetUser.role === 'admin' || targetUser.role === 'manager')) {
@@ -1863,6 +2016,47 @@ async function startServer() {
           .trim()
           .slice(0, 300);
         payload.footer_copyright_text = cleanCopyright || defaultCopyright;
+      }
+
+      if ('legal_pages_enabled' in payload) {
+        payload.legal_pages_enabled =
+          payload.legal_pages_enabled === false || payload.legal_pages_enabled === 'false' ? 'false' : 'true';
+      }
+
+      if ('privacy_policy_enabled' in payload) {
+        payload.privacy_policy_enabled =
+          payload.privacy_policy_enabled === false || payload.privacy_policy_enabled === 'false' ? 'false' : 'true';
+      }
+
+      if ('terms_of_use_enabled' in payload) {
+        payload.terms_of_use_enabled =
+          payload.terms_of_use_enabled === false || payload.terms_of_use_enabled === 'false' ? 'false' : 'true';
+      }
+
+      if ('help_faq_enabled' in payload) {
+        payload.help_faq_enabled =
+          payload.help_faq_enabled === false || payload.help_faq_enabled === 'false' ? 'false' : 'true';
+      }
+
+      const sanitizeLegalBodyText = (raw: unknown, fallback: string) => {
+        const cleaned = String(raw ?? '')
+          .replace(/\r\n/g, '\n')
+          .replace(/\r/g, '\n')
+          .trim()
+          .slice(0, 8000);
+        return cleaned || fallback;
+      };
+
+      if ('privacy_policy_text' in payload) {
+        payload.privacy_policy_text = sanitizeLegalBodyText(payload.privacy_policy_text, DEFAULT_PRIVACY_POLICY_TEXT);
+      }
+
+      if ('terms_of_use_text' in payload) {
+        payload.terms_of_use_text = sanitizeLegalBodyText(payload.terms_of_use_text, DEFAULT_TERMS_OF_USE_TEXT);
+      }
+
+      if ('help_faq_text' in payload) {
+        payload.help_faq_text = sanitizeLegalBodyText(payload.help_faq_text, DEFAULT_HELP_FAQ_TEXT);
       }
 
       if ('magazines_upload_roles' in payload) {
@@ -3652,6 +3846,66 @@ async function startServer() {
     }
   });
 
+  // JSON 404 for unknown API endpoints
+  app.all('/api/*', (_req, res) => {
+    res.status(404).json({ error: 'نقطة الاتصال المطلوبة غير موجودة' });
+  });
+
+  // Search Engine Robots Policy (Index public catalog & magazine, block admin & private endpoints)
+  app.get('/robots.txt', (req, res) => {
+    const baseUrl = resolvePublicBaseUrl(req);
+    const sitemapUrl = baseUrl ? `${baseUrl}/sitemap.xml` : '/sitemap.xml';
+    res.type('text/plain; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=3600');
+    res.send(
+      [
+        'User-agent: *',
+        'Allow: /',
+        'Allow: /magazines',
+        'Allow: /magazines/submit',
+        'Disallow: /api/',
+        'Disallow: /uploads/',
+        'Disallow: /admin',
+        'Disallow: /supervisor',
+        '',
+        `Sitemap: ${sitemapUrl}`,
+        '',
+      ].join('\n')
+    );
+  });
+
+  // Dynamic XML Sitemap reflecting live Magazine & Quote availability
+  app.get('/sitemap.xml', async (req, res) => {
+    try {
+      const baseUrl = resolvePublicBaseUrl(req) || `${req.protocol || 'https'}://${req.get('host') || 'localhost'}`;
+      const settings = await db.getSettings();
+      const today = new Date().toISOString().slice(0, 10);
+      const urls: Array<{ loc: string; changefreq: string; priority: string }> = [
+        { loc: `${baseUrl}/`, changefreq: 'daily', priority: '1.0' },
+      ];
+      if (settings.magazines_enabled !== 'false') {
+        urls.push({ loc: `${baseUrl}/magazines`, changefreq: 'weekly', priority: '0.9' });
+        if (settings.magazines_quotes_enabled !== 'false') {
+          urls.push({ loc: `${baseUrl}/magazines/submit`, changefreq: 'monthly', priority: '0.6' });
+        }
+      }
+
+      const xmlEntries = urls
+        .map(
+          (entry) =>
+            `  <url>\n    <loc>${escapeXmlValue(entry.loc)}</loc>\n    <lastmod>${today}</lastmod>\n    <changefreq>${entry.changefreq}</changefreq>\n    <priority>${entry.priority}</priority>\n  </url>`
+        )
+        .join('\n');
+
+      const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${xmlEntries}\n</urlset>\n`;
+      res.setHeader('Content-Type', 'application/xml; charset=utf-8');
+      res.setHeader('Cache-Control', 'public, max-age=1800');
+      res.send(xml);
+    } catch {
+      res.status(500).type('text/plain').send('Unable to generate sitemap');
+    }
+  });
+
   // Vite middleware for development
   if (process.env.NODE_ENV !== 'production') {
     const vite = await createViteServer({
@@ -3666,6 +3920,19 @@ async function startServer() {
       res.sendFile(path.join(distPath, 'index.html'));
     });
   }
+
+  // Global Express Error Handler (prevents stack trace disclosure on invalid JSON or server faults)
+  app.use((err: any, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
+    if (res.headersSent) return;
+    if (err instanceof SyntaxError && 'body' in err) {
+      return res.status(400).json({ error: 'تنسيق البيانات المرسلة غير صالح' });
+    }
+    if (err?.type === 'entity.too.large') {
+      return res.status(413).json({ error: 'حجم البيانات المرسلة يتجاوز الحد المسموح' });
+    }
+    console.error('[SERVER_ERROR]', err?.message || err);
+    res.status(err?.status || 500).json({ error: 'حدث خطأ غير متوقع في الخادم' });
+  });
 
   app.listen(PORT, '0.0.0.0', async () => {
     console.log(`[SERVER] School Library Server running on port ${PORT}`);
