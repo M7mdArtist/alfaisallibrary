@@ -867,11 +867,11 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
 
         {/* Sub-tabs switch + Sync Loans button */}
         <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto">
-          <div className="flex items-center p-1 bg-slate-100 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold overflow-x-auto scrollbar-none flex-1 lg:flex-initial">
+          <div className="flex items-center p-1 bg-slate-100 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold overflow-x-auto scrollbar-none touch-pan-x flex-1 lg:flex-initial">
             <button
               id="subtab-checkout"
               onClick={() => setActiveSubTab('checkout')}
-              className={`flex items-center gap-1.5 px-3.5 sm:px-4 py-2 rounded-lg transition whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`min-h-[40px] sm:min-h-0 flex items-center gap-1.5 px-3.5 sm:px-4 py-2 rounded-lg transition whitespace-nowrap shrink-0 cursor-pointer ${
                 activeSubTab === 'checkout'
                   ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-400 shadow-sm font-bold'
                   : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
@@ -883,7 +883,7 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
             <button
               id="subtab-checkin"
               onClick={() => setActiveSubTab('checkin')}
-              className={`flex items-center gap-1.5 px-3.5 sm:px-4 py-2 rounded-lg transition whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`min-h-[40px] sm:min-h-0 flex items-center gap-1.5 px-3.5 sm:px-4 py-2 rounded-lg transition whitespace-nowrap shrink-0 cursor-pointer ${
                 activeSubTab === 'checkin'
                   ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-400 shadow-sm font-bold'
                   : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
@@ -895,7 +895,7 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
             <button
               id="subtab-active"
               onClick={() => setActiveSubTab('active_list')}
-              className={`flex items-center gap-1.5 px-3.5 sm:px-4 py-2 rounded-lg transition whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`min-h-[40px] sm:min-h-0 flex items-center gap-1.5 px-3.5 sm:px-4 py-2 rounded-lg transition whitespace-nowrap shrink-0 cursor-pointer ${
                 activeSubTab === 'active_list'
                   ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-400 shadow-sm font-bold'
                   : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
@@ -911,7 +911,7 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
             type="button"
             onClick={handleManualSyncLoans}
             disabled={isSyncingLoans || isProcessing}
-            className="flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white text-xs font-bold shadow-xs transition cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-60"
+            className="w-full sm:w-auto min-h-[42px] sm:min-h-0 flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white text-xs font-bold shadow-xs transition cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-60"
             title="مزامنة الإعارات النشطة والمتأخرة وأرصدة النسخ مع الخادم"
           >
             <RefreshCw className={`w-4 h-4 ${isSyncingLoans ? 'animate-spin' : ''}`} />
@@ -1012,8 +1012,8 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
 
       {/* 1. CHECKOUT TAB */}
       {activeSubTab === 'checkout' && (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <div className="lg:col-span-2 bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm space-y-6">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6">
+          <div className="lg:col-span-2 bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-6 border border-slate-200 dark:border-slate-800 shadow-sm space-y-5 sm:space-y-6">
             <h3 className="text-base font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2 border-b border-slate-100 dark:border-slate-800 pb-3">
               <BookCheck className="w-5 h-5 text-blue-600 dark:text-blue-400" />
               <span>تسجيل إعارة كتاب لطالب أو معلم</span>
@@ -1044,11 +1044,11 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
                     }}
                     onKeyDown={handleBookKeyDown}
                     placeholder="اكتب اسم الكتاب أو رقمه لتظهر لك الخيارات المنسدلة..."
-                    className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-4 py-2.5 pe-16 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:bg-white dark:focus:bg-slate-800 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition"
+                    className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-4 py-2.5 pe-20 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:bg-white dark:focus:bg-slate-800 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition"
                     required
                     autoComplete="off"
                   />
-                  <div className="absolute left-2.5 top-1/2 -translate-y-1/2 flex items-center gap-1">
+                  <div className="absolute left-2 top-1/2 -translate-y-1/2 flex items-center gap-0.5">
                     {bookBarcode && (
                       <button
                         type="button"
@@ -1058,7 +1058,7 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
                           setIsBookDropdownOpen(true);
                           setHighlightedIndex(-1);
                         }}
-                        className="p-1 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-md text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition cursor-pointer"
+                        className="w-9 h-9 sm:w-7 sm:h-7 flex items-center justify-center hover:bg-slate-200 dark:hover:bg-slate-700 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition cursor-pointer"
                         title="مسح الحقل"
                       >
                         <X className="w-3.5 h-3.5" />
@@ -1067,7 +1067,7 @@ export const CirculationDesk: React.FC<CirculationDeskProps> = ({
                     <button
                       type="button"
                       onClick={() => setIsBookDropdownOpen((prev) => !prev)}
-                      className="p-1 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-md text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition cursor-pointer"
+                      className="w-9 h-9 sm:w-7 sm:h-7 flex items-center justify-center hover:bg-slate-200 dark:hover:bg-slate-700 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition cursor-pointer"
                       title="عرض قائمة الكتب المنسدلة"
                     >
                       <ChevronDown className={`w-4 h-4 transition-transform duration-200 ${isBookDropdownOpen ? 'rotate-180 text-blue-600 dark:text-blue-400' : ''}`} />

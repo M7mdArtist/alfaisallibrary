@@ -745,7 +745,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
 
   return (
     <div
-      className={`min-h-dvh pb-16 flex flex-col transition-colors duration-200 ${
+      className={`min-h-dvh pb-20 sm:pb-16 flex flex-col transition-colors duration-200 ${
         !isDark && studentPrefs.colorTheme === 'warm'
           ? 'bg-amber-50/40 text-stone-900'
           : 'app-page-bg bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100'
@@ -771,7 +771,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
 
       {/* Saved Book Toast */}
       {savedToast && (
-        <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-[60] bg-slate-900 dark:bg-slate-800 text-white text-xs font-bold px-4 py-2.5 rounded-full shadow-lg border border-slate-700 flex items-center gap-2 animate-in fade-in">
+        <div className="fixed bottom-20 sm:bottom-5 left-1/2 -translate-x-1/2 z-[60] bg-slate-900 dark:bg-slate-800 text-white text-xs font-bold px-4 py-2.5 rounded-full shadow-lg border border-slate-700 flex items-center gap-2 animate-in fade-in max-w-[92vw]">
           <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
           <span className="max-w-xs sm:max-w-md truncate">{savedToast}</span>
         </div>
@@ -796,8 +796,8 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
       )}
 
       {/* Clean, Simple Top Navigation Header */}
-      <header className="site-header bg-white dark:bg-slate-900 border-b border-slate-200/80 dark:border-slate-800 sticky top-0 z-40 shadow-xs transition-colors duration-200">
-        <div className="max-w-6xl mx-auto px-3 sm:px-6 py-2.5 sm:py-3 flex items-center justify-between gap-2 sm:gap-4">
+      <header className="site-header bg-white dark:bg-slate-900 border-b border-slate-200/80 dark:border-slate-800 relative sm:sticky top-0 z-40 shadow-xs transition-colors duration-200">
+        <div className="max-w-6xl mx-auto px-3 sm:px-6 py-2 sm:py-3 flex items-center justify-between gap-2 sm:gap-4">
           {/* Right: School Name & Official Logo */}
           <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
             <img
@@ -806,7 +806,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
               width={40}
               height={40}
               decoding="async"
-              className="w-9 h-9 sm:w-10 sm:h-10 object-contain rounded-xl bg-white p-0.5 border border-slate-200/80 shadow-xs shrink-0"
+              className="w-8 h-8 sm:w-10 sm:h-10 object-contain rounded-xl bg-white p-0.5 border border-slate-200/80 shadow-xs shrink-0"
             />
             <div className="min-w-0">
               <h1 className="site-header-title text-sm sm:text-lg font-bold text-slate-900 dark:text-slate-100 leading-tight truncate">مكتبة ثانوية الفيصل</h1>
@@ -814,14 +814,14 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
             </div>
           </div>
 
-          {/* Left: Magazine Link (when enabled) + PWA Install + Login / Profile Button */}
-          <div className="flex items-center gap-2">
+          {/* Left: Magazine Link (desktop) + PWA Install + Login / Profile Button */}
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             {magazinesEnabled && !isSearchOnlyUser && onOpenMagazines && (
               <button
                 id="btn-header-alfaisal-magazine"
                 type="button"
                 onClick={onOpenMagazines}
-                className="site-header-action-btn flex items-center justify-center gap-1.5 bg-slate-50 dark:bg-slate-800 hover:bg-blue-50 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 hover:border-blue-300 dark:hover:border-blue-500 text-slate-800 dark:text-slate-100 min-h-[40px] px-3 py-1.5 rounded-xl transition cursor-pointer text-xs font-bold whitespace-nowrap shrink-0"
+                className="site-header-action-btn hidden sm:flex items-center justify-center gap-1.5 bg-slate-50 dark:bg-slate-800 hover:bg-blue-50 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 hover:border-blue-300 dark:hover:border-blue-500 text-slate-800 dark:text-slate-100 min-h-[40px] px-3 py-1.5 rounded-xl transition cursor-pointer text-xs font-bold whitespace-nowrap shrink-0"
               >
                 <Newspaper className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
                 <span>مجلة الفيصل</span>
@@ -837,11 +837,10 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                   setIsAccountModalOpen(true);
                   onRefreshStudentData();
                 }}
-                className="site-header-action-btn flex items-center justify-center gap-1.5 bg-teal-50 dark:bg-teal-950/60 hover:bg-teal-100 dark:hover:bg-teal-900/70 border border-teal-200 dark:border-teal-800 text-teal-800 dark:text-teal-200 min-h-[40px] px-3 py-1.5 rounded-xl transition cursor-pointer text-xs font-bold whitespace-nowrap shrink-0"
+                className="site-header-action-btn hidden sm:flex items-center justify-center gap-1.5 bg-teal-50 dark:bg-teal-950/60 hover:bg-teal-100 dark:hover:bg-teal-900/70 border border-teal-200 dark:border-teal-800 text-teal-800 dark:text-teal-200 min-h-[40px] px-3 py-1.5 rounded-xl transition cursor-pointer text-xs font-bold whitespace-nowrap shrink-0"
               >
                 <Sparkles className="w-4 h-4 text-teal-600 dark:text-teal-400 shrink-0" />
-                <span className="hidden sm:inline">اقتباسات القراءة</span>
-                <span className="sm:hidden">الاقتباسات</span>
+                <span>اقتباسات القراءة</span>
               </button>
             )}
 
@@ -851,23 +850,24 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
             {currentUser ? (
               (currentUser.is_search_only || currentUser.role === 'search_only') ? (
                 /* Pure & Ultra-Simple Search Header: NO Settings, NO Avatar/Profile, NO Public Logout */
-                <div className="flex items-center gap-2">
-                  <span className="text-[11px] font-bold text-purple-900 dark:text-purple-200 bg-purple-50 dark:bg-purple-950/60 border border-purple-200/90 dark:border-purple-800/70 px-3 py-1.5 rounded-full flex items-center gap-1.5 shadow-2xs">
-                    <Search className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
-                    <span>فهرس البحث الآلي المباشر</span>
+                <div className="flex items-center gap-1.5 sm:gap-2">
+                  <span className="text-[11px] font-bold text-purple-900 dark:text-purple-200 bg-purple-50 dark:bg-purple-950/60 border border-purple-200/90 dark:border-purple-800/70 px-2.5 sm:px-3 py-1.5 rounded-full flex items-center gap-1.5 shadow-2xs">
+                    <Search className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400 shrink-0" />
+                    <span className="hidden xs:inline">فهرس البحث الآلي المباشر</span>
+                    <span className="xs:hidden">بحث آلي</span>
                   </span>
 
                   {/* Discreet Supervisor Lock Button (Requires Supervisor credentials to unlock and exit) */}
                   <button
                     onClick={() => setIsKioskExitModalOpen(true)}
                     title="تسجيل خروج جهاز البحث (خاص بمسؤول المكتبة)"
-                    className="site-header-action-btn w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 flex items-center justify-center transition cursor-pointer border border-slate-200/80 dark:border-slate-700 shadow-2xs"
+                    className="site-header-action-btn w-10 h-10 sm:w-8 sm:h-8 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 flex items-center justify-center transition cursor-pointer border border-slate-200/80 dark:border-slate-700 shadow-2xs"
                   >
                     <Lock className="w-3.5 h-3.5" />
                   </button>
                 </div>
               ) : (
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1.5 sm:gap-2">
                   {/* Dedicated Student Settings Button */}
                   {allowStudentSettingsAccess && (
                     <button
@@ -889,7 +889,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                       onRefreshStudentData();
                     }}
                     title={allowStudentAvatarChange ? 'اضغط لعرض حسابك وتغيير صورتك الشخصية واستعاراتك' : 'اضغط لعرض حسابك واستعاراتك'}
-                    className="site-header-profile-chip flex items-center gap-2.5 bg-slate-50 dark:bg-slate-800 hover:bg-blue-50 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 hover:border-blue-300 dark:hover:border-blue-500 px-2 sm:px-3 py-1.5 rounded-full transition cursor-pointer group shadow-2xs"
+                    className="site-header-profile-chip flex items-center gap-2.5 bg-slate-50 dark:bg-slate-800 hover:bg-blue-50 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 hover:border-blue-300 dark:hover:border-blue-500 min-h-[40px] px-2 sm:px-3 py-1 rounded-full transition cursor-pointer group shadow-2xs"
                   >
                     <div className="relative">
                       <UserAvatar
@@ -916,11 +916,11 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
               )
             ) : (
               /* Not Logged In: Prominent Login Button at Top Left */
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1.5 sm:gap-2">
                 <button
                   id="btn-student-top-login"
                   onClick={onLoginClick}
-                  className="bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-bold px-3.5 sm:px-4 py-2 rounded-xl shadow-xs transition flex items-center gap-1.5 cursor-pointer"
+                  className="bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-bold min-h-[40px] px-3 sm:px-4 py-2 rounded-xl shadow-xs transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
                 >
                   <LogIn className="w-4 h-4" />
                   <span>تسجيل الدخول</span>
@@ -928,7 +928,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                 <button
                   id="btn-student-top-register"
                   onClick={onRegisterClick}
-                  className="site-header-action-btn bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs sm:text-sm font-bold px-3 sm:px-3.5 py-2 rounded-xl transition hidden xs:flex items-center gap-1.5 cursor-pointer border border-transparent dark:border-slate-700"
+                  className="site-header-action-btn bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs sm:text-sm font-bold min-h-[40px] px-3 sm:px-3.5 py-2 rounded-xl transition hidden xs:flex items-center gap-1.5 cursor-pointer border border-transparent dark:border-slate-700 whitespace-nowrap"
                 >
                   <UserPlus className="w-4 h-4" />
                   <span>حساب جديد</span>
@@ -940,10 +940,10 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
       </header>
 
       {/* Main Content Area */}
-      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6">
-        {/* CENTERED LARGE SEARCH ENGINE ("محرك البحث في المنتصف وكبير") */}
-        <section className="pt-6 sm:pt-9 pb-6 sm:pb-8 text-center max-w-3xl mx-auto">
-          <div className="mb-4 flex justify-center">
+      <main className="flex-1 max-w-6xl w-full mx-auto px-3.5 sm:px-6">
+        {/* CENTERED LARGE SEARCH ENGINE */}
+        <section className="pt-4 sm:pt-9 pb-4 sm:pb-8 text-center max-w-3xl mx-auto">
+          <div className="mb-2.5 sm:mb-4 flex justify-center">
             <img
               src="/logo.png"
               alt="شعار مكتبة ثانوية الفيصل"
@@ -951,33 +951,33 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
               height={224}
               decoding="async"
               fetchPriority="high"
-              className="w-40 h-40 sm:w-48 sm:h-48 md:w-56 md:h-56 object-contain rounded-3xl bg-white p-2.5 sm:p-3 shadow-sm border border-slate-200/80"
+              className="w-20 h-20 sm:w-48 sm:h-48 md:w-56 md:h-56 object-contain rounded-2xl sm:rounded-3xl bg-white p-1.5 sm:p-3 shadow-sm border border-slate-200/80"
             />
           </div>
-          <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-slate-50 tracking-tight mb-2">
+          <h2 className="text-xl sm:text-3xl font-extrabold text-slate-900 dark:text-slate-50 tracking-tight mb-1 sm:mb-2">
             ابحث في مكتبة ثانوية الفيصل
           </h2>
-          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mb-6 sm:mb-8">
+          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mb-4 sm:mb-8 max-w-xl mx-auto">
             ابحث عن الكتب والمراجع المدرسية، واكتشف أماكن الرفوف وتوفر النسخ فورياً
           </p>
 
           {/* Big Search Bar */}
           <div className="relative max-w-2xl mx-auto w-full group">
-            <Search className="w-5 h-5 sm:w-6 sm:h-6 text-slate-400 dark:text-slate-500 absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none group-focus-within:text-blue-600 dark:group-focus-within:text-blue-400 transition" />
+            <Search className="w-5 h-5 sm:w-6 sm:h-6 text-slate-400 dark:text-slate-500 absolute right-3.5 sm:right-4 top-1/2 -translate-y-1/2 pointer-events-none group-focus-within:text-blue-600 dark:group-focus-within:text-blue-400 transition" />
             <input
               id="input-student-search-central"
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="ابحث بالعنوان، المؤلف، ملصق الكعب (مثال: سعا116 أو س ع ا 116)، أو الرف..."
-              className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 group-hover:border-slate-400 dark:group-hover:border-slate-600 rounded-2xl pr-12 sm:pr-14 pl-12 py-3.5 sm:py-4 text-base sm:text-lg text-slate-900 dark:text-slate-100 shadow-sm focus:shadow-md focus:border-blue-500 dark:focus:border-blue-400 focus:ring-4 focus:ring-blue-100 dark:focus:ring-blue-900/40 outline-none transition placeholder:text-slate-400 dark:placeholder:text-slate-500"
+              placeholder="ابحث بالعنوان، المؤلف، ملصق الكعب، أو الرف..."
+              className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 group-hover:border-slate-400 dark:group-hover:border-slate-600 rounded-2xl pr-11 sm:pr-14 pl-11 sm:pl-12 py-3 sm:py-4 text-base sm:text-lg text-slate-900 dark:text-slate-100 shadow-sm focus:shadow-md focus:border-blue-500 dark:focus:border-blue-400 focus:ring-4 focus:ring-blue-100 dark:focus:ring-blue-900/40 outline-none transition placeholder:text-slate-400 dark:placeholder:text-slate-500"
               autoComplete="off"
             />
             {searchQuery && (
               <button
                 type="button"
                 onClick={() => setSearchQuery('')}
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 w-9 h-9 sm:w-7 sm:h-7 flex items-center justify-center rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 text-sm cursor-pointer"
+                className="absolute left-2 sm:left-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 w-10 h-10 sm:w-7 sm:h-7 flex items-center justify-center rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 text-sm cursor-pointer"
                 title="مسح البحث"
               >
                 <X className="w-4 h-4" />
@@ -987,13 +987,13 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
 
           {/* Primary Main-Screen Entry Buttons for Al-Faisal Weekly Magazine & Reading Group Quotes */}
           {!isSearchOnlyUser && ((magazinesEnabled && onOpenMagazines) || (quotesFeedAllowed && currentUser)) && (
-            <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
+            <div className="mt-3 sm:mt-4 flex flex-wrap items-center justify-center gap-2 sm:gap-2.5">
               {magazinesEnabled && onOpenMagazines && (
                 <button
                   id="btn-main-alfaisal-magazine"
                   type="button"
                   onClick={onOpenMagazines}
-                  className="bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-bold px-5 py-2.5 rounded-xl shadow-xs transition inline-flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0 min-h-[42px]"
+                  className="bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-bold px-4 sm:px-5 py-2.5 rounded-xl shadow-xs transition inline-flex items-center justify-center gap-1.5 sm:gap-2 cursor-pointer whitespace-nowrap shrink-0 min-h-[44px] flex-1 sm:flex-initial max-w-[220px]"
                 >
                   <Newspaper className="w-4 h-4 shrink-0" />
                   <span>مجلة الفيصل</span>
@@ -1010,10 +1010,10 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                     setIsAccountModalOpen(true);
                     onRefreshStudentData();
                   }}
-                  className="bg-teal-600 hover:bg-teal-700 text-white text-xs sm:text-sm font-bold px-5 py-2.5 rounded-xl shadow-xs transition inline-flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0 min-h-[42px]"
+                  className="bg-teal-600 hover:bg-teal-700 text-white text-xs sm:text-sm font-bold px-4 sm:px-5 py-2.5 rounded-xl shadow-xs transition inline-flex items-center justify-center gap-1.5 sm:gap-2 cursor-pointer whitespace-nowrap shrink-0 min-h-[44px] flex-1 sm:flex-initial max-w-[260px]"
                 >
                   <BookOpen className="w-4 h-4 shrink-0" />
-                  <span>اقتباسات {readingGroupName} ({approvedQuotesFeed.length})</span>
+                  <span className="truncate">اقتباسات {readingGroupName} ({approvedQuotesFeed.length})</span>
                   <ChevronLeft className="w-4 h-4 shrink-0" />
                 </button>
               )}
@@ -1063,12 +1063,12 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
             </div>
           )}
 
-          {/* Category Filter Pills & Availability Checkbox (Multi-select supported) */}
-          <div className="mt-4 sm:mt-5 flex flex-wrap items-center justify-center gap-2">
+          {/* Category Filter Pills & Availability Checkbox (Single-row swipe strip on mobile, wrapped on sm+) */}
+          <div className="mt-4 sm:mt-5 flex flex-nowrap sm:flex-wrap items-center justify-start sm:justify-center gap-2 overflow-x-auto sm:overflow-visible scrollbar-none -mx-3.5 px-3.5 sm:mx-0 sm:px-0 py-1 touch-pan-x">
             <button
               type="button"
               onClick={() => setSelectedCategories([])}
-              className={`px-3 py-1.5 rounded-full text-xs font-bold transition cursor-pointer shrink-0 ${
+              className={`min-h-[40px] sm:min-h-0 px-3.5 sm:px-3 py-1.5 rounded-full text-xs font-bold transition cursor-pointer shrink-0 ${
                 selectedCategories.length === 0
                   ? 'bg-slate-900 dark:bg-blue-600 text-white shadow-xs'
                   : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
@@ -1085,7 +1085,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                   type="button"
                   aria-pressed={isSelected}
                   onClick={() => toggleCategoryFilter(cat.id)}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold transition cursor-pointer shrink-0 ${
+                  className={`inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-0 px-3.5 sm:px-3 py-1.5 rounded-full text-xs font-bold transition cursor-pointer shrink-0 ${
                     isSelected
                       ? 'bg-blue-600 text-white shadow-xs ring-2 ring-blue-200 dark:ring-blue-900/60'
                       : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
@@ -1097,12 +1097,12 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
               );
             })}
 
-            <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer select-none shrink-0">
+            <label className="inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-0 px-3.5 sm:px-3 py-1.5 rounded-full text-xs font-bold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer select-none shrink-0">
               <input
                 type="checkbox"
                 checked={onlyAvailable}
                 onChange={(e) => setOnlyAvailable(e.target.checked)}
-                className="rounded text-blue-600 w-3.5 h-3.5"
+                className="rounded text-blue-600 w-4 h-4 sm:w-3.5 sm:h-3.5"
               />
               <span>المتوفر فقط</span>
             </label>
@@ -1111,7 +1111,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
               type="button"
               aria-pressed={onlyExternalBorrowable}
               onClick={() => setOnlyExternalBorrowable((prev) => !prev)}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold transition cursor-pointer shrink-0 ${
+              className={`inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-0 px-3.5 sm:px-3 py-1.5 rounded-full text-xs font-bold transition cursor-pointer shrink-0 ${
                 onlyExternalBorrowable
                   ? 'bg-blue-600 text-white shadow-xs ring-2 ring-blue-200 dark:ring-blue-900/60'
                   : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-blue-50 dark:hover:bg-blue-950/40'
@@ -1128,7 +1128,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                 <button
                   type="button"
                   onClick={() => setListFilter((prev) => (prev === 'favorites' ? 'all' : 'favorites'))}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold transition cursor-pointer shrink-0 ${
+                  className={`inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-0 px-3.5 sm:px-3 py-1.5 rounded-full text-xs font-bold transition cursor-pointer shrink-0 ${
                     listFilter === 'favorites'
                       ? 'bg-rose-600 text-white shadow-xs ring-2 ring-rose-200 dark:ring-rose-900/60'
                       : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-rose-50 dark:hover:bg-rose-950/40'
@@ -1141,7 +1141,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                 <button
                   type="button"
                   onClick={() => setListFilter((prev) => (prev === 'read_later' ? 'all' : 'read_later'))}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold transition cursor-pointer shrink-0 ${
+                  className={`inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-0 px-3.5 sm:px-3 py-1.5 rounded-full text-xs font-bold transition cursor-pointer shrink-0 ${
                     listFilter === 'read_later'
                       ? 'bg-amber-600 text-white shadow-xs ring-2 ring-amber-200 dark:ring-amber-900/60'
                       : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-amber-50 dark:hover:bg-amber-950/40'
@@ -1156,7 +1156,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
         </section>
 
         {/* Results Count & Layout Density Switcher */}
-        <div className="flex items-center justify-between border-b border-slate-200/80 dark:border-slate-800 pb-3 mb-6 text-xs text-slate-500 dark:text-slate-400 flex-wrap gap-2">
+        <div className="flex items-center justify-between border-b border-slate-200/80 dark:border-slate-800 pb-3 mb-4 sm:mb-6 text-xs text-slate-500 dark:text-slate-400 flex-wrap gap-2">
           <div className="flex items-center gap-2">
             <span>عرض </span>
             <strong className="text-slate-800 dark:text-slate-100 font-bold">{filteredBooks.length}</strong>
@@ -1168,13 +1168,13 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
             )}
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 sm:gap-3">
             {/* Instant Layout Density Buttons (Freedom in View) */}
             <div className="flex items-center bg-slate-100 dark:bg-slate-900 p-0.5 rounded-xl border border-slate-200 dark:border-slate-800">
               <button
                 type="button"
                 onClick={() => handleUpdateDensity('grid')}
-                className={`p-1.5 rounded-lg transition cursor-pointer ${
+                className={`min-w-[40px] min-h-[38px] sm:min-w-0 sm:min-h-0 p-2 sm:p-1.5 rounded-lg flex items-center justify-center transition cursor-pointer ${
                   studentPrefs.cardDensity === 'grid'
                     ? 'bg-white dark:bg-slate-800 text-blue-600 dark:text-blue-400 shadow-2xs font-bold'
                     : 'text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300'
@@ -1186,7 +1186,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
               <button
                 type="button"
                 onClick={() => handleUpdateDensity('compact')}
-                className={`p-1.5 rounded-lg transition cursor-pointer ${
+                className={`min-w-[40px] min-h-[38px] sm:min-w-0 sm:min-h-0 p-2 sm:p-1.5 rounded-lg flex items-center justify-center transition cursor-pointer ${
                   studentPrefs.cardDensity === 'compact'
                     ? 'bg-white dark:bg-slate-800 text-blue-600 dark:text-blue-400 shadow-2xs font-bold'
                     : 'text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300'
@@ -1198,7 +1198,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
               <button
                 type="button"
                 onClick={() => handleUpdateDensity('minimal')}
-                className={`p-1.5 rounded-lg transition cursor-pointer ${
+                className={`min-w-[40px] min-h-[38px] sm:min-w-0 sm:min-h-0 p-2 sm:p-1.5 rounded-lg flex items-center justify-center transition cursor-pointer ${
                   studentPrefs.cardDensity === 'minimal'
                     ? 'bg-white dark:bg-slate-800 text-blue-600 dark:text-blue-400 shadow-2xs font-bold'
                     : 'text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300'
@@ -1287,41 +1287,41 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
 
                   <div className="flex flex-col gap-1.5 shrink-0">
                     {!isSearchOnlyUser && allowStudentSavedBooks && (
-                      <div className="flex items-center justify-end gap-1">
+                      <div className="flex items-center justify-end gap-1.5">
                         <button
                           type="button"
                           onClick={(e) => handleToggleBookSave(e, book, 'favorite')}
                           title={favoriteBookIds.has(book.id) ? 'إزالة من المفضلة' : 'حفظ في المفضلة'}
-                          className={`p-2 sm:p-1.5 rounded-lg border transition cursor-pointer ${
+                          className={`min-w-[38px] min-h-[38px] sm:min-w-0 sm:min-h-0 p-2 sm:p-1.5 rounded-lg border flex items-center justify-center transition cursor-pointer ${
                             favoriteBookIds.has(book.id)
                               ? 'bg-rose-50 dark:bg-rose-950/60 border-rose-200 dark:border-rose-800 text-rose-600 dark:text-rose-400'
                               : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-400 hover:text-rose-500'
                           }`}
                         >
-                          <Heart className={`w-3.5 h-3.5 ${favoriteBookIds.has(book.id) ? 'fill-current' : ''}`} />
+                          <Heart className={`w-4 h-4 sm:w-3.5 sm:h-3.5 ${favoriteBookIds.has(book.id) ? 'fill-current' : ''}`} />
                         </button>
                         <button
                           type="button"
                           onClick={(e) => handleToggleBookSave(e, book, 'read_later')}
                           title={readLaterBookIds.has(book.id) ? 'إزالة من قراءة لاحقاً' : 'حفظ للقراءة لاحقاً'}
-                          className={`p-2 sm:p-1.5 rounded-lg border transition cursor-pointer ${
+                          className={`min-w-[38px] min-h-[38px] sm:min-w-0 sm:min-h-0 p-2 sm:p-1.5 rounded-lg border flex items-center justify-center transition cursor-pointer ${
                             readLaterBookIds.has(book.id)
                               ? 'bg-amber-50 dark:bg-amber-950/60 border-amber-200 dark:border-amber-800 text-amber-600 dark:text-amber-400'
                               : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-400 hover:text-amber-500'
                           }`}
                         >
-                          <Bookmark className={`w-3.5 h-3.5 ${readLaterBookIds.has(book.id) ? 'fill-current' : ''}`} />
+                          <Bookmark className={`w-4 h-4 sm:w-3.5 sm:h-3.5 ${readLaterBookIds.has(book.id) ? 'fill-current' : ''}`} />
                         </button>
                       </div>
                     )}
                     <button
                       onClick={() => setSelectedBookModal(book)}
-                      className="bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-bold px-3 py-1.5 rounded-xl transition cursor-pointer"
+                      className="min-h-[38px] sm:min-h-0 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-bold px-3 py-2 sm:py-1.5 rounded-xl transition cursor-pointer"
                     >
                       التفاصيل
                     </button>
                     {(!currentUser || allowStudentRequests) && (isRequested ? (
-                      <span className="bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800/70 text-[10px] font-bold px-2 py-1.5 rounded-xl text-center">
+                      <span className="bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800/70 text-[10px] font-bold px-2 py-2 sm:py-1.5 rounded-xl text-center">
                         قيد المراجعة
                       </span>
                     ) : (
@@ -1331,7 +1331,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                           else setSelectedBookModal(book);
                         }}
                         disabled={!hasCopies}
-                        className={`text-[11px] font-bold px-3 py-1.5 rounded-xl transition cursor-pointer shadow-2xs ${
+                        className={`min-h-[40px] sm:min-h-0 text-[11px] font-bold px-3 py-2 sm:py-1.5 rounded-xl transition cursor-pointer shadow-2xs ${
                           hasCopies
                             ? 'bg-blue-600 hover:bg-blue-700 text-white'
                             : 'bg-slate-200 dark:bg-slate-800 text-slate-400 dark:text-slate-500 cursor-not-allowed'
@@ -1358,25 +1358,37 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
               return (
                 <div
                   key={book.id}
-                  className="book-perf-compact p-3 sm:px-4 hover:bg-slate-50 dark:hover:bg-slate-800/60 transition flex items-center justify-between gap-2 sm:gap-3 text-xs"
+                  className="book-perf-compact p-3.5 sm:px-4 hover:bg-slate-50 dark:hover:bg-slate-800/60 transition flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 text-xs"
                 >
-                  <div className="flex items-center gap-3 flex-1 min-w-0">
-                    {studentPrefs.showDeweyOnCards && (
-                      <span className="font-mono text-[10px] bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 px-2 py-1 rounded-lg shrink-0 border border-slate-200 dark:border-slate-700">
-                        {sticker || '---'}
-                      </span>
-                    )}
-                    <div className="flex-1 min-w-0">
-                      <strong className="book-title-text text-xs sm:text-sm text-slate-900 dark:text-slate-100 block truncate">{book.title}</strong>
-                      <span className="text-[11px] text-slate-400 dark:text-slate-400 block truncate">
-                        {book.author} · {book.category_name}
-                      </span>
+                  <div className="flex items-start sm:items-center justify-between gap-2.5 flex-1 min-w-0">
+                    <div className="flex items-center gap-2.5 sm:gap-3 flex-1 min-w-0">
+                      {studentPrefs.showDeweyOnCards && (
+                        <span className="font-mono text-[10px] bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 px-2 py-1 rounded-lg shrink-0 border border-slate-200 dark:border-slate-700">
+                          {sticker || '---'}
+                        </span>
+                      )}
+                      <div className="flex-1 min-w-0">
+                        <strong className="book-title-text text-xs sm:text-sm text-slate-900 dark:text-slate-100 block truncate">{book.title}</strong>
+                        <span className="text-[11px] text-slate-500 dark:text-slate-400 block truncate">
+                          {book.author} · {book.category_name}
+                        </span>
+                      </div>
                     </div>
+
+                    <span
+                      className={`sm:hidden text-[10px] font-bold px-2 py-0.5 rounded-md shrink-0 ${
+                        hasCopies
+                          ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300'
+                          : 'bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300'
+                      }`}
+                    >
+                      {hasCopies ? `${book.available_copies} نسخ` : 'نفدت'}
+                    </span>
                   </div>
 
-                  <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+                  <div className="flex items-center justify-between sm:justify-end gap-2 sm:gap-3 shrink-0 pt-1 sm:pt-0 border-t sm:border-t-0 border-slate-100 dark:border-slate-800/60">
                     <span
-                      className={`text-[10px] font-bold px-2 py-0.5 rounded-md ${
+                      className={`hidden sm:inline-block text-[10px] font-bold px-2 py-0.5 rounded-md ${
                         hasCopies
                           ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300'
                           : 'bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300'
@@ -1391,54 +1403,56 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                           type="button"
                           onClick={(e) => handleToggleBookSave(e, book, 'favorite')}
                           title={favoriteBookIds.has(book.id) ? 'إزالة من المفضلة' : 'حفظ في المفضلة'}
-                          className={`p-1.5 rounded-lg transition cursor-pointer ${
+                          className={`min-w-[38px] min-h-[38px] sm:min-w-0 sm:min-h-0 p-2 sm:p-1.5 rounded-lg flex items-center justify-center transition cursor-pointer ${
                             favoriteBookIds.has(book.id)
                               ? 'text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/60'
                               : 'text-slate-400 hover:text-rose-500 hover:bg-slate-100 dark:hover:bg-slate-800'
                           }`}
                         >
-                          <Heart className={`w-3.5 h-3.5 ${favoriteBookIds.has(book.id) ? 'fill-current' : ''}`} />
+                          <Heart className={`w-4 h-4 sm:w-3.5 sm:h-3.5 ${favoriteBookIds.has(book.id) ? 'fill-current' : ''}`} />
                         </button>
                         <button
                           type="button"
                           onClick={(e) => handleToggleBookSave(e, book, 'read_later')}
                           title={readLaterBookIds.has(book.id) ? 'إزالة من قراءة لاحقاً' : 'حفظ للقراءة لاحقاً'}
-                          className={`p-1.5 rounded-lg transition cursor-pointer ${
+                          className={`min-w-[38px] min-h-[38px] sm:min-w-0 sm:min-h-0 p-2 sm:p-1.5 rounded-lg flex items-center justify-center transition cursor-pointer ${
                             readLaterBookIds.has(book.id)
                               ? 'text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/60'
                               : 'text-slate-400 hover:text-amber-500 hover:bg-slate-100 dark:hover:bg-slate-800'
                           }`}
                         >
-                          <Bookmark className={`w-3.5 h-3.5 ${readLaterBookIds.has(book.id) ? 'fill-current' : ''}`} />
+                          <Bookmark className={`w-4 h-4 sm:w-3.5 sm:h-3.5 ${readLaterBookIds.has(book.id) ? 'fill-current' : ''}`} />
                         </button>
                       </div>
                     )}
 
-                    <button
-                      onClick={() => setSelectedBookModal(book)}
-                      className="text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white text-xs font-bold underline cursor-pointer"
-                    >
-                      تفاصيل
-                    </button>
-
-                    {(!currentUser || allowStudentRequests) && (isRequested ? (
-                      <span className="text-amber-700 dark:text-amber-400 text-[11px] font-bold">بانتظار الموافقة</span>
-                    ) : (
+                    <div className="flex items-center gap-2">
                       <button
-                        onClick={() => {
-                          if (!currentUser) onLoginClick();
-                          else setSelectedBookModal(book);
-                        }}
-                        disabled={!hasCopies}
-                        className={`text-xs font-bold px-3 py-1.5 rounded-xl transition cursor-pointer ${
-                          hasCopies
-                            ? 'bg-blue-600 hover:bg-blue-700 text-white'
-                            : 'bg-slate-200 dark:bg-slate-800 text-slate-400 dark:text-slate-500 cursor-not-allowed'
-                        }`}
+                        onClick={() => setSelectedBookModal(book)}
+                        className="min-h-[38px] sm:min-h-0 px-2.5 sm:px-0 py-1.5 sm:py-0 rounded-xl sm:rounded-none bg-slate-100 sm:bg-transparent dark:bg-slate-800 sm:dark:bg-transparent text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white text-xs font-bold sm:underline cursor-pointer"
                       >
-                        استعارة
+                        تفاصيل
                       </button>
-                    ))}
+
+                      {(!currentUser || allowStudentRequests) && (isRequested ? (
+                        <span className="text-amber-700 dark:text-amber-400 text-[11px] font-bold">بانتظار الموافقة</span>
+                      ) : (
+                        <button
+                          onClick={() => {
+                            if (!currentUser) onLoginClick();
+                            else setSelectedBookModal(book);
+                          }}
+                          disabled={!hasCopies}
+                          className={`min-h-[38px] sm:min-h-0 text-xs font-bold px-3.5 sm:px-3 py-2 sm:py-1.5 rounded-xl transition cursor-pointer ${
+                            hasCopies
+                              ? 'bg-blue-600 hover:bg-blue-700 text-white'
+                              : 'bg-slate-200 dark:bg-slate-800 text-slate-400 dark:text-slate-500 cursor-not-allowed'
+                          }`}
+                        >
+                          استعارة
+                        </button>
+                      ))}
+                    </div>
                   </div>
                 </div>
               );
@@ -1494,7 +1508,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                           type="button"
                           onClick={(e) => handleToggleBookSave(e, book, 'favorite')}
                           title={isFav ? 'إزالة من المفضلة' : 'حفظ في المفضلة'}
-                          className={`w-9 h-9 sm:w-7 sm:h-7 rounded-full flex items-center justify-center shadow-sm backdrop-blur-xs transition cursor-pointer ${
+                          className={`w-10 h-10 sm:w-7 sm:h-7 rounded-full flex items-center justify-center shadow-sm backdrop-blur-xs transition cursor-pointer ${
                             isFav
                               ? 'bg-rose-600 text-white'
                               : 'bg-white/90 dark:bg-slate-900/85 text-slate-600 dark:text-slate-300 hover:text-rose-600 dark:hover:text-rose-400'
@@ -1506,7 +1520,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                           type="button"
                           onClick={(e) => handleToggleBookSave(e, book, 'read_later')}
                           title={isLater ? 'إزالة من قراءة لاحقاً' : 'حفظ للقراءة لاحقاً'}
-                          className={`w-9 h-9 sm:w-7 sm:h-7 rounded-full flex items-center justify-center shadow-sm backdrop-blur-xs transition cursor-pointer ${
+                          className={`w-10 h-10 sm:w-7 sm:h-7 rounded-full flex items-center justify-center shadow-sm backdrop-blur-xs transition cursor-pointer ${
                             isLater
                               ? 'bg-amber-500 text-white'
                               : 'bg-white/90 dark:bg-slate-900/85 text-slate-600 dark:text-slate-300 hover:text-amber-600 dark:hover:text-amber-400'
@@ -1567,7 +1581,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                   {currentUser && (currentUser.is_search_only || currentUser.role === 'search_only') ? (
                     <button
                       onClick={() => setSelectedBookModal(book)}
-                      className="w-full bg-purple-50 dark:bg-purple-950/60 hover:bg-purple-100 dark:hover:bg-purple-900/60 text-purple-800 dark:text-purple-200 text-xs font-bold py-2 rounded-xl border border-purple-200 dark:border-purple-800/70 transition flex items-center justify-center gap-1.5 cursor-pointer shadow-2xs"
+                      className="w-full min-h-[44px] sm:min-h-0 bg-purple-50 dark:bg-purple-950/60 hover:bg-purple-100 dark:hover:bg-purple-900/60 text-purple-800 dark:text-purple-200 text-xs font-bold py-2.5 sm:py-2 rounded-xl border border-purple-200 dark:border-purple-800/70 transition flex items-center justify-center gap-1.5 cursor-pointer shadow-2xs"
                     >
                       <Search className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
                       <span>عرض التفاصيل وموقع الرف</span>
@@ -1576,7 +1590,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                     <div className="flex items-center gap-2">
                       <button
                         onClick={() => setSelectedBookModal(book)}
-                        className="flex-1 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold py-2 rounded-xl border border-slate-200 dark:border-slate-700 transition cursor-pointer"
+                        className="flex-1 min-h-[44px] sm:min-h-0 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold py-2.5 sm:py-2 rounded-xl border border-slate-200 dark:border-slate-700 transition cursor-pointer"
                       >
                         التفاصيل
                       </button>
@@ -1584,7 +1598,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                       {(!currentUser || allowStudentRequests) && (isRequested ? (
                         <button
                           disabled
-                          className="flex-1 bg-amber-50 text-amber-800 border border-amber-200 text-xs font-bold py-2 rounded-xl cursor-default flex items-center justify-center gap-1"
+                          className="flex-1 min-h-[44px] sm:min-h-0 bg-amber-50 text-amber-800 border border-amber-200 text-xs font-bold py-2.5 sm:py-2 rounded-xl cursor-default flex items-center justify-center gap-1"
                         >
                           <Clock className="w-3.5 h-3.5" />
                           <span>طلبك قيد المراجعة</span>
@@ -1599,7 +1613,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                             }
                           }}
                           disabled={!hasCopies}
-                          className={`flex-1 text-xs font-bold py-2 rounded-xl transition flex items-center justify-center gap-1 shadow-2xs ${
+                          className={`flex-1 min-h-[44px] sm:min-h-0 text-xs font-bold py-2.5 sm:py-2 rounded-xl transition flex items-center justify-center gap-1 shadow-2xs ${
                             hasCopies
                               ? 'bg-blue-600 hover:bg-blue-700 text-white cursor-pointer'
                               : 'bg-slate-200 dark:bg-slate-800 text-slate-400 dark:text-slate-500 cursor-not-allowed'
@@ -1664,8 +1678,10 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
         <div className="fixed inset-0 z-50 bg-slate-900/60 dark:bg-slate-950/75 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
           <div className="bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-3xl max-w-2xl w-full overflow-hidden shadow-2xl border border-slate-200 dark:border-slate-800 animate-in slide-in-from-bottom sm:slide-in-from-bottom-0 sm:zoom-in-95 duration-200 max-h-[92dvh] flex flex-col">
             {/* Modal Header: Student Info */}
-            <div className="bg-slate-900 dark:bg-slate-950 text-white p-5 flex items-center justify-between shrink-0 border-b border-slate-800">
-              <div className="flex items-center gap-3">
+            <div className="bg-slate-900 dark:bg-slate-950 text-white pt-2.5 pb-4 px-4 sm:p-5 shrink-0 border-b border-slate-800">
+              <div className="sm:hidden w-10 h-1.5 rounded-full bg-slate-600/80 mx-auto mb-3" />
+              <div className="flex items-start sm:items-center justify-between gap-2.5">
+              <div className="flex items-center gap-3 min-w-0 flex-1">
                 {!(currentUser.is_search_only || currentUser.role === 'search_only') && allowStudentAvatarChange ? (
                   <button
                     type="button"
@@ -1675,9 +1691,9 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                   >
                     <UserAvatar
                       user={currentUser}
-                      sizeClass="w-12 h-12"
+                      sizeClass="w-11 h-11 sm:w-12 sm:h-12"
                       roundedClass="rounded-2xl"
-                      textClass="font-bold text-lg"
+                      textClass="font-bold text-base sm:text-lg"
                       className="shadow-sm ring-2 ring-white/20 group-hover:ring-blue-400 transition"
                     />
                     <span className="absolute -bottom-1 -left-1 bg-blue-600 text-white text-[9px] font-bold px-1.5 py-0.5 rounded-full border border-slate-900 shadow-xs">
@@ -1688,16 +1704,16 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                   <div className="relative shrink-0">
                     <UserAvatar
                       user={currentUser}
-                      sizeClass="w-12 h-12"
+                      sizeClass="w-11 h-11 sm:w-12 sm:h-12"
                       roundedClass="rounded-2xl"
-                      textClass="font-bold text-lg"
+                      textClass="font-bold text-base sm:text-lg"
                       className="shadow-sm ring-2 ring-white/20"
                     />
                   </div>
                 )}
-                <div>
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <h3 className="text-base font-bold text-white">{currentUser.full_name}</h3>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+                    <h3 className="text-sm sm:text-base font-bold text-white truncate">{currentUser.full_name}</h3>
                     {currentUser.is_reading_group && (
                       <span className="bg-emerald-500/25 text-emerald-200 border border-emerald-400/50 text-[10px] font-bold px-2 py-0.5 rounded-full inline-flex items-center gap-1">
                         <Sparkles className="w-2.5 h-2.5" />
@@ -1711,7 +1727,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                       </span>
                     )}
                   </div>
-                  <div className="flex items-center gap-2 text-xs text-slate-400 mt-0.5 flex-wrap">
+                  <div className="flex items-center gap-x-2 gap-y-0.5 text-[11px] sm:text-xs text-slate-400 mt-0.5 flex-wrap">
                     <span>{isStudentAccount(currentUser) ? (currentUser.grade_section || 'طالب') : getUserRoleLabel(currentUser)}</span>
                     {currentUser.is_reading_group && (
                       <span className="bg-teal-500/20 text-teal-300 border border-teal-400/30 px-2 py-0.5 rounded-full text-[10px] font-bold">
@@ -1719,24 +1735,24 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                       </span>
                     )}
                     <span>•</span>
-                    <span>اسم المستخدم: {currentUser.username}</span>
+                    <span className="truncate">اسم المستخدم: {currentUser.username}</span>
                     {currentUser.student_id && (
                       <>
-                        <span>•</span>
-                        <span>السجل المدني: {currentUser.student_id}</span>
+                        <span className="hidden sm:inline">•</span>
+                        <span className="hidden sm:inline">السجل المدني: {currentUser.student_id}</span>
                       </>
                     )}
                     {currentUser.phone && (
                       <>
-                        <span>•</span>
-                        <span>رقم الجوال: {currentUser.phone}</span>
+                        <span className="hidden sm:inline">•</span>
+                        <span className="hidden sm:inline">رقم الجوال: {currentUser.phone}</span>
                       </>
                     )}
                   </div>
                 </div>
               </div>
 
-              <div className="flex items-center gap-2 shrink-0">
+              <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
                 {!(currentUser.is_search_only || currentUser.role === 'search_only') && allowStudentAvatarChange && (
                   <button
                     type="button"
@@ -1744,7 +1760,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                       setShowInlineAvatarEditor(false);
                       setAccountActiveTab('avatar');
                     }}
-                    className="bg-blue-600 hover:bg-blue-500 text-white text-[11px] font-bold px-3 py-1.5 rounded-xl transition flex items-center gap-1.5 cursor-pointer shadow-xs"
+                    className="bg-blue-600 hover:bg-blue-500 text-white text-[11px] font-bold min-h-[38px] sm:min-h-0 px-2.5 sm:px-3 py-1.5 rounded-xl transition flex items-center gap-1.5 cursor-pointer shadow-xs"
                   >
                     <Camera className="w-3.5 h-3.5" />
                     <span className="hidden xs:inline">تغيير الصورة</span>
@@ -1761,6 +1777,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                   <X className="w-5 h-5" />
                 </button>
               </div>
+              </div>
             </div>
 
             {showInlineAvatarEditor && allowStudentAvatarChange && (
@@ -1770,7 +1787,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
             )}
 
             {/* Sub-tabs: طلباتي vs استعاراتي vs المفضلة vs قراءة لاحقاً vs تغيير كلمة المرور */}
-            <div className="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 px-5 flex items-center gap-2 sm:gap-3 shrink-0 overflow-x-auto">
+            <div className="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 px-3 sm:px-5 flex items-center gap-1.5 sm:gap-3 shrink-0 overflow-x-auto scrollbar-none touch-pan-x">
               <button
                 onClick={() => {
                   setAccountActiveTab('requests');
@@ -2190,14 +2207,14 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                               setIsAccountModalOpen(false);
                               setSelectedBookModal(book);
                             }}
-                            className="bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold px-3 py-1.5 rounded-xl transition cursor-pointer"
+                            className="min-h-[38px] sm:min-h-0 bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold px-3 py-1.5 rounded-xl transition cursor-pointer"
                           >
                             عرض / استعارة
                           </button>
                           <button
                             type="button"
                             onClick={(e) => handleToggleBookSave(e, book, 'favorite')}
-                            className="text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 border border-rose-200 dark:border-rose-800/70 text-[11px] font-bold px-2.5 py-1.5 rounded-xl transition cursor-pointer"
+                            className="min-h-[38px] sm:min-h-0 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 border border-rose-200 dark:border-rose-800/70 text-[11px] font-bold px-3 py-1.5 rounded-xl transition cursor-pointer"
                           >
                             إزالة
                           </button>
@@ -2269,14 +2286,14 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                               setIsAccountModalOpen(false);
                               setSelectedBookModal(book);
                             }}
-                            className="bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold px-3 py-1.5 rounded-xl transition cursor-pointer"
+                            className="min-h-[38px] sm:min-h-0 bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold px-3 py-1.5 rounded-xl transition cursor-pointer"
                           >
                             عرض / استعارة
                           </button>
                           <button
                             type="button"
                             onClick={(e) => handleToggleBookSave(e, book, 'read_later')}
-                            className="text-amber-700 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/50 border border-amber-200 dark:border-amber-800/70 text-[11px] font-bold px-2.5 py-1.5 rounded-xl transition cursor-pointer"
+                            className="min-h-[38px] sm:min-h-0 text-amber-700 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/50 border border-amber-200 dark:border-amber-800/70 text-[11px] font-bold px-3 py-1.5 rounded-xl transition cursor-pointer"
                           >
                             إزالة
                           </button>
@@ -2840,17 +2857,20 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
         <div className="fixed inset-0 z-50 bg-slate-900/60 dark:bg-slate-950/75 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
           <div className="bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-3xl max-w-lg w-full overflow-hidden shadow-2xl border border-slate-200 dark:border-slate-800 animate-in slide-in-from-bottom sm:slide-in-from-bottom-0 sm:zoom-in-95 duration-200 max-h-[92dvh] flex flex-col">
             {/* Modal Header */}
-            <div className="bg-slate-900 dark:bg-slate-950 text-white p-4 sm:p-5 flex items-center justify-between shrink-0 border-b border-slate-800">
-              <div className="flex items-center gap-2">
-                <BookOpen className="w-5 h-5 text-blue-400" />
-                <h3 className="text-sm font-bold">تفاصيل الكتاب وطلب الاستعارة</h3>
+            <div className="bg-slate-900 dark:bg-slate-950 text-white pt-2.5 pb-4 px-4 sm:p-5 shrink-0 border-b border-slate-800">
+              <div className="sm:hidden w-10 h-1.5 rounded-full bg-slate-600/80 mx-auto mb-2.5" />
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <BookOpen className="w-5 h-5 text-blue-400" />
+                  <h3 className="text-sm font-bold">تفاصيل الكتاب وطلب الاستعارة</h3>
+                </div>
+                <button
+                  onClick={() => setSelectedBookModal(null)}
+                  className="text-slate-400 hover:text-white w-10 h-10 sm:w-8 sm:h-8 flex items-center justify-center rounded-full hover:bg-white/10 text-base cursor-pointer shrink-0"
+                >
+                  <X className="w-5 h-5" />
+                </button>
               </div>
-              <button
-                onClick={() => setSelectedBookModal(null)}
-                className="text-slate-400 hover:text-white w-10 h-10 sm:w-8 sm:h-8 flex items-center justify-center rounded-full hover:bg-white/10 text-base cursor-pointer shrink-0"
-              >
-                <X className="w-5 h-5" />
-              </button>
             </div>
 
             {/* Modal Body */}
@@ -3112,7 +3132,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                               setIsCustomRequestDays(false);
                               setDurationError(null);
                             }}
-                            className={`py-2 px-1.5 text-[11px] font-bold rounded-xl border transition cursor-pointer text-center ${
+                            className={`min-h-[42px] sm:min-h-0 py-2 px-1.5 text-[11px] font-bold rounded-xl border transition cursor-pointer text-center ${
                               !isCustomRequestDays && requestDays === item.days
                                 ? 'bg-amber-600 text-white border-amber-600 shadow-2xs'
                                 : 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700'
@@ -3128,7 +3148,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                             if (!customRequestDaysValue) setCustomRequestDaysValue('4');
                             setDurationError(null);
                           }}
-                          className={`py-2 px-1.5 text-[11px] font-bold rounded-xl border transition cursor-pointer text-center ${
+                          className={`col-span-2 sm:col-span-1 min-h-[42px] sm:min-h-0 py-2 px-1.5 text-[11px] font-bold rounded-xl border transition cursor-pointer text-center ${
                             isCustomRequestDays
                               ? 'bg-amber-600 text-white border-amber-600 shadow-2xs ring-2 ring-amber-200 dark:ring-amber-500/40'
                               : 'bg-white dark:bg-slate-900 border-dashed border-amber-300 dark:border-amber-700 text-amber-800 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-950/40'
@@ -3153,7 +3173,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                               setIsCustomRequestDays(false);
                               setDurationError(null);
                             }}
-                            className={`py-2 px-1.5 text-[11px] font-bold rounded-xl border transition cursor-pointer text-center ${
+                            className={`min-h-[42px] sm:min-h-0 py-2 px-1.5 text-[11px] font-bold rounded-xl border transition cursor-pointer text-center ${
                               !isCustomRequestDays && requestDays === item.days
                                 ? 'bg-blue-600 text-white border-blue-600 shadow-2xs'
                                 : 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700'
@@ -3169,7 +3189,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                             if (!customRequestDaysValue) setCustomRequestDaysValue('10');
                             setDurationError(null);
                           }}
-                          className={`py-2 px-1.5 text-[11px] font-bold rounded-xl border transition cursor-pointer text-center ${
+                          className={`col-span-2 sm:col-span-1 min-h-[42px] sm:min-h-0 py-2 px-1.5 text-[11px] font-bold rounded-xl border transition cursor-pointer text-center ${
                             isCustomRequestDays
                               ? 'bg-blue-600 text-white border-blue-600 shadow-2xs ring-2 ring-blue-200 dark:ring-blue-500/40'
                               : 'bg-white dark:bg-slate-900 border-dashed border-blue-300 dark:border-blue-700 text-blue-800 dark:text-blue-300 hover:bg-blue-50 dark:hover:bg-blue-950/40'
@@ -3198,7 +3218,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                               setCustomRequestDaysValue(String(next));
                               setDurationError(null);
                             }}
-                            className="w-8 h-8 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 font-bold flex items-center justify-center transition cursor-pointer"
+                            className="w-11 h-11 sm:w-8 sm:h-8 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 font-bold flex items-center justify-center transition cursor-pointer"
                           >
                             -
                           </button>
@@ -3212,7 +3232,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                               if (durationError) setDurationError(null);
                             }}
                             placeholder={requestLoanType === 'internal' ? '0 لنفس اليوم، أو اكتب الأيام' : 'مثال: 10'}
-                            className="flex-1 text-center font-bold font-mono py-1.5 px-3 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 rounded-lg text-base sm:text-xs outline-none focus:ring-2 focus:ring-blue-500"
+                            className="flex-1 text-center font-bold font-mono py-2 sm:py-1.5 px-3 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 rounded-lg text-base sm:text-xs outline-none focus:ring-2 focus:ring-blue-500"
                           />
                           <button
                             type="button"
@@ -3223,7 +3243,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                               setCustomRequestDaysValue(String(next));
                               setDurationError(null);
                             }}
-                            className="w-8 h-8 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 font-bold flex items-center justify-center transition cursor-pointer"
+                            className="w-11 h-11 sm:w-8 sm:h-8 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 font-bold flex items-center justify-center transition cursor-pointer"
                           >
                             +
                           </button>
@@ -3378,31 +3398,31 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
             </div>
 
             {/* Modal Footer */}
-            <div className="bg-slate-50 dark:bg-slate-800/60 p-3.5 sm:p-4 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between shrink-0 safe-bottom">
+            <div className="bg-slate-50 dark:bg-slate-800/60 p-3.5 sm:p-4 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 shrink-0 safe-bottom">
               <button
                 onClick={() => setSelectedBookModal(null)}
-                className="text-xs text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                className="min-h-[44px] sm:min-h-0 text-xs text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
               >
                 إغلاق
               </button>
 
-              <div>
+              <div className="flex-1 sm:flex-initial flex justify-end">
                 {currentUser ? (
                   (currentUser.is_search_only || currentUser.role === 'search_only') ? (
                     <span className="text-xs font-bold text-purple-900 dark:text-purple-200 bg-purple-100 dark:bg-purple-950/60 border border-purple-200 dark:border-purple-800/70 px-3.5 py-2 rounded-xl flex items-center gap-1.5 shadow-2xs">
                       <Search className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
-                      <span>حساب بحث فقط (الاستعارة غير متاحة)</span>
+                      <span>حساب بحث فقط</span>
                     </span>
                   ) : !allowStudentRequests ? (
                     <span className="text-xs font-bold text-amber-900 dark:text-amber-200 bg-amber-100 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800/70 px-3.5 py-2 rounded-xl flex items-center gap-1.5 shadow-2xs">
                       <Lock className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
-                      <span>الطلب الإلكتروني معطّل للطلاب</span>
+                      <span>الطلب الإلكتروني معطّل</span>
                     </span>
                   ) : (
                     <button
                       onClick={() => handleRequestBorrow(selectedBookModal)}
                       disabled={selectedBookModal.available_copies <= 0 || isSubmittingRequest}
-                      className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-4 sm:px-5 py-2.5 rounded-xl shadow-xs transition flex items-center gap-1.5 cursor-pointer disabled:bg-slate-300 dark:disabled:bg-slate-700"
+                      className="w-full sm:w-auto min-h-[44px] sm:min-h-0 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-4 sm:px-5 py-2.5 rounded-xl shadow-xs transition flex items-center justify-center gap-1.5 cursor-pointer disabled:bg-slate-300 dark:disabled:bg-slate-700"
                     >
                       {isSubmittingRequest ? (
                         <span>جاري الإرسال...</span>
@@ -3420,7 +3440,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                       setSelectedBookModal(null);
                       onLoginClick();
                     }}
-                    className="bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold px-4 sm:px-5 py-2.5 rounded-xl shadow-xs transition flex items-center gap-1.5 cursor-pointer"
+                    className="w-full sm:w-auto min-h-[44px] sm:min-h-0 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold px-4 sm:px-5 py-2.5 rounded-xl shadow-xs transition flex items-center justify-center gap-1.5 cursor-pointer"
                   >
                     <LogIn className="w-4 h-4" />
                     <span>تسجيل الدخول للاستعارة</span>
@@ -3479,7 +3499,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
               <button
                 type="button"
                 onClick={() => setQuoteImageLightboxUrl(null)}
-                className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-slate-800 transition cursor-pointer"
+                className="w-10 h-10 sm:w-8 sm:h-8 rounded-lg text-slate-300 hover:text-white hover:bg-slate-800 flex items-center justify-center transition cursor-pointer"
                 aria-label="إغلاق المعاينة"
               >
                 <X className="w-4 h-4" />
@@ -3494,6 +3514,121 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
             </div>
           </div>
         </div>
+      )}
+
+      {/* Sleek Mobile Bottom Navigation Bar (< sm, hidden in kiosk search_only mode) */}
+      {!isSearchOnlyUser && (
+        <nav
+          aria-label="التنقل السريع للجوال"
+          className="sm:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 shadow-[0_-4px_20px_rgba(15,23,42,0.08)] px-1.5 pt-1.5 safe-bottom-nav"
+        >
+          <div className="flex items-center justify-around gap-1 max-w-md mx-auto">
+            <button
+              type="button"
+              onClick={() => {
+                setListFilter('all');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+              className={`flex-1 min-h-[44px] py-1 px-1.5 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[10px] font-bold transition cursor-pointer ${
+                listFilter === 'all' && !isAccountModalOpen && !isSettingsModalOpen
+                  ? 'text-blue-600 dark:text-blue-400 bg-blue-50/70 dark:bg-blue-950/40'
+                  : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
+              }`}
+            >
+              <BookOpen className="w-4 h-4 shrink-0" />
+              <span>الفهرس</span>
+            </button>
+
+            {currentUser && allowStudentSavedBooks && (
+              <button
+                type="button"
+                onClick={() => {
+                  setListFilter((prev) => (prev === 'favorites' ? 'all' : 'favorites'));
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+                className={`flex-1 min-h-[44px] py-1 px-1.5 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[10px] font-bold transition cursor-pointer relative ${
+                  listFilter === 'favorites'
+                    ? 'text-rose-600 dark:text-rose-400 bg-rose-50/70 dark:bg-rose-950/40'
+                    : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
+                }`}
+              >
+                <Heart className={`w-4 h-4 shrink-0 ${listFilter === 'favorites' ? 'fill-current' : ''}`} />
+                <span>المفضلة</span>
+              </button>
+            )}
+
+            {magazinesEnabled && onOpenMagazines && (
+              <button
+                type="button"
+                onClick={onOpenMagazines}
+                className="flex-1 min-h-[44px] py-1 px-1.5 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[10px] font-bold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+              >
+                <Newspaper className="w-4 h-4 shrink-0 text-blue-600 dark:text-blue-400" />
+                <span>المجلة</span>
+              </button>
+            )}
+
+            {currentUser ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setIsAccountModalOpen(true);
+                  onRefreshStudentData();
+                }}
+                className={`flex-1 min-h-[44px] py-1 px-1.5 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[10px] font-bold transition cursor-pointer relative ${
+                  isAccountModalOpen
+                    ? 'text-blue-600 dark:text-blue-400 bg-blue-50/70 dark:bg-blue-950/40'
+                    : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
+                }`}
+              >
+                <div className="relative">
+                  <User className="w-4 h-4 shrink-0" />
+                  {totalAccountBadge > 0 && (
+                    <span className="absolute -top-1 -right-2 bg-rose-500 text-white text-[9px] font-bold min-w-[14px] h-[14px] px-0.5 rounded-full flex items-center justify-center">
+                      {totalAccountBadge}
+                    </span>
+                  )}
+                </div>
+                <span>حسابي</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={onLoginClick}
+                className="flex-1 min-h-[44px] py-1 px-1.5 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[10px] font-bold text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/40 transition cursor-pointer"
+              >
+                <LogIn className="w-4 h-4 shrink-0" />
+                <span>دخول</span>
+              </button>
+            )}
+
+            {currentUser ? (
+              allowStudentSettingsAccess && (
+                <button
+                  type="button"
+                  onClick={() => setIsSettingsModalOpen(true)}
+                  className={`flex-1 min-h-[44px] py-1 px-1.5 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[10px] font-bold transition cursor-pointer ${
+                    isSettingsModalOpen
+                      ? 'text-blue-600 dark:text-blue-400 bg-blue-50/70 dark:bg-blue-950/40'
+                      : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
+                  }`}
+                >
+                  <Settings className="w-4 h-4 shrink-0" />
+                  <span>الإعدادات</span>
+                </button>
+              )
+            ) : (
+              <button
+                type="button"
+                onClick={onRegisterClick}
+                className="flex-1 min-h-[44px] py-1 px-1.5 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[10px] font-bold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+              >
+                <UserPlus className="w-4 h-4 shrink-0" />
+                <span>حساب جديد</span>
+              </button>
+            )}
+          </div>
+        </nav>
       )}
     </div>
   );

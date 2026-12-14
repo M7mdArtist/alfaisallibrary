@@ -567,40 +567,42 @@ export const MagazinesPortalPage: React.FC<MagazinesPortalPageProps> = ({
         dir="rtl"
       >
         <header className="site-header bg-white dark:bg-slate-900 border-b border-stone-200/90 dark:border-slate-800 sticky top-0 z-40">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex items-center justify-between gap-4">
-            <div className="flex items-center gap-3 min-w-0 shrink-0">
+          <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-2.5 sm:py-3 flex items-center justify-between gap-2 sm:gap-4">
+            <div className="flex items-center gap-2 sm:gap-3 min-w-0">
               <img
                 src="/logo.png"
                 alt="شعار مكتبة ثانوية الفيصل"
                 width={40}
                 height={40}
-                className="w-9 h-9 sm:w-10 sm:h-10 object-contain rounded-xl bg-white p-0.5 border border-stone-200 shrink-0"
+                className="w-8 h-8 sm:w-10 sm:h-10 object-contain rounded-xl bg-white p-0.5 border border-stone-200 shrink-0"
               />
               <button
                 type="button"
                 onClick={() => navigateInternal('/magazines')}
-                className="site-header-title site-brand-title text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100 whitespace-nowrap hover:text-blue-700 dark:hover:text-blue-400 transition cursor-pointer"
+                className="site-header-title site-brand-title text-sm sm:text-lg font-bold text-slate-900 dark:text-slate-100 truncate hover:text-blue-700 dark:hover:text-blue-400 transition cursor-pointer"
               >
                 مجلة الفيصل
               </button>
             </div>
 
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
               <button
                 type="button"
                 onClick={() => navigateInternal('/magazines')}
-                className="bg-stone-100 dark:bg-slate-800 hover:bg-stone-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 border border-stone-200 dark:border-slate-700 text-xs sm:text-sm font-bold px-3.5 sm:px-4 py-2 rounded-xl transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap min-h-[40px]"
+                className="bg-stone-100 dark:bg-slate-800 hover:bg-stone-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 border border-stone-200 dark:border-slate-700 text-xs sm:text-sm font-bold px-2.5 sm:px-4 py-2 rounded-xl transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap min-h-[40px]"
               >
-                <Newspaper className="w-4 h-4" />
-                <span>صفحة مجلة الفيصل</span>
+                <Newspaper className="w-4 h-4 shrink-0" />
+                <span className="hidden xs:inline">صفحة مجلة الفيصل</span>
+                <span className="xs:hidden">المجلة</span>
               </button>
               <button
                 type="button"
                 onClick={onBackToHome}
-                className="site-header-action-btn bg-slate-900 dark:bg-blue-600 hover:bg-slate-800 dark:hover:bg-blue-700 text-white text-xs sm:text-sm font-bold px-3.5 sm:px-4 py-2 rounded-xl transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap min-h-[40px]"
+                className="site-header-action-btn bg-slate-900 dark:bg-blue-600 hover:bg-slate-800 dark:hover:bg-blue-700 text-white text-xs sm:text-sm font-bold px-2.5 sm:px-4 py-2 rounded-xl transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap min-h-[40px]"
               >
-                <ArrowRight className="w-4 h-4" />
-                <span>فهرس المكتبة</span>
+                <ArrowRight className="w-4 h-4 shrink-0" />
+                <span className="hidden xs:inline">فهرس المكتبة</span>
+                <span className="xs:hidden">الفهرس</span>
               </button>
             </div>
           </div>
@@ -1080,16 +1082,16 @@ export const MagazinesPortalPage: React.FC<MagazinesPortalPageProps> = ({
     >
       {/* Top Bar Contract (Clean 3-Zone Header) */}
       <header className="site-header bg-white dark:bg-slate-900 border-b border-stone-200/90 dark:border-slate-800 sticky top-0 z-40">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex items-center justify-between gap-4 sm:gap-8">
-          <div className="flex items-center gap-3 min-w-0 shrink-0">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-2.5 sm:py-3 flex items-center justify-between gap-2 sm:gap-8">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
             <img
               src="/logo.png"
               alt="شعار مكتبة ثانوية الفيصل"
               width={40}
               height={40}
-              className="w-9 h-9 sm:w-10 sm:h-10 object-contain rounded-xl bg-white p-0.5 border border-stone-200 shrink-0"
+              className="w-8 h-8 sm:w-10 sm:h-10 object-contain rounded-xl bg-white p-0.5 border border-stone-200 shrink-0"
             />
-            <span className="site-header-title site-brand-title text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100 whitespace-nowrap">
+            <span className="site-header-title site-brand-title text-sm sm:text-lg font-bold text-slate-900 dark:text-slate-100 truncate">
               مجلة الفيصل
             </span>
           </div>
@@ -1116,30 +1118,32 @@ export const MagazinesPortalPage: React.FC<MagazinesPortalPageProps> = ({
             </button>
           </nav>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             {effectiveQuotesEnabled && (
               <button
                 type="button"
                 onClick={handleOpenSubmitQuote}
-                className="bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-bold px-3.5 sm:px-4 py-2 rounded-xl transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 min-h-[40px]"
+                className="bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-bold px-2.5 sm:px-4 py-2 rounded-xl transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 min-h-[40px]"
               >
-                <Quote className="w-4 h-4" />
-                <span>تسجيل اقتباس</span>
+                <Quote className="w-4 h-4 shrink-0" />
+                <span className="hidden xs:inline">تسجيل اقتباس</span>
+                <span className="xs:hidden">اقتباس</span>
               </button>
             )}
             <button
               type="button"
               onClick={onBackToHome}
-              className="site-header-action-btn bg-slate-900 dark:bg-slate-800 hover:bg-slate-800 dark:hover:bg-slate-700 text-white text-xs sm:text-sm font-bold px-3.5 sm:px-4 py-2 rounded-xl transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 min-h-[40px]"
+              className="site-header-action-btn bg-slate-900 dark:bg-slate-800 hover:bg-slate-800 dark:hover:bg-slate-700 text-white text-xs sm:text-sm font-bold px-2.5 sm:px-4 py-2 rounded-xl transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 min-h-[40px]"
             >
-              <ArrowRight className="w-4 h-4" />
-              <span>فهرس المكتبة</span>
+              <ArrowRight className="w-4 h-4 shrink-0" />
+              <span className="hidden xs:inline">فهرس المكتبة</span>
+              <span className="xs:hidden">الفهرس</span>
             </button>
           </div>
         </div>
       </header>
 
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10 space-y-12">
+      <main className="flex-1 max-w-7xl w-full mx-auto px-3.5 sm:px-6 lg:px-8 py-5 sm:py-10 space-y-8 sm:space-y-12">
         {/* Editorial Masthead */}
         <section className="border-b border-stone-200 dark:border-slate-800 pb-6 sm:pb-8">
           <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
@@ -1316,17 +1320,17 @@ export const MagazinesPortalPage: React.FC<MagazinesPortalPageProps> = ({
                 }
               >
                 {isFullscreenReader && (
-                  <div className="flex items-center justify-between gap-3 text-white px-2">
-                    <div className="min-w-0">
-                      <p className="text-sm font-bold truncate">{activeIssue.title}</p>
-                      <p className="text-xs text-slate-300 tabular-nums">
+                  <div className="flex items-center justify-between gap-2 sm:gap-3 text-white px-1 sm:px-2">
+                    <div className="min-w-0 flex-1">
+                      <p className="text-xs sm:text-sm font-bold truncate">{activeIssue.title}</p>
+                      <p className="text-[11px] sm:text-xs text-slate-300 tabular-nums truncate">
                         الإصدار {activeIssue.issue_number} · {formatArabicDate(activeIssue.issue_date)}
                       </p>
                     </div>
-                    <div className="flex items-center gap-2 shrink-0">
+                    <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
                       <a
                         href={`/api/magazines/${activeIssue.id}/pdf?download=1`}
-                        className="bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold px-3.5 py-2 rounded-xl inline-flex items-center gap-1.5 whitespace-nowrap"
+                        className="bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold min-h-[40px] px-3 sm:px-3.5 py-2 rounded-xl inline-flex items-center gap-1.5 whitespace-nowrap"
                       >
                         <Download className="w-4 h-4" />
                         <span>تحميل</span>
@@ -1334,10 +1338,11 @@ export const MagazinesPortalPage: React.FC<MagazinesPortalPageProps> = ({
                       <button
                         type="button"
                         onClick={() => setIsFullscreenReader(false)}
-                        className="bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold px-3.5 py-2 rounded-xl inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                        className="bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold min-h-[40px] px-3 sm:px-3.5 py-2 rounded-xl inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
                       >
                         <X className="w-4 h-4" />
-                        <span>إغلاق ملء الشاشة</span>
+                        <span className="hidden sm:inline">إغلاق ملء الشاشة</span>
+                        <span className="sm:hidden">إغلاق</span>
                       </button>
                     </div>
                   </div>
@@ -1350,25 +1355,25 @@ export const MagazinesPortalPage: React.FC<MagazinesPortalPageProps> = ({
                   className={
                     isFullscreenReader
                       ? 'flex-1 w-full rounded-xl bg-white border border-slate-700'
-                      : 'w-full h-[64vh] sm:h-[76vh] min-h-[460px] rounded-xl bg-white border border-stone-200 dark:border-slate-800'
+                      : 'w-full h-[54dvh] sm:h-[76vh] min-h-[340px] sm:min-h-[460px] rounded-xl bg-white border border-stone-200 dark:border-slate-800'
                   }
                 />
 
                 {/* Mobile & fallback quick bar */}
                 {!isFullscreenReader && (
-                  <div className="mt-2.5 flex flex-col sm:flex-row items-center justify-between gap-2 px-2 text-xs text-slate-500 dark:text-slate-400">
-                    <span className="truncate max-w-full">
+                  <div className="mt-2.5 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 px-1 sm:px-2 text-xs text-slate-500 dark:text-slate-400">
+                    <span className="truncate max-w-full text-center sm:text-right">
                       الملف: <strong className="text-slate-700 dark:text-slate-200">{activeIssue.file_name}</strong>
                     </span>
-                    <div className="flex items-center gap-3 shrink-0">
+                    <div className="flex items-center justify-center sm:justify-end gap-2 shrink-0">
                       <a
                         href={`/api/magazines/${activeIssue.id}/pdf`}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="text-blue-700 dark:text-blue-400 hover:underline font-bold inline-flex items-center gap-1 whitespace-nowrap"
+                        className="w-full sm:w-auto justify-center min-h-[40px] sm:min-h-0 px-3 py-2 sm:p-0 rounded-xl sm:rounded-none bg-blue-50 dark:bg-blue-950/40 sm:bg-transparent border border-blue-200 dark:border-blue-800 sm:border-0 text-blue-700 dark:text-blue-400 hover:underline font-bold inline-flex items-center gap-1.5 whitespace-nowrap"
                       >
-                        <ExternalLink className="w-3.5 h-3.5" />
-                        <span>فتح مباشر إذا لم يظهر العارض على الجوال</span>
+                        <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                        <span>فتح مباشر على الجوال (PDF)</span>
                       </a>
                     </div>
                   </div>

@@ -792,22 +792,25 @@ export const MagazinesManagerModule: React.FC<MagazinesManagerModuleProps> = ({
 
       {/* Edit Metadata Modal */}
       {editingIssue && (
-        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-xl w-full p-6 space-y-4 shadow-xl">
-            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
-              <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
+        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-t-3xl sm:rounded-2xl max-w-xl w-full shadow-xl overflow-hidden flex flex-col max-h-[92dvh] animate-in slide-in-from-bottom sm:slide-in-from-bottom-0 sm:zoom-in-95 duration-200">
+            <div className="sm:hidden flex justify-center pt-2.5 pb-0.5 shrink-0">
+              <span className="w-10 h-1.5 rounded-full bg-slate-300 dark:bg-slate-700" />
+            </div>
+            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 px-5 py-3.5 sm:p-5 shrink-0">
+              <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-slate-100">
                 تعديل بيانات الإصدار ({editingIssue.issue_number})
               </h3>
               <button
                 type="button"
                 onClick={() => setEditingIssue(null)}
-                className="text-slate-400 hover:text-slate-600 p-1 cursor-pointer"
+                className="text-slate-400 hover:text-slate-600 dark:hover:text-white w-10 h-10 sm:w-8 sm:h-8 flex items-center justify-center rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer shrink-0"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <form onSubmit={handleSaveEdit} className="space-y-4">
+            <form onSubmit={handleSaveEdit} className="p-4 sm:p-6 space-y-4 overflow-y-auto flex-1 overscroll-contain safe-bottom">
               <div className="space-y-1">
                 <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
                   عنوان الإصدار
@@ -924,14 +927,14 @@ export const MagazinesManagerModule: React.FC<MagazinesManagerModuleProps> = ({
                 <button
                   type="button"
                   onClick={() => setEditingIssue(null)}
-                  className="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                  className="px-4 py-2.5 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer min-h-[42px] sm:min-h-0"
                 >
                   إلغاء
                 </button>
                 <button
                   type="submit"
                   disabled={savingEdit}
-                  className="bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white px-5 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                  className="bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white px-5 py-2.5 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer min-h-[42px] sm:min-h-0"
                 >
                   <Save className="w-4 h-4" />
                   <span>{savingEdit ? 'جاري الحفظ...' : 'حفظ التغييرات'}</span>
@@ -944,33 +947,36 @@ export const MagazinesManagerModule: React.FC<MagazinesManagerModuleProps> = ({
       {/* Readers Details Modal */}
       {readersModalIssue && (
         <div
-          className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
           onClick={() => setReadersModalIssueId(null)}
         >
           <div
-            className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-2xl w-full max-h-[85vh] flex flex-col overflow-hidden shadow-xl"
+            className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-t-3xl sm:rounded-2xl max-w-2xl w-full max-h-[92dvh] flex flex-col overflow-hidden shadow-xl animate-in slide-in-from-bottom sm:slide-in-from-bottom-0 sm:zoom-in-95 duration-200"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="p-5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3">
+            <div className="sm:hidden flex justify-center pt-2.5 pb-0.5 shrink-0">
+              <span className="w-10 h-1.5 rounded-full bg-slate-300 dark:bg-slate-700" />
+            </div>
+            <div className="px-4 py-3.5 sm:p-5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3 shrink-0">
               <div className="min-w-0">
-                <h3 className="text-base font-bold text-slate-900 dark:text-slate-100 truncate">
+                <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-slate-100 truncate">
                   سجل قراء الإصدار ({readersModalIssue.issue_number}) — {readersModalIssue.title}
                 </h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
+                <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400">
                   يتم احتساب كل حساب مرة واحدة فقط عند قراءة المجلة.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setReadersModalIssueId(null)}
-                className="text-slate-400 hover:text-slate-600 dark:hover:text-white p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer shrink-0"
+                className="text-slate-400 hover:text-slate-600 dark:hover:text-white w-10 h-10 sm:w-8 sm:h-8 flex items-center justify-center rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer shrink-0"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <div className="p-5 space-y-4 overflow-y-auto">
-              <div className="grid grid-cols-3 gap-3 text-center">
+            <div className="p-4 sm:p-5 space-y-4 overflow-y-auto overscroll-contain safe-bottom">
+              <div className="grid grid-cols-3 gap-2 sm:gap-3 text-center">
                 <div className="bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/70 rounded-xl p-3">
                   <div className="text-xl font-extrabold text-emerald-700 dark:text-emerald-300 tabular-nums">
                     {readersModalIssue.read_count ?? 0}

@@ -781,16 +781,19 @@ export const QuickSpineModal: React.FC<QuickSpineModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/60 dark:bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+    <div className="fixed inset-0 z-50 bg-slate-900/60 dark:bg-slate-950/75 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
       <div className="bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-3xl max-w-2xl w-full shadow-2xl overflow-hidden border border-slate-200 dark:border-slate-800 animate-in slide-in-from-bottom sm:slide-in-from-bottom-0 sm:zoom-in-95 duration-200 max-h-[92dvh] flex flex-col text-slate-900 dark:text-slate-100">
+        <div className="sm:hidden flex justify-center pt-2.5 pb-1 bg-slate-900 dark:bg-slate-950 shrink-0">
+          <span className="w-10 h-1.5 rounded-full bg-slate-700" />
+        </div>
         {/* Header */}
-        <div className="bg-slate-900 dark:bg-slate-950 text-white p-4 sm:p-5 flex items-center justify-between shrink-0 border-b border-slate-800">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-blue-600 text-white flex items-center justify-center">
+        <div className="bg-slate-900 dark:bg-slate-950 text-white px-4 py-3 sm:p-5 flex items-center justify-between shrink-0 border-b border-slate-800">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-8 h-8 rounded-xl bg-blue-600 text-white flex items-center justify-center shrink-0">
               <Bookmark className="w-4 h-4" />
             </div>
-            <div>
-              <h3 className="text-sm sm:text-base font-bold">
+            <div className="min-w-0">
+              <h3 className="text-sm sm:text-base font-bold truncate">
                 تعديل وتخصيص كعب الكتاب (Spine Label)
               </h3>
               <p className="text-xs text-slate-300 truncate max-w-md">
@@ -801,14 +804,14 @@ export const QuickSpineModal: React.FC<QuickSpineModalProps> = ({
 
           <button
             onClick={onClose}
-            className="text-slate-400 hover:text-white w-8 h-8 flex items-center justify-center rounded-full hover:bg-white/10 text-base cursor-pointer"
+            className="text-slate-400 hover:text-white w-10 h-10 sm:w-8 sm:h-8 flex items-center justify-center rounded-full hover:bg-white/10 text-base cursor-pointer shrink-0"
           >
             ✕
           </button>
         </div>
 
         {/* Content */}
-        <div className="p-4 sm:p-6 overflow-y-auto flex-1 space-y-4">
+        <div className="p-4 sm:p-6 overflow-y-auto flex-1 overscroll-contain space-y-4">
           <BookSpineInput
             spineData={spineData}
             onChange={setSpineData}
@@ -821,11 +824,11 @@ export const QuickSpineModal: React.FC<QuickSpineModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="bg-slate-50 dark:bg-slate-800/70 px-4 sm:px-6 py-3.5 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between shrink-0">
+        <div className="bg-slate-50 dark:bg-slate-800/70 px-4 sm:px-6 py-3.5 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between shrink-0 safe-bottom">
           <button
             type="button"
             onClick={onClose}
-            className="text-xs text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 hover:bg-white dark:hover:bg-slate-800 cursor-pointer font-bold"
+            className="text-xs text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 hover:bg-white dark:hover:bg-slate-800 cursor-pointer font-bold min-h-[42px] sm:min-h-0"
           >
             إلغاء
           </button>
@@ -834,7 +837,7 @@ export const QuickSpineModal: React.FC<QuickSpineModalProps> = ({
             type="button"
             disabled={isSaving}
             onClick={handleSave}
-            className="bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs px-6 py-2.5 rounded-xl shadow-xs transition flex items-center gap-2 cursor-pointer disabled:opacity-50"
+            className="bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs px-6 py-2.5 rounded-xl shadow-xs transition flex items-center gap-2 cursor-pointer disabled:opacity-50 min-h-[42px] sm:min-h-0"
           >
             {isSaving ? (
               <RefreshCw className="w-4 h-4 animate-spin" />

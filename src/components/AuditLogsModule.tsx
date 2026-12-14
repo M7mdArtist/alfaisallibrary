@@ -1248,29 +1248,32 @@ export const AuditLogsModule: React.FC<AuditLogsModuleProps> = ({ currentUser })
 
       {/* 5. Detailed Modal for a single log */}
       {selectedLog && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 dark:bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-white dark:bg-slate-900 w-full max-w-2xl rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden my-8 animate-in fade-in zoom-in duration-150">
+        <div className="fixed inset-0 z-50 bg-slate-900/60 dark:bg-slate-950/75 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <div className="bg-white dark:bg-slate-900 w-full max-w-2xl rounded-t-3xl sm:rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden max-h-[92dvh] flex flex-col animate-in slide-in-from-bottom sm:slide-in-from-bottom-0 sm:zoom-in-95 duration-200">
+            <div className="sm:hidden flex justify-center pt-2.5 pb-1 bg-slate-900 dark:bg-slate-950 shrink-0">
+              <span className="w-10 h-1.5 rounded-full bg-slate-700" />
+            </div>
             {/* Modal Header */}
-            <div className="p-5 sm:p-6 bg-slate-900 dark:bg-slate-950 text-white flex items-center justify-between border-b border-slate-800">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-blue-600 flex items-center justify-center text-white">
+            <div className="px-4 py-3.5 sm:p-6 bg-slate-900 dark:bg-slate-950 text-white flex items-center justify-between border-b border-slate-800 shrink-0">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-blue-600 flex items-center justify-center text-white shrink-0">
                   <ClipboardList className="w-5 h-5" />
                 </div>
-                <div>
-                  <h3 className="text-base sm:text-lg font-bold">بطاقة العملية والرقابة التفصيلية</h3>
-                  <p className="text-xs text-slate-400 font-mono">معرف السجل: {selectedLog.id}</p>
+                <div className="min-w-0">
+                  <h3 className="text-sm sm:text-lg font-bold truncate">بطاقة العملية والرقابة التفصيلية</h3>
+                  <p className="text-[11px] sm:text-xs text-slate-400 font-mono truncate">معرف السجل: {selectedLog.id}</p>
                 </div>
               </div>
               <button
                 onClick={() => setSelectedLog(null)}
-                className="text-slate-400 hover:text-white p-1.5 rounded-lg hover:bg-slate-800 transition cursor-pointer"
+                className="text-slate-400 hover:text-white w-10 h-10 sm:w-8 sm:h-8 flex items-center justify-center rounded-full hover:bg-slate-800 transition cursor-pointer shrink-0"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
             {/* Modal Body */}
-            <div className="p-5 sm:p-6 space-y-5 max-h-[75vh] overflow-y-auto text-xs sm:text-sm">
+            <div className="p-4 sm:p-6 space-y-5 flex-1 overflow-y-auto overscroll-contain text-xs sm:text-sm">
               {/* Action summary header */}
               <div className="bg-blue-50/70 dark:bg-blue-950/40 p-4 rounded-2xl border border-blue-200/80 dark:border-blue-800/60">
                 <div className="flex items-center justify-between gap-2 mb-2 flex-wrap">
@@ -1491,11 +1494,11 @@ export const AuditLogsModule: React.FC<AuditLogsModuleProps> = ({ currentUser })
             </div>
 
             {/* Modal Footer */}
-            <div className="p-4 bg-slate-50 dark:bg-slate-800/60 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between">
+            <div className="p-4 bg-slate-50 dark:bg-slate-800/60 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between shrink-0 safe-bottom">
               <span className="text-[11px] text-slate-400">سجل غير قابل للتعديل لضمان الأمان والنزاهة</span>
               <button
                 onClick={() => setSelectedLog(null)}
-                className="bg-slate-800 hover:bg-slate-700 dark:bg-slate-700 dark:hover:bg-slate-600 text-white px-4 py-2 rounded-xl text-xs font-bold transition cursor-pointer"
+                className="bg-slate-800 hover:bg-slate-700 dark:bg-slate-700 dark:hover:bg-slate-600 text-white px-5 py-2.5 rounded-xl text-xs font-bold transition cursor-pointer min-h-[42px] sm:min-h-0"
               >
                 إغلاق
               </button>

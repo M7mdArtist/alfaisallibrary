@@ -1358,7 +1358,7 @@ export default function App() {
           {viewMode === 'supervisor' ? (
         <div className="flex-1 flex flex-col">
           {/* Top Supervisor Header */}
-          <header className="site-header bg-slate-900 text-white border-b border-slate-800 sticky top-0 z-40 shadow-lg">
+          <header className="site-header bg-slate-900 text-white border-b border-slate-800 relative sm:sticky top-0 z-40 shadow-lg">
             <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-2 sm:py-3 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 sm:gap-4">
               {/* Brand */}
               <div className="flex items-center gap-2.5 sm:gap-3">
@@ -1384,7 +1384,7 @@ export default function App() {
               </div>
 
               {/* Header Actions */}
-              <div className="flex items-center justify-between sm:justify-end gap-2 sm:gap-3">
+              <div className="flex items-center justify-between sm:justify-end gap-1.5 sm:gap-3 flex-wrap">
                 {/* Dark Mode Toggle (Supervisors Only) */}
                 {isSupervisorUser && (
                   <button
@@ -1442,7 +1442,7 @@ export default function App() {
             </div>
 
             {/* Supervisor Navigation Tabs */}
-            <div className="site-header-tabs-bar max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 border-t border-slate-800 flex items-center gap-1 overflow-x-auto py-1.5 scrollbar-none text-xs sm:text-sm font-semibold">
+            <div className="site-header-tabs-bar max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 border-t border-slate-800 flex items-center gap-1.5 overflow-x-auto touch-pan-x py-2 scrollbar-none text-xs sm:text-sm font-semibold">
               {/* 1. Alerts */}
               <button
                 id="supervisor-tab-alerts"
@@ -1620,7 +1620,7 @@ export default function App() {
           </header>
 
           {/* Supervisor Main Area */}
-          <main className="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 lg:p-8">
+          <main className="flex-1 max-w-7xl w-full mx-auto p-3 sm:p-6 lg:p-8">
             {loadingInitial ? (
               <div className="flex flex-col items-center justify-center py-20 space-y-4">
                 <div className="w-12 h-12 border-4 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
@@ -1829,8 +1829,16 @@ export default function App() {
           String(rawSiteSettings?.footer_copyright_text || '').trim() ||
           `جميع الحقوق محفوظة © ${new Date().getFullYear()} ${libraryTitle}`;
         const showBothPlaceholders = !creatorAr && !creatorEn;
+        const hasStudentMobileBottomNav =
+          !isMagazinesRoute &&
+          viewMode !== 'supervisor' &&
+          !(currentUser?.is_search_only || currentUser?.role === 'search_only');
         return (
-          <footer className="bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 py-5 text-xs text-slate-500 dark:text-slate-400 transition-colors duration-200">
+          <footer
+            className={`bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 pt-5 ${
+              hasStudentMobileBottomNav ? 'pb-24 sm:pb-5' : 'pb-5'
+            } text-xs text-slate-500 dark:text-slate-400 transition-colors duration-200`}
+          >
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-3">
               <div className="flex flex-col items-center justify-center text-center gap-1.5">
                 <div className="flex items-center gap-2">

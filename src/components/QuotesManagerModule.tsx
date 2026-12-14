@@ -675,9 +675,12 @@ export const QuotesManagerModule: React.FC<QuotesManagerModuleProps> = ({
 
       {/* Archive Quote Modal (with optional archive reason) */}
       {archiveModalQuote && (
-        <div className="fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-xs flex items-center justify-center p-4" dir="rtl">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl max-w-lg w-full shadow-2xl overflow-hidden">
-            <div className="p-4 sm:p-5 bg-amber-50 dark:bg-amber-950/40 border-b border-amber-200 dark:border-amber-800/70 flex items-center justify-between">
+        <div className="fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4" dir="rtl">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-t-3xl sm:rounded-2xl max-w-lg w-full shadow-2xl overflow-hidden flex flex-col max-h-[92dvh] animate-in slide-in-from-bottom sm:slide-in-from-bottom-0 sm:zoom-in-95 duration-200">
+            <div className="sm:hidden flex justify-center pt-2.5 pb-1 bg-amber-50 dark:bg-amber-950/40 shrink-0">
+              <span className="w-10 h-1.5 rounded-full bg-amber-300 dark:bg-amber-700/70" />
+            </div>
+            <div className="px-4 py-3 sm:p-5 bg-amber-50 dark:bg-amber-950/40 border-b border-amber-200 dark:border-amber-800/70 flex items-center justify-between shrink-0">
               <div className="flex items-center gap-2 text-amber-900 dark:text-amber-200 font-extrabold text-sm sm:text-base">
                 <Archive className="w-5 h-5 text-amber-600 dark:text-amber-400" />
                 <span>أرشفة الاقتباس #{archiveModalQuote.id}</span>
@@ -685,13 +688,13 @@ export const QuotesManagerModule: React.FC<QuotesManagerModuleProps> = ({
               <button
                 type="button"
                 onClick={() => setArchiveModalQuote(null)}
-                className="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 p-1 cursor-pointer"
+                className="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 w-10 h-10 sm:w-8 sm:h-8 flex items-center justify-center rounded-full hover:bg-amber-100/70 dark:hover:bg-slate-800 cursor-pointer shrink-0"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <div className="p-5 space-y-4 text-xs sm:text-sm">
+            <div className="p-4 sm:p-5 space-y-4 text-xs sm:text-sm overflow-y-auto flex-1 overscroll-contain">
               <div className="bg-slate-50 dark:bg-slate-800/60 rounded-xl p-3 border border-slate-200 dark:border-slate-700 space-y-1">
                 <div className="font-bold text-slate-900 dark:text-slate-100">
                   المرسل: {archiveModalQuote.submitted_by_name}
@@ -716,7 +719,7 @@ export const QuotesManagerModule: React.FC<QuotesManagerModuleProps> = ({
                       key={preset}
                       type="button"
                       onClick={() => setArchiveReasonInput(preset)}
-                      className="text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-amber-100 dark:hover:bg-amber-950/60 text-slate-700 dark:text-slate-200 transition cursor-pointer"
+                      className="text-[11px] font-semibold px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-amber-100 dark:hover:bg-amber-950/60 text-slate-700 dark:text-slate-200 transition cursor-pointer"
                     >
                       {preset}
                     </button>
@@ -733,11 +736,11 @@ export const QuotesManagerModule: React.FC<QuotesManagerModuleProps> = ({
               </div>
             </div>
 
-            <div className="p-4 bg-slate-50 dark:bg-slate-800/50 border-t border-slate-200 dark:border-slate-800 flex items-center justify-end gap-2">
+            <div className="p-4 bg-slate-50 dark:bg-slate-800/50 border-t border-slate-200 dark:border-slate-800 flex items-center justify-end gap-2 shrink-0 safe-bottom">
               <button
                 type="button"
                 onClick={() => setArchiveModalQuote(null)}
-                className="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-300 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 cursor-pointer"
+                className="px-4 py-2.5 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-300 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 cursor-pointer min-h-[42px] sm:min-h-0"
               >
                 إلغاء
               </button>
@@ -745,7 +748,7 @@ export const QuotesManagerModule: React.FC<QuotesManagerModuleProps> = ({
                 type="button"
                 disabled={updatingQuoteId === archiveModalQuote.id}
                 onClick={() => handleUpdateQuoteStatus(archiveModalQuote, 'hidden', archiveReasonInput)}
-                className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-amber-600 hover:bg-amber-700 disabled:opacity-60 inline-flex items-center gap-1.5 cursor-pointer"
+                className="px-4 py-2.5 rounded-xl text-xs font-bold text-white bg-amber-600 hover:bg-amber-700 disabled:opacity-60 inline-flex items-center gap-1.5 cursor-pointer min-h-[42px] sm:min-h-0"
               >
                 <Archive className="w-3.5 h-3.5" />
                 <span>{updatingQuoteId === archiveModalQuote.id ? 'جاري الأرشفة...' : 'تأكيد الأرشفة'}</span>
@@ -757,12 +760,15 @@ export const QuotesManagerModule: React.FC<QuotesManagerModuleProps> = ({
 
       {/* Full Quote & Archiving Details Modal */}
       {selectedQuoteModal && (
-        <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4" dir="rtl">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-3xl max-w-2xl w-full shadow-2xl overflow-hidden flex flex-col max-h-[90dvh]">
-            <div className="p-5 bg-slate-900 text-white flex items-center justify-between shrink-0">
-              <div className="flex items-center gap-2.5 flex-wrap">
-                <Quote className="w-5 h-5 text-emerald-400" />
-                <h3 className="text-base font-extrabold">جميع تفاصيل الاقتباس #{selectedQuoteModal.id}</h3>
+        <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4" dir="rtl">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-t-3xl sm:rounded-3xl max-w-2xl w-full shadow-2xl overflow-hidden flex flex-col max-h-[92dvh] animate-in slide-in-from-bottom sm:slide-in-from-bottom-0 sm:zoom-in-95 duration-200">
+            <div className="sm:hidden flex justify-center pt-2.5 pb-1 bg-slate-900 shrink-0">
+              <span className="w-10 h-1.5 rounded-full bg-slate-700" />
+            </div>
+            <div className="px-4 py-3.5 sm:p-5 bg-slate-900 text-white flex items-center justify-between shrink-0">
+              <div className="flex items-center gap-2.5 flex-wrap min-w-0">
+                <Quote className="w-5 h-5 text-emerald-400 shrink-0" />
+                <h3 className="text-sm sm:text-base font-extrabold">جميع تفاصيل الاقتباس #{selectedQuoteModal.id}</h3>
                 <span
                   className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full ${
                     selectedQuoteModal.status === 'approved'
@@ -776,7 +782,7 @@ export const QuotesManagerModule: React.FC<QuotesManagerModuleProps> = ({
               <button
                 type="button"
                 onClick={() => setSelectedQuoteModal(null)}
-                className="text-slate-400 hover:text-white p-1.5 rounded-full hover:bg-white/10 transition cursor-pointer"
+                className="text-slate-400 hover:text-white w-10 h-10 sm:w-8 sm:h-8 flex items-center justify-center rounded-full hover:bg-white/10 transition cursor-pointer shrink-0"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -916,7 +922,7 @@ export const QuotesManagerModule: React.FC<QuotesManagerModuleProps> = ({
               )}
             </div>
 
-            <div className="p-4 bg-slate-50 dark:bg-slate-800/60 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 shrink-0">
+            <div className="p-4 bg-slate-50 dark:bg-slate-800/60 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 shrink-0 safe-bottom">
               <button
                 type="button"
                 disabled={updatingQuoteId === selectedQuoteModal.id}
@@ -928,7 +934,7 @@ export const QuotesManagerModule: React.FC<QuotesManagerModuleProps> = ({
                     handleUpdateQuoteStatus(selectedQuoteModal, 'approved');
                   }
                 }}
-                className={`text-xs font-bold px-4 py-2 rounded-xl border transition cursor-pointer inline-flex items-center gap-1.5 ${
+                className={`text-xs font-bold px-4 py-2.5 rounded-xl border transition cursor-pointer inline-flex items-center gap-1.5 min-h-[42px] sm:min-h-0 ${
                   selectedQuoteModal.status === 'approved'
                     ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300 hover:bg-amber-100'
                     : 'bg-emerald-600 hover:bg-emerald-700 border-emerald-600 text-white'
@@ -940,7 +946,7 @@ export const QuotesManagerModule: React.FC<QuotesManagerModuleProps> = ({
               <button
                 type="button"
                 onClick={() => setSelectedQuoteModal(null)}
-                className="bg-slate-800 hover:bg-slate-700 text-white px-4 py-2 rounded-xl text-xs font-bold transition cursor-pointer"
+                className="bg-slate-800 hover:bg-slate-700 text-white px-5 py-2.5 rounded-xl text-xs font-bold transition cursor-pointer min-h-[42px] sm:min-h-0"
               >
                 إغلاق
               </button>
@@ -958,7 +964,7 @@ export const QuotesManagerModule: React.FC<QuotesManagerModuleProps> = ({
           <button
             type="button"
             onClick={() => setLightboxImageUrl(null)}
-            className="absolute top-4 left-4 bg-white/10 hover:bg-white/20 text-white p-2 rounded-full transition cursor-pointer"
+            className="absolute top-4 left-4 bg-white/10 hover:bg-white/20 text-white w-11 h-11 flex items-center justify-center rounded-full transition cursor-pointer"
           >
             <X className="w-6 h-6" />
           </button>

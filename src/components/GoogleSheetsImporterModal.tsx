@@ -715,22 +715,25 @@ export const GoogleSheetsImporterModal: React.FC<GoogleSheetsImporterModalProps>
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/70 dark:bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
-      <div className="bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-3xl max-w-4xl w-full shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col max-h-[92dvh]">
+    <div className="fixed inset-0 z-50 bg-slate-900/70 dark:bg-slate-950/80 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-5">
+      <div className="bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-3xl max-w-4xl w-full shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col max-h-[92dvh] animate-in slide-in-from-bottom sm:slide-in-from-bottom-0 sm:zoom-in-95 duration-200">
+        <div className="sm:hidden flex justify-center pt-2.5 pb-1 bg-gradient-to-r from-emerald-800 via-teal-900 to-slate-900 shrink-0">
+          <span className="w-10 h-1.5 rounded-full bg-white/30" />
+        </div>
         {/* Modal Header */}
-        <div className="bg-gradient-to-r from-emerald-800 via-teal-900 to-slate-900 text-white p-5 flex items-center justify-between shrink-0">
-          <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-2xl bg-emerald-500/20 border border-emerald-400/30 flex items-center justify-center text-emerald-300">
-              <FileSpreadsheet className="w-6 h-6" />
+        <div className="bg-gradient-to-r from-emerald-800 via-teal-900 to-slate-900 text-white px-4 py-3.5 sm:p-5 flex items-center justify-between shrink-0">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-emerald-500/20 border border-emerald-400/30 flex items-center justify-center text-emerald-300 shrink-0">
+              <FileSpreadsheet className="w-5 h-5 sm:w-6 sm:h-6" />
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h3 className="text-base font-bold">استيراد الكتب من جدول قوقل شيت (Google Sheets)</h3>
-                <span className="text-[10px] bg-emerald-400/20 text-emerald-200 border border-emerald-400/30 px-2 py-0.5 rounded-full font-bold">
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <h3 className="text-sm sm:text-base font-bold truncate">استيراد الكتب من جدول قوقل شيت (Google Sheets)</h3>
+                <span className="hidden xs:inline-flex text-[10px] bg-emerald-400/20 text-emerald-200 border border-emerald-400/30 px-2 py-0.5 rounded-full font-bold shrink-0">
                   مهيأ لترتيبك الخاص
                 </span>
               </div>
-              <p className="text-xs text-emerald-100/80 mt-0.5">
+              <p className="text-[11px] sm:text-xs text-emerald-100/80 mt-0.5 line-clamp-1">
                 متوافق 100% مع تقسيمك: (م، اسم الكتاب، العامود، الرف، 3 أعمدة حروف للكعب، رقم ديوي، عدد النسخ، الصنف)
               </p>
             </div>
@@ -738,7 +741,7 @@ export const GoogleSheetsImporterModal: React.FC<GoogleSheetsImporterModalProps>
 
           <button
             onClick={onClose}
-            className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition cursor-pointer"
+            className="w-10 h-10 sm:w-8 sm:h-8 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition cursor-pointer shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
@@ -1184,11 +1187,11 @@ export const GoogleSheetsImporterModal: React.FC<GoogleSheetsImporterModalProps>
               </div>
             )}
 
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2 pb-1 safe-bottom">
               <button
                 onClick={onClose}
                 disabled={isImporting}
-                className="px-4 py-2 text-xs font-bold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition cursor-pointer"
+                className="px-4 py-2.5 text-xs font-bold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition cursor-pointer min-h-[42px] sm:min-h-0"
               >
                 إلغاء
               </button>
@@ -1196,7 +1199,7 @@ export const GoogleSheetsImporterModal: React.FC<GoogleSheetsImporterModalProps>
               <button
                 onClick={handleConfirmImport}
                 disabled={isImporting || parsedRows.length === 0}
-                className={`px-6 py-2.5 rounded-xl text-xs font-bold text-white transition flex items-center gap-2 shadow-sm cursor-pointer ${
+                className={`px-5 sm:px-6 py-2.5 rounded-xl text-xs font-bold text-white transition flex items-center gap-2 shadow-sm cursor-pointer min-h-[42px] sm:min-h-0 ${
                   parsedRows.length > 0 && !isImporting
                     ? 'bg-emerald-600 hover:bg-emerald-700 shadow-emerald-600/20'
                     : 'bg-slate-300 dark:bg-slate-700 cursor-not-allowed text-slate-500 dark:text-slate-400'

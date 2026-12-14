@@ -355,30 +355,33 @@ export const StudentSettingsModal: React.FC<StudentSettingsModalProps> = ({
   }
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/60 dark:bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4">
-      <div className="bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-3xl max-w-2xl w-full overflow-hidden shadow-2xl border border-slate-200 dark:border-slate-800 animate-in slide-in-from-bottom sm:slide-in-from-bottom-0 sm:zoom-in-95 duration-200 max-h-[94dvh] flex flex-col">
+    <div className="fixed inset-0 z-50 bg-slate-900/60 dark:bg-slate-950/80 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+      <div className="bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-3xl max-w-2xl w-full overflow-hidden shadow-2xl border border-slate-200 dark:border-slate-800 animate-in slide-in-from-bottom sm:slide-in-from-bottom-0 sm:zoom-in-95 duration-200 max-h-[92dvh] flex flex-col">
         {/* Top Header */}
-        <div className="bg-slate-900 dark:bg-slate-950 text-white p-5 flex items-center justify-between shrink-0 border-b border-slate-800">
-          <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-2xl bg-blue-600 text-white flex items-center justify-center font-bold text-lg shadow-sm">
-              <Settings className="w-6 h-6" />
+        <div className="bg-slate-900 dark:bg-slate-950 text-white pt-2.5 pb-4 px-4 sm:p-5 shrink-0 border-b border-slate-800">
+          <div className="sm:hidden w-10 h-1.5 rounded-full bg-slate-600/80 mx-auto mb-2.5" />
+          <div className="flex items-center justify-between gap-2.5">
+            <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+              <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-blue-600 text-white flex items-center justify-center font-bold text-lg shadow-sm shrink-0">
+                <Settings className="w-5 h-5 sm:w-6 sm:h-6" />
+              </div>
+              <div className="min-w-0">
+                <h3 className="text-sm sm:text-base font-bold text-white truncate">إعدادات وتفضيلات الطالب</h3>
+              </div>
             </div>
-            <div>
-              <h3 className="text-base font-bold text-white">إعدادات وتفضيلات الطالب المتقدمة</h3>
-            </div>
-          </div>
 
-          <button
-            onClick={onClose}
-            className="text-slate-400 hover:text-white w-8 h-8 flex items-center justify-center rounded-full hover:bg-white/10 transition cursor-pointer"
-          >
-            <X className="w-5 h-5" />
-          </button>
+            <button
+              onClick={onClose}
+              className="text-slate-400 hover:text-white w-10 h-10 sm:w-8 sm:h-8 flex items-center justify-center rounded-full hover:bg-white/10 transition cursor-pointer shrink-0"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
         </div>
 
         {/* Sub-tabs Navigation (Controlled by Library Admins) */}
         {availableTabs.length > 0 ? (
-          <div className="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 px-3 flex items-center gap-1 shrink-0 overflow-x-auto">
+          <div className="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 px-3 flex items-center gap-1 shrink-0 overflow-x-auto scrollbar-none touch-pan-x">
             {availableTabs.map((tab) => {
               const Icon = tab.icon;
               const isActive = activeTab === tab.id;
@@ -386,7 +389,7 @@ export const StudentSettingsModal: React.FC<StudentSettingsModalProps> = ({
                 <button
                   key={tab.id}
                   onClick={() => setActiveTab(tab.id as any)}
-                  className={`py-3 px-3 text-xs sm:text-sm font-bold border-b-2 transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 ${
+                  className={`min-h-[44px] py-2.5 px-3 text-xs sm:text-sm font-bold border-b-2 transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 ${
                     isActive
                       ? 'border-blue-600 text-blue-700 dark:text-blue-400 bg-white dark:bg-slate-900'
                       : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
@@ -619,14 +622,14 @@ export const StudentSettingsModal: React.FC<StudentSettingsModalProps> = ({
                   )}
                 </div>
 
-                <div className="grid grid-cols-5 gap-2">
+                <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
                   {[3, 5, 8, 12, 20].map((t) => (
                     <button
                       key={t}
                       type="button"
                       disabled={!allowGoalsEdit}
                       onClick={() => updatePreference('readingTarget', t)}
-                      className={`p-2.5 rounded-xl border text-center transition ${
+                      className={`min-h-[52px] p-2.5 rounded-xl border text-center transition ${
                         !allowGoalsEdit ? 'cursor-default opacity-80' : 'cursor-pointer'
                       } ${
                         prefs.readingTarget === t
@@ -703,7 +706,7 @@ export const StudentSettingsModal: React.FC<StudentSettingsModalProps> = ({
                   <span>لون التمييز والأزرار المفضل (Accent Color)</span>
                 </h4>
 
-                <div className="grid grid-cols-5 gap-2">
+                <div className="grid grid-cols-2 xs:grid-cols-3 sm:grid-cols-5 gap-2">
                   {[
                     { id: 'blue', label: 'فيصلي أزرق', bg: 'bg-blue-600' },
                     { id: 'emerald', label: 'أخضر ملكي', bg: 'bg-emerald-600' },
@@ -716,7 +719,7 @@ export const StudentSettingsModal: React.FC<StudentSettingsModalProps> = ({
                       type="button"
                       disabled={!allowThemeChange}
                       onClick={() => updatePreference('accentColor', c.id as any)}
-                      className={`p-2 rounded-xl border text-center transition flex flex-col items-center gap-1 ${
+                      className={`min-h-[54px] p-2 rounded-xl border text-center transition flex flex-col items-center justify-center gap-1 ${
                         !allowThemeChange ? 'cursor-default opacity-80' : 'cursor-pointer'
                       } ${
                         prefs.accentColor === c.id
@@ -738,11 +741,11 @@ export const StudentSettingsModal: React.FC<StudentSettingsModalProps> = ({
                   <span>الخط العربي المفضل للقراءة</span>
                 </h4>
 
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                   <button
                     type="button"
                     onClick={() => updatePreference('fontFamily', 'sans')}
-                    className={`p-2.5 rounded-xl border text-center transition cursor-pointer ${
+                    className={`min-h-[48px] p-2.5 rounded-xl border text-center transition cursor-pointer ${
                       prefs.fontFamily === 'sans'
                         ? 'border-blue-600 bg-blue-50 dark:bg-blue-950/50 text-blue-900 dark:text-blue-200 font-bold shadow-xs'
                         : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300'
@@ -755,7 +758,7 @@ export const StudentSettingsModal: React.FC<StudentSettingsModalProps> = ({
                   <button
                     type="button"
                     onClick={() => updatePreference('fontFamily', 'naskh')}
-                    className={`p-2.5 rounded-xl border text-center transition cursor-pointer font-serif ${
+                    className={`min-h-[48px] p-2.5 rounded-xl border text-center transition cursor-pointer font-serif ${
                       prefs.fontFamily === 'naskh'
                         ? 'border-blue-600 bg-blue-50 dark:bg-blue-950/50 text-blue-900 dark:text-blue-200 font-bold shadow-xs'
                         : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300'
@@ -768,7 +771,7 @@ export const StudentSettingsModal: React.FC<StudentSettingsModalProps> = ({
                   <button
                     type="button"
                     onClick={() => updatePreference('fontFamily', 'amiri')}
-                    className={`p-2.5 rounded-xl border text-center transition cursor-pointer ${
+                    className={`min-h-[48px] p-2.5 rounded-xl border text-center transition cursor-pointer ${
                       prefs.fontFamily === 'amiri'
                         ? 'border-blue-600 bg-blue-50 dark:bg-blue-950/50 text-blue-900 dark:text-blue-200 font-bold shadow-xs'
                         : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300'
@@ -787,7 +790,7 @@ export const StudentSettingsModal: React.FC<StudentSettingsModalProps> = ({
                   <span>حجم خط نصوص الكتب وتفاصيل الفهرس</span>
                 </h4>
 
-                <div className="grid grid-cols-4 gap-2">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                   {[
                     { id: 'small', label: 'صغير', desc: '12px' },
                     { id: 'normal', label: 'قياسي', desc: '14px' },
@@ -798,7 +801,7 @@ export const StudentSettingsModal: React.FC<StudentSettingsModalProps> = ({
                       key={s.id}
                       type="button"
                       onClick={() => updatePreference('fontSize', s.id as any)}
-                      className={`p-2 rounded-xl border text-center transition cursor-pointer ${
+                      className={`min-h-[48px] p-2 rounded-xl border text-center transition cursor-pointer ${
                         prefs.fontSize === s.id
                           ? 'border-blue-600 bg-blue-600 text-white font-bold shadow-xs'
                           : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
@@ -828,7 +831,7 @@ export const StudentSettingsModal: React.FC<StudentSettingsModalProps> = ({
                   )}
                 </div>
 
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                   <button
                     type="button"
                     disabled={!allowDensityChange}
@@ -1432,7 +1435,7 @@ export const StudentSettingsModal: React.FC<StudentSettingsModalProps> = ({
           </div>
           <button
             onClick={onClose}
-            className="bg-slate-900 dark:bg-slate-800 hover:bg-slate-800 dark:hover:bg-slate-700 text-white text-xs font-bold px-4 py-2 rounded-xl transition cursor-pointer"
+            className="min-h-[42px] sm:min-h-0 bg-slate-900 dark:bg-slate-800 hover:bg-slate-800 dark:hover:bg-slate-700 text-white text-xs font-bold px-4 py-2 rounded-xl transition cursor-pointer"
           >
             إغلاق
           </button>
@@ -1441,16 +1444,17 @@ export const StudentSettingsModal: React.FC<StudentSettingsModalProps> = ({
 
       {/* Reading Certificate Modal View */}
       {showCertificateView && (
-        <div className="fixed inset-0 z-60 bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-3">
-          <div className="bg-white dark:bg-slate-900 rounded-3xl max-w-2xl w-full p-6 space-y-4 shadow-2xl border border-slate-200 dark:border-slate-800 animate-in zoom-in-95 max-h-[90dvh] overflow-y-auto print:bg-white print:border-0 print:shadow-none">
+        <div className="fixed inset-0 z-60 bg-slate-950/80 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-3">
+          <div className="bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-3xl max-w-2xl w-full p-4 sm:p-6 safe-bottom space-y-4 shadow-2xl border border-slate-200 dark:border-slate-800 animate-in slide-in-from-bottom sm:zoom-in-95 max-h-[92dvh] overflow-y-auto print:bg-white print:border-0 print:shadow-none">
+            <div className="sm:hidden w-10 h-1.5 rounded-full bg-slate-300 dark:bg-slate-700 mx-auto print:hidden" />
             <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3 print:hidden">
-              <div className="flex items-center gap-2">
-                <Award className="w-6 h-6 text-amber-600 dark:text-amber-400" />
-                <h3 className="font-bold text-slate-900 dark:text-slate-100 text-sm">معاينة وطباعة شهادة إنجاز القراءة المدرسية</h3>
+              <div className="flex items-center gap-2 min-w-0">
+                <Award className="w-5 h-5 sm:w-6 sm:h-6 text-amber-600 dark:text-amber-400 shrink-0" />
+                <h3 className="font-bold text-slate-900 dark:text-slate-100 text-xs sm:text-sm truncate">معاينة وطباعة شهادة إنجاز القراءة المدرسية</h3>
               </div>
               <button
                 onClick={() => setShowCertificateView(false)}
-                className="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
+                className="w-10 h-10 sm:w-8 sm:h-8 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer shrink-0"
               >
                 <X className="w-5 h-5" />
               </button>

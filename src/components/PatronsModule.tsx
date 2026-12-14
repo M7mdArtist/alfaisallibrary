@@ -682,10 +682,10 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
               <button
                 type="button"
                 onClick={() => setSearch('')}
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-0.5 rounded-full hover:bg-slate-200 dark:hover:bg-slate-700 transition cursor-pointer"
+                className="absolute left-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 w-9 h-9 sm:w-7 sm:h-7 flex items-center justify-center rounded-full hover:bg-slate-200 dark:hover:bg-slate-700 transition cursor-pointer"
                 title="مسح البحث"
               >
-                <X className="w-3.5 h-3.5" />
+                <X className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
               </button>
             )}
           </div>
@@ -695,7 +695,7 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
             type="button"
             id="btn-toggle-advanced-search"
             onClick={() => setShowAdvancedSearch(!showAdvancedSearch)}
-            className={`flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-xs font-bold transition cursor-pointer shrink-0 border shadow-xs ${
+            className={`min-h-[42px] sm:min-h-0 flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-xs font-bold transition cursor-pointer shrink-0 border shadow-xs ${
               showAdvancedSearch || activeAdvFilterCount > 0
                 ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm ring-2 ring-emerald-500/20'
                 : 'bg-slate-900 dark:bg-slate-800 text-white border-slate-800 dark:border-slate-700 hover:bg-slate-800 dark:hover:bg-slate-700'
@@ -713,12 +713,12 @@ export const PatronsModule: React.FC<PatronsModuleProps> = ({
         </div>
 
         {/* Quick Filter Pills */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pt-3 border-t border-slate-100 dark:border-slate-800 scrollbar-none text-xs">
+        <div className="flex items-center gap-1.5 overflow-x-auto touch-pan-x pt-3 border-t border-slate-100 dark:border-slate-800 scrollbar-none text-xs">
           <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 pl-2 shrink-0">تصفية حسب:</span>
           <button
             type="button"
             onClick={() => setRoleFilter('all')}
-            className={`px-3 py-1.5 rounded-xl font-bold transition whitespace-nowrap cursor-pointer shrink-0 ${
+            className={`min-h-[38px] sm:min-h-0 px-3 py-1.5 rounded-xl font-bold transition whitespace-nowrap cursor-pointer shrink-0 ${
               roleFilter === 'all'
                 ? 'bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 shadow-xs'
                 : 'bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300'

@@ -874,7 +874,7 @@ export const CatalogingModule: React.FC<CatalogingModuleProps> = ({
                           const cur = Number(sanitizeColumnNumber(columnNumber) || '0');
                           setColumnNumber(cur > 1 ? String(cur - 1) : '');
                         }}
-                        className="w-8 h-9 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 font-bold text-slate-700 dark:text-slate-200 cursor-pointer shrink-0"
+                        className="w-11 h-11 sm:w-8 sm:h-9 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 font-bold text-slate-700 dark:text-slate-200 cursor-pointer shrink-0 flex items-center justify-center"
                         title="إنقاص رقم العامود"
                       >
                         -
@@ -902,7 +902,7 @@ export const CatalogingModule: React.FC<CatalogingModuleProps> = ({
                           const cur = Number(sanitizeColumnNumber(columnNumber) || '0');
                           setColumnNumber(String(Math.min(9999, cur + 1)));
                         }}
-                        className="w-8 h-9 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 font-bold text-slate-700 dark:text-slate-200 cursor-pointer shrink-0"
+                        className="w-11 h-11 sm:w-8 sm:h-9 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 font-bold text-slate-700 dark:text-slate-200 cursor-pointer shrink-0 flex items-center justify-center"
                         title="زيادة رقم العامود"
                       >
                         +
@@ -940,14 +940,14 @@ export const CatalogingModule: React.FC<CatalogingModuleProps> = ({
                 </div>
 
                 {/* Quick Shelf Letter Picker Chips */}
-                <div className="flex flex-wrap items-center gap-1 pt-0.5">
-                  <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 ml-1">اختيار سريع للحرف:</span>
+                <div className="flex flex-nowrap sm:flex-wrap items-center gap-1.5 overflow-x-auto scrollbar-none touch-pan-x pb-1 pt-0.5">
+                  <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 ml-1 shrink-0">اختيار سريع للحرف:</span>
                   {COMMON_SHELF_LETTERS.slice(0, 14).map((letter) => (
                     <button
                       key={letter}
                       type="button"
                       onClick={() => setShelfLetter(shelfLetter === letter ? '' : letter)}
-                      className={`px-2 py-0.5 rounded-md text-[11px] font-bold border transition cursor-pointer ${
+                      className={`min-w-[34px] min-h-[34px] sm:min-w-0 sm:min-h-0 px-2.5 py-1 sm:px-2 sm:py-0.5 rounded-md text-[11px] font-bold border transition cursor-pointer shrink-0 flex items-center justify-center ${
                         shelfLetter === letter
                           ? 'bg-blue-600 text-white border-blue-600 shadow-2xs'
                           : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-blue-400'
@@ -1702,8 +1702,11 @@ export const CatalogingModule: React.FC<CatalogingModuleProps> = ({
       {/* Book Spine Label & Barcode Modal (Printable) */}
       {printModalBook && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 dark:bg-slate-950/80 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
-          <div className="bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-2xl max-w-md w-full shadow-2xl overflow-hidden border border-slate-200 dark:border-slate-800 animate-in slide-in-from-bottom sm:slide-in-from-bottom-0 sm:zoom-in-95 duration-200 max-h-[90dvh] flex flex-col">
-            <div className="bg-slate-900 dark:bg-slate-950 text-white p-4 flex items-center justify-between shrink-0">
+          <div className="bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-2xl max-w-md w-full shadow-2xl overflow-hidden border border-slate-200 dark:border-slate-800 animate-in slide-in-from-bottom sm:slide-in-from-bottom-0 sm:zoom-in-95 duration-200 max-h-[92dvh] flex flex-col">
+            <div className="sm:hidden flex justify-center pt-2.5 pb-1 bg-slate-900 dark:bg-slate-950 shrink-0">
+              <span className="w-10 h-1.5 rounded-full bg-slate-700" />
+            </div>
+            <div className="bg-slate-900 dark:bg-slate-950 text-white px-4 py-3 sm:p-4 flex items-center justify-between shrink-0">
               <h4 className="text-sm font-bold flex items-center gap-2">
                 <Printer className="w-4 h-4" />
                 <span>بطاقة وملصق كعب الكتاب (Book Spine Label)</span>
@@ -1854,17 +1857,20 @@ export const CatalogingModule: React.FC<CatalogingModuleProps> = ({
 
       {/* Category Manager Modal */}
       {isCategoryModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 dark:bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
-          <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-2xl w-full shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col my-auto animate-in fade-in zoom-in-95 duration-150">
+        <div className="fixed inset-0 z-50 bg-slate-900/60 dark:bg-slate-950/80 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <div className="bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-2xl max-w-2xl w-full shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col max-h-[92dvh] animate-in slide-in-from-bottom sm:slide-in-from-bottom-0 sm:zoom-in-95 duration-200">
+            <div className="sm:hidden flex justify-center pt-2.5 pb-1 bg-slate-900 dark:bg-slate-950 shrink-0">
+              <span className="w-10 h-1.5 rounded-full bg-slate-700" />
+            </div>
             {/* Modal Header */}
-            <div className="bg-slate-900 dark:bg-slate-950 text-white p-4 sm:p-5 flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-blue-500/20 border border-blue-400/30 flex items-center justify-center text-blue-400">
+            <div className="bg-slate-900 dark:bg-slate-950 text-white px-4 py-3.5 sm:p-5 flex items-center justify-between shrink-0">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-blue-500/20 border border-blue-400/30 flex items-center justify-center text-blue-400 shrink-0">
                   <Layers className="w-5 h-5" />
                 </div>
-                <div>
-                  <h3 className="text-base font-bold text-white">إدارة وتخصيص أقسام وتصنيفات الكتب</h3>
-                  <p className="text-xs text-slate-300">
+                <div className="min-w-0">
+                  <h3 className="text-sm sm:text-base font-bold text-white truncate">إدارة وتخصيص أقسام وتصنيفات الكتب</h3>
+                  <p className="text-[11px] sm:text-xs text-slate-300 line-clamp-1">
                     أنت كمشرف من يحدد أقسام وتصنيفات المكتبة بحرية كاملة دون تصنيفات افتراضية مفروضة
                   </p>
                 </div>
@@ -1875,14 +1881,14 @@ export const CatalogingModule: React.FC<CatalogingModuleProps> = ({
                   handleCancelEditCat();
                   setCatMsg(null);
                 }}
-                className="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800 transition cursor-pointer"
+                className="text-slate-400 hover:text-white w-10 h-10 sm:w-8 sm:h-8 flex items-center justify-center rounded-full hover:bg-slate-800 transition cursor-pointer shrink-0"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
             {/* Modal Body */}
-            <div className="p-4 sm:p-6 space-y-6 max-h-[75vh] overflow-y-auto">
+            <div className="p-4 sm:p-6 space-y-5 flex-1 overflow-y-auto overscroll-contain">
               {/* Notification Banner */}
               {catMsg && (
                 <div
@@ -2081,7 +2087,7 @@ export const CatalogingModule: React.FC<CatalogingModuleProps> = ({
                             <button
                               type="button"
                               onClick={() => handleStartEditCat(cat)}
-                              className="p-1.5 text-slate-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/40 rounded-lg transition cursor-pointer"
+                              className="w-9 h-9 sm:w-auto sm:h-auto sm:p-1.5 flex items-center justify-center text-slate-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/40 rounded-lg transition cursor-pointer"
                               title="تعديل اسم أو لون القسم"
                             >
                               <Edit3 className="w-3.5 h-3.5" />
@@ -2089,7 +2095,7 @@ export const CatalogingModule: React.FC<CatalogingModuleProps> = ({
                             <button
                               type="button"
                               onClick={() => handleDeleteCategory(cat.id, cat.name)}
-                              className="p-1.5 text-slate-500 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg transition cursor-pointer"
+                              className="w-9 h-9 sm:w-auto sm:h-auto sm:p-1.5 flex items-center justify-center text-slate-500 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg transition cursor-pointer"
                               title="حذف هذا القسم"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
@@ -2104,7 +2110,7 @@ export const CatalogingModule: React.FC<CatalogingModuleProps> = ({
             </div>
 
             {/* Modal Footer */}
-            <div className="bg-slate-50 dark:bg-slate-800/60 p-4 border-t border-slate-200 dark:border-slate-800 flex justify-end">
+            <div className="bg-slate-50 dark:bg-slate-800/60 p-4 border-t border-slate-200 dark:border-slate-800 flex justify-end shrink-0 safe-bottom">
               <button
                 type="button"
                 onClick={() => {
@@ -2112,7 +2118,7 @@ export const CatalogingModule: React.FC<CatalogingModuleProps> = ({
                   handleCancelEditCat();
                   setCatMsg(null);
                 }}
-                className="bg-slate-900 hover:bg-slate-800 dark:bg-slate-700 dark:hover:bg-slate-600 text-white font-bold text-xs px-5 py-2 rounded-xl transition cursor-pointer"
+                className="bg-slate-900 hover:bg-slate-800 dark:bg-slate-700 dark:hover:bg-slate-600 text-white font-bold text-xs px-5 py-2.5 rounded-xl transition cursor-pointer min-h-[42px] sm:min-h-0"
               >
                 إغلاق
               </button>
@@ -2123,11 +2129,14 @@ export const CatalogingModule: React.FC<CatalogingModuleProps> = ({
 
       {/* Clear All Books Confirmation Modal */}
       {isClearConfirmOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in">
-          <div className="bg-white dark:bg-slate-900 rounded-3xl max-w-md w-full overflow-hidden shadow-2xl border border-slate-200 dark:border-slate-800 text-right">
-            <div className="bg-rose-600 text-white p-5 flex items-center justify-between">
+        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 animate-in fade-in">
+          <div className="bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-3xl max-w-md w-full overflow-hidden shadow-2xl border border-slate-200 dark:border-slate-800 text-right max-h-[92dvh] flex flex-col">
+            <div className="sm:hidden flex justify-center pt-2.5 pb-0.5 bg-rose-600 shrink-0">
+              <span className="w-10 h-1.5 rounded-full bg-white/35" />
+            </div>
+            <div className="bg-rose-600 text-white px-5 py-4 sm:p-5 flex items-center justify-between shrink-0">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-2xl bg-white/20 text-white flex items-center justify-center">
+                <div className="w-10 h-10 rounded-2xl bg-white/20 text-white flex items-center justify-center shrink-0">
                   <Trash2 className="w-5 h-5" />
                 </div>
                 <div>
@@ -2137,13 +2146,13 @@ export const CatalogingModule: React.FC<CatalogingModuleProps> = ({
               </div>
               <button
                 onClick={() => setIsClearConfirmOpen(false)}
-                className="w-8 h-8 rounded-full text-white/70 hover:text-white hover:bg-white/10 flex items-center justify-center cursor-pointer"
+                className="w-10 h-10 sm:w-8 sm:h-8 rounded-full text-white/70 hover:text-white hover:bg-white/10 flex items-center justify-center cursor-pointer shrink-0"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <div className="p-5 space-y-4">
+            <div className="p-5 space-y-4 overflow-y-auto overscroll-contain safe-bottom">
               <div className="bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 rounded-2xl p-4 text-xs text-rose-900 dark:text-rose-200 leading-relaxed flex items-start gap-2.5">
                 <AlertCircle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
                 <div>
@@ -2159,7 +2168,7 @@ export const CatalogingModule: React.FC<CatalogingModuleProps> = ({
                   type="button"
                   disabled={isClearingAll}
                   onClick={() => setIsClearConfirmOpen(false)}
-                  className="px-4 py-2 text-xs font-bold text-slate-600 dark:text-slate-300 hover:text-slate-800 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl cursor-pointer"
+                  className="px-4 py-2.5 text-xs font-bold text-slate-600 dark:text-slate-300 hover:text-slate-800 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl cursor-pointer min-h-[42px] sm:min-h-0"
                 >
                   إلغاء
                 </button>
@@ -2180,7 +2189,7 @@ export const CatalogingModule: React.FC<CatalogingModuleProps> = ({
                       setIsClearingAll(false);
                     }
                   }}
-                  className="bg-rose-600 hover:bg-rose-700 disabled:bg-slate-400 dark:disabled:bg-slate-700 text-white px-5 py-2.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-xs"
+                  className="bg-rose-600 hover:bg-rose-700 disabled:bg-slate-400 dark:disabled:bg-slate-700 text-white px-5 py-2.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-xs min-h-[42px] sm:min-h-0"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                   <span>{isClearingAll ? 'جاري التفريغ...' : 'نعم، تفريغ وحذف كل الكتب'}</span>
@@ -2193,16 +2202,19 @@ export const CatalogingModule: React.FC<CatalogingModuleProps> = ({
 
       {/* Sync Existing Book Locations Modal (مزامنة العامود والرف للكتب الحالية) */}
       {isSyncLocationsOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 dark:bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
-          <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-3xl w-full shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col my-auto animate-in fade-in zoom-in-95 duration-150">
-            <div className="bg-slate-900 dark:bg-slate-950 text-white p-4 sm:p-5 flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-amber-500/20 border border-amber-400/30 flex items-center justify-center text-amber-400">
+        <div className="fixed inset-0 z-50 bg-slate-900/60 dark:bg-slate-950/80 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <div className="bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-2xl max-w-3xl w-full shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col max-h-[92dvh] animate-in slide-in-from-bottom sm:slide-in-from-bottom-0 sm:zoom-in-95 duration-200">
+            <div className="sm:hidden flex justify-center pt-2.5 pb-1 bg-slate-900 dark:bg-slate-950 shrink-0">
+              <span className="w-10 h-1.5 rounded-full bg-slate-700" />
+            </div>
+            <div className="bg-slate-900 dark:bg-slate-950 text-white px-4 py-3.5 sm:p-5 flex items-center justify-between shrink-0">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-amber-500/20 border border-amber-400/30 flex items-center justify-center text-amber-400 shrink-0">
                   <Columns3 className="w-5 h-5" />
                 </div>
-                <div>
-                  <h3 className="text-base font-bold text-white">مزامنة مواقع العامود والرف للكتب الحالية</h3>
-                  <p className="text-xs text-slate-300">
+                <div className="min-w-0">
+                  <h3 className="text-sm sm:text-base font-bold text-white truncate">مزامنة مواقع العامود والرف للكتب الحالية</h3>
+                  <p className="text-[11px] sm:text-xs text-slate-300 line-clamp-1">
                     استخراج وتوحيد رقم العامود وحرف الرف لجميع الكتب المسجلة وإعادة ترتيب الفهرس تلقائياً
                   </p>
                 </div>
@@ -2210,15 +2222,15 @@ export const CatalogingModule: React.FC<CatalogingModuleProps> = ({
               <button
                 type="button"
                 onClick={() => setIsSyncLocationsOpen(false)}
-                className="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800 transition cursor-pointer"
+                className="text-slate-400 hover:text-white w-10 h-10 sm:w-8 sm:h-8 flex items-center justify-center rounded-full hover:bg-slate-800 transition cursor-pointer shrink-0"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <div className="p-4 sm:p-6 space-y-5 max-h-[75vh] overflow-y-auto text-right">
+            <div className="p-4 sm:p-6 space-y-4 sm:space-y-5 flex-1 overflow-y-auto overscroll-contain text-right">
               {/* Summary Stats */}
-              <div className="grid grid-cols-3 gap-3 text-center">
+              <div className="grid grid-cols-3 gap-2 sm:gap-3 text-center">
                 <div className="bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 rounded-xl p-3">
                   <p className="text-[11px] text-slate-500 dark:text-slate-400 font-semibold">إجمالي الكتب</p>
                   <p className="text-lg font-black text-slate-900 dark:text-slate-100 font-mono mt-0.5">
@@ -2341,7 +2353,7 @@ export const CatalogingModule: React.FC<CatalogingModuleProps> = ({
                                 {item.author} • المسجل حالياً: {item.shelf_location || 'غير محدد'}
                               </p>
                             </div>
-                            <div className="flex items-center gap-2 shrink-0">
+                            <div className="flex items-center gap-2 shrink-0 w-full sm:w-auto">
                               <input
                                 type="text"
                                 inputMode="numeric"
@@ -2355,7 +2367,7 @@ export const CatalogingModule: React.FC<CatalogingModuleProps> = ({
                                   }));
                                 }}
                                 placeholder="العامود (رقم)"
-                                className="w-24 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg px-2 py-1.5 text-xs text-center font-mono font-bold text-slate-900 dark:text-slate-100 outline-none focus:ring-2 focus:ring-blue-500"
+                                className="flex-1 sm:flex-none sm:w-24 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg px-2 py-2 sm:py-1.5 text-xs text-center font-mono font-bold text-slate-900 dark:text-slate-100 outline-none focus:ring-2 focus:ring-blue-500"
                               />
                               <input
                                 type="text"
@@ -2375,7 +2387,7 @@ export const CatalogingModule: React.FC<CatalogingModuleProps> = ({
                                   }));
                                 }}
                                 placeholder="الرف (حرف)"
-                                className="w-24 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg px-2 py-1.5 text-xs text-center font-bold text-slate-900 dark:text-slate-100 outline-none focus:ring-2 focus:ring-blue-500"
+                                className="flex-1 sm:flex-none sm:w-24 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg px-2 py-2 sm:py-1.5 text-xs text-center font-bold text-slate-900 dark:text-slate-100 outline-none focus:ring-2 focus:ring-blue-500"
                               />
                             </div>
                           </div>
@@ -2388,7 +2400,7 @@ export const CatalogingModule: React.FC<CatalogingModuleProps> = ({
                         type="button"
                         onClick={handleSaveManualSyncedLocations}
                         disabled={isSyncingLocations}
-                        className="bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-xs font-bold px-5 py-2 rounded-xl transition flex items-center gap-1.5 cursor-pointer shadow-xs"
+                        className="bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-xs font-bold px-5 py-2.5 rounded-xl transition flex items-center justify-center gap-1.5 cursor-pointer shadow-xs w-full sm:w-auto min-h-[42px] sm:min-h-0"
                       >
                         <Check className="w-3.5 h-3.5" />
                         <span>حفظ ومزامنة المواقع المدخلة</span>
@@ -2399,11 +2411,11 @@ export const CatalogingModule: React.FC<CatalogingModuleProps> = ({
               })()}
             </div>
 
-            <div className="bg-slate-50 dark:bg-slate-800/60 p-4 border-t border-slate-200 dark:border-slate-800 flex justify-end">
+            <div className="bg-slate-50 dark:bg-slate-800/60 p-4 border-t border-slate-200 dark:border-slate-800 flex justify-end shrink-0 safe-bottom">
               <button
                 type="button"
                 onClick={() => setIsSyncLocationsOpen(false)}
-                className="bg-slate-900 hover:bg-slate-800 dark:bg-slate-700 dark:hover:bg-slate-600 text-white font-bold text-xs px-5 py-2 rounded-xl transition cursor-pointer"
+                className="bg-slate-900 hover:bg-slate-800 dark:bg-slate-700 dark:hover:bg-slate-600 text-white font-bold text-xs px-5 py-2.5 rounded-xl transition cursor-pointer min-h-[42px] sm:min-h-0"
               >
                 إغلاق
               </button>

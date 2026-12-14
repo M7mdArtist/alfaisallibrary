@@ -1791,14 +1791,14 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
       {/* Top Banner */}
-      <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div className="flex items-center gap-4">
-          <div className="w-14 h-14 rounded-2xl bg-blue-600 text-white flex items-center justify-center shadow-lg shadow-blue-500/20 shrink-0">
-            <Settings className="w-7 h-7" />
+      <div className="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl p-4 sm:p-6 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="flex items-center gap-3 sm:gap-4">
+          <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-blue-600 text-white flex items-center justify-center shadow-lg shadow-blue-500/20 shrink-0">
+            <Settings className="w-6 h-6 sm:w-7 sm:h-7" />
           </div>
-          <div>
+          <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
-              <h2 className="text-lg font-black text-slate-900 dark:text-slate-100">إعدادات النظام والسياسات المتقدمة</h2>
+              <h2 className="text-base sm:text-lg font-black text-slate-900 dark:text-slate-100">إعدادات النظام والسياسات المتقدمة</h2>
               <span className="text-[11px] bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 font-bold px-2.5 py-0.5 rounded-full border border-blue-200 dark:border-blue-800">
                 حرية تحكم وتخصيص كامل 100%
               </span>
@@ -1809,22 +1809,22 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
           </div>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-2 shrink-0 w-full md:w-auto">
           <button
             type="button"
             onClick={handleResetToStandard}
-            className="px-3.5 py-2.5 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 transition flex items-center gap-1.5 cursor-pointer"
+            className="min-h-[42px] sm:min-h-0 px-3.5 py-2.5 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 transition flex items-center justify-center gap-1.5 cursor-pointer shrink-0"
             title="استعادة القيم الموصى بها لوزارة التعليم"
           >
             <RotateCcw className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">القواعد المعيارية</span>
+            <span className="hidden xs:inline">القواعد المعيارية</span>
           </button>
 
           <button
             type="button"
             onClick={() => handleSaveSettings()}
             disabled={saving}
-            className="bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold px-5 py-2.5 rounded-xl transition flex items-center gap-2 shadow-xs cursor-pointer disabled:bg-slate-300 dark:disabled:bg-slate-700"
+            className="flex-1 md:flex-initial min-h-[42px] sm:min-h-0 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold px-5 py-2.5 rounded-xl transition flex items-center justify-center gap-2 shadow-xs cursor-pointer disabled:bg-slate-300 dark:disabled:bg-slate-700"
           >
             {saving ? (
               <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
@@ -1869,7 +1869,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
       )}
 
       {/* Sub Tabs Navigation */}
-      <div className="flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-2 rounded-2xl shadow-xs overflow-x-auto">
+      <div className="flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-2 rounded-2xl shadow-xs overflow-x-auto scrollbar-none touch-pan-x">
         <button
           onClick={() => setActiveSubTab('circulation')}
           className={`flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-bold transition whitespace-nowrap cursor-pointer ${
@@ -5522,19 +5522,22 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
 
       {/* BACKUP INSPECTOR MODAL */}
       {showBackupModal && backupDataPreview && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 dark:bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 animate-in fade-in">
-          <div className="bg-white dark:bg-slate-900 rounded-3xl max-w-4xl w-full max-h-[90dvh] shadow-2xl flex flex-col border border-slate-200 dark:border-slate-800 overflow-hidden">
+        <div className="fixed inset-0 z-50 bg-slate-900/60 dark:bg-slate-950/75 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-5 animate-in fade-in">
+          <div className="bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-3xl max-w-4xl w-full max-h-[92dvh] shadow-2xl flex flex-col border border-slate-200 dark:border-slate-800 overflow-hidden animate-in slide-in-from-bottom sm:slide-in-from-bottom-0 sm:zoom-in-95 duration-200">
+            <div className="sm:hidden flex justify-center pt-2.5 pb-1 bg-slate-50 dark:bg-slate-800/70 shrink-0">
+              <span className="w-10 h-1.5 rounded-full bg-slate-300 dark:bg-slate-600" />
+            </div>
             {/* Modal Header */}
-            <div className="p-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50 dark:bg-slate-800/70">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-2xl bg-emerald-600 text-white flex items-center justify-center shadow-xs">
+            <div className="px-4 py-3.5 sm:p-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50 dark:bg-slate-800/70 shrink-0">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-2xl bg-emerald-600 text-white flex items-center justify-center shadow-xs shrink-0">
                   <Database className="w-5 h-5" />
                 </div>
-                <div>
-                  <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-slate-100">
+                <div className="min-w-0">
+                  <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-slate-100 truncate">
                     فاحص ومعاين النسخة الاحتياطية الشاملة
                   </h3>
-                  <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                  <span className="text-[11px] text-slate-500 dark:text-slate-400 block truncate">
                     تاريخ التصدير: {new Date(backupDataPreview.export_date || Date.now()).toLocaleString('ar-SA')} • المصدر: {backupDataPreview.exported_by || 'مشرف المكتبة'}
                   </span>
                 </div>
@@ -5543,30 +5546,30 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
               <button
                 type="button"
                 onClick={() => setShowBackupModal(false)}
-                className="w-8 h-8 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-700 flex items-center justify-center transition cursor-pointer"
+                className="w-10 h-10 sm:w-8 sm:h-8 rounded-full sm:rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-700 flex items-center justify-center transition cursor-pointer shrink-0"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
             {/* Quick Stat Badges */}
-            <div className="bg-white dark:bg-slate-900 border-b border-slate-100 dark:border-slate-800 px-5 py-3 flex flex-wrap items-center gap-2">
-              <span className="text-xs font-bold bg-blue-50 dark:bg-blue-950/60 text-blue-800 dark:text-blue-300 border border-blue-200 dark:border-blue-800 px-3 py-1 rounded-xl">
+            <div className="bg-white dark:bg-slate-900 border-b border-slate-100 dark:border-slate-800 px-4 sm:px-5 py-2.5 sm:py-3 flex flex-nowrap sm:flex-wrap items-center gap-2 overflow-x-auto scrollbar-none touch-pan-x shrink-0">
+              <span className="text-xs font-bold bg-blue-50 dark:bg-blue-950/60 text-blue-800 dark:text-blue-300 border border-blue-200 dark:border-blue-800 px-3 py-1 rounded-xl shrink-0">
                 📖 سجلات الإعارة: <strong>{backupDataPreview.loans?.length || 0}</strong>
               </span>
-              <span className="text-xs font-bold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 px-3 py-1 rounded-xl">
+              <span className="text-xs font-bold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 px-3 py-1 rounded-xl shrink-0">
                 👥 حسابات المستعيرين: <strong>{backupDataPreview.patrons?.length || backupDataPreview.users?.length || 0}</strong>
               </span>
-              <span className="text-xs font-bold bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800 px-3 py-1 rounded-xl">
+              <span className="text-xs font-bold bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800 px-3 py-1 rounded-xl shrink-0">
                 📚 الكتب المشمولة: <strong>{backupDataPreview.books?.length || 0}</strong>
               </span>
-              <span className="text-xs font-bold bg-purple-50 dark:bg-purple-950/60 text-purple-800 dark:text-purple-300 border border-purple-200 dark:border-purple-800 px-3 py-1 rounded-xl">
+              <span className="text-xs font-bold bg-purple-50 dark:bg-purple-950/60 text-purple-800 dark:text-purple-300 border border-purple-200 dark:border-purple-800 px-3 py-1 rounded-xl shrink-0">
                 📨 الطلبات: <strong>{backupDataPreview.requests?.length || 0}</strong>
               </span>
             </div>
 
             {/* Sub-Tabs Selector inside Modal */}
-            <div className="bg-slate-50/80 dark:bg-slate-800/40 px-5 py-2.5 border-b border-slate-200 dark:border-slate-800 flex items-center gap-1.5 overflow-x-auto text-xs">
+            <div className="bg-slate-50/80 dark:bg-slate-800/40 px-4 sm:px-5 py-2.5 border-b border-slate-200 dark:border-slate-800 flex items-center gap-1.5 overflow-x-auto scrollbar-none touch-pan-x text-xs shrink-0">
               <button
                 type="button"
                 onClick={() => setBackupActiveFilter('loans')}
@@ -5783,13 +5786,13 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
             </div>
 
             {/* Modal Footer Actions */}
-            <div className="p-4 bg-slate-50 dark:bg-slate-800/70 border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <div className="p-4 bg-slate-50 dark:bg-slate-800/70 border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 shrink-0 safe-bottom">
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={handleDownloadBackup}
                   disabled={isExportingBackup}
-                  className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-4 py-2 rounded-xl transition flex items-center gap-1.5 shadow-xs cursor-pointer disabled:opacity-50"
+                  className="flex-1 sm:flex-initial justify-center bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-4 py-2.5 rounded-xl transition flex items-center gap-1.5 shadow-xs cursor-pointer disabled:opacity-50 min-h-[42px] sm:min-h-0"
                 >
                   <Download className="w-3.5 h-3.5" />
                   <span>تنزيل ملف JSON</span>
@@ -5798,7 +5801,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
                 <button
                   type="button"
                   onClick={handleCopyBackupToClipboard}
-                  className="bg-slate-800 dark:bg-slate-700 hover:bg-slate-900 dark:hover:bg-slate-600 text-white text-xs font-bold px-4 py-2 rounded-xl transition flex items-center gap-1.5 shadow-xs cursor-pointer"
+                  className="flex-1 sm:flex-initial justify-center bg-slate-800 dark:bg-slate-700 hover:bg-slate-900 dark:hover:bg-slate-600 text-white text-xs font-bold px-4 py-2.5 rounded-xl transition flex items-center gap-1.5 shadow-xs cursor-pointer min-h-[42px] sm:min-h-0"
                 >
                   {copiedBackupJson ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
                   <span>{copiedBackupJson ? 'تم النسخ للحافظة ✓' : 'نسخ للحافظة'}</span>
@@ -5808,7 +5811,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
               <button
                 type="button"
                 onClick={() => setShowBackupModal(false)}
-                className="text-xs font-bold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-white dark:hover:bg-slate-700 transition cursor-pointer"
+                className="text-xs font-bold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-white dark:hover:bg-slate-700 transition cursor-pointer min-h-[42px] sm:min-h-0"
               >
                 إغلاق المعاينة
               </button>
