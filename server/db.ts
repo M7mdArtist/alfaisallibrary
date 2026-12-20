@@ -225,12 +225,25 @@ export interface DBMagazineQuote {
   submitted_by_user_id?: number | null;
   submitted_by_role?: string;
   image_url?: string;
+  reviewed_by?: string;
+  reviewed_by_id?: number | null;
+  reviewed_by_role?: string;
+  reviewed_by_title?: string;
+  reviewed_at?: string;
+  rejection_reason?: string;
+  allow_resubmit?: boolean;
+  revision_count?: number;
+  last_resubmitted_at?: string;
+  deleted_by_student?: boolean;
+  deleted_by_student_at?: string;
   archived_by?: string;
   archived_by_id?: number | null;
   archived_by_role?: string;
   archived_at?: string;
   archive_reason?: string;
-  status: 'approved' | 'hidden';
+  archive_reason_preset?: string;
+  archive_note?: string;
+  status: 'pending_review' | 'approved' | 'rejected' | 'hidden';
   created_at: string;
   updated_at?: string;
 }
@@ -364,10 +377,23 @@ class DatabaseManager {
     magazines_quotes_enabled: 'true',
     magazines_quotes_manager_toggle_visible: 'true',
     magazines_quotes_require_auth: 'true',
-    magazines_quotes_view_roles: 'admin,manager',
+    magazines_quotes_view_roles: 'admin,manager,librarian',
     magazines_quotes_student_visibility: 'reading_group',
     magazines_quotes_allowed_user_ids: '[]',
     magazines_quotes_blocked_user_ids: '[]',
+    magazines_quotes_reviewer_user_id: '',
+    magazines_quotes_reviewer_title: 'مراجع الاقتباسات',
+    magazines_quotes_pending_view_mode: 'reviewer_and_admin',
+    magazines_quotes_pending_view_user_ids: '[]',
+    magazines_quotes_allow_manager_delete: 'false',
+    magazines_quotes_archive_reasons: JSON.stringify([
+      'خطأ لغوي أو إملائي',
+      'خارج موضوع المجلة',
+      'اقتباس مكرر',
+      'معلومات المصدر غير مكتملة',
+      'انتهت مدة العرض أو تم نشره',
+    ]),
+    magazines_quotes_archive_allow_note: 'true',
     magazines_quotes_pledge_enabled: 'true',
     magazines_quotes_pledge_text: 'أتعهد أن المعلومات المرفقة أعلاه صحيحة ودقيقة لغوياً',
     magazines_quotes_notice_text: 'علمًا أنه لن يُعتمد اقتباسك في مجلة الفيصل إذا كان غير دقيق لغوياً',
@@ -1011,12 +1037,25 @@ class DatabaseManager {
             submitted_by_user_id INT NULL,
             submitted_by_role VARCHAR(40) NULL,
             image_url VARCHAR(600) NULL,
+            reviewed_by VARCHAR(140) NULL,
+            reviewed_by_id INT NULL,
+            reviewed_by_role VARCHAR(40) NULL,
+            reviewed_by_title VARCHAR(120) NULL,
+            reviewed_at VARCHAR(64) NULL,
+            rejection_reason TEXT NULL,
+            allow_resubmit TINYINT(1) NOT NULL DEFAULT 0,
+            revision_count INT NOT NULL DEFAULT 0,
+            last_resubmitted_at VARCHAR(64) NULL,
+            deleted_by_student TINYINT(1) NOT NULL DEFAULT 0,
+            deleted_by_student_at VARCHAR(64) NULL,
             archived_by VARCHAR(140) NULL,
             archived_by_id INT NULL,
             archived_by_role VARCHAR(40) NULL,
             archived_at VARCHAR(64) NULL,
             archive_reason TEXT NULL,
-            status ENUM('approved', 'hidden') NOT NULL DEFAULT 'approved',
+            archive_reason_preset VARCHAR(220) NULL,
+            archive_note TEXT NULL,
+            status ENUM('pending_review', 'approved', 'rejected', 'hidden') NOT NULL DEFAULT 'pending_review',
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
             updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
             INDEX idx_mq_status (status),
@@ -1030,11 +1069,24 @@ class DatabaseManager {
           { col: 'class_grade', ddl: 'VARCHAR(10) NULL AFTER submitted_by_name' },
           { col: 'class_section', ddl: 'VARCHAR(10) NULL AFTER class_grade' },
           { col: 'image_url', ddl: 'VARCHAR(600) NULL AFTER submitted_by_role' },
-          { col: 'archived_by', ddl: 'VARCHAR(140) NULL AFTER image_url' },
+          { col: 'reviewed_by', ddl: 'VARCHAR(140) NULL AFTER image_url' },
+          { col: 'reviewed_by_id', ddl: 'INT NULL AFTER reviewed_by' },
+          { col: 'reviewed_by_role', ddl: 'VARCHAR(40) NULL AFTER reviewed_by_id' },
+          { col: 'reviewed_by_title', ddl: 'VARCHAR(120) NULL AFTER reviewed_by_role' },
+          { col: 'reviewed_at', ddl: 'VARCHAR(64) NULL AFTER reviewed_by_title' },
+          { col: 'rejection_reason', ddl: 'TEXT NULL AFTER reviewed_at' },
+          { col: 'allow_resubmit', ddl: 'TINYINT(1) NOT NULL DEFAULT 0 AFTER rejection_reason' },
+          { col: 'revision_count', ddl: 'INT NOT NULL DEFAULT 0 AFTER allow_resubmit' },
+          { col: 'last_resubmitted_at', ddl: 'VARCHAR(64) NULL AFTER revision_count' },
+          { col: 'deleted_by_student', ddl: 'TINYINT(1) NOT NULL DEFAULT 0 AFTER last_resubmitted_at' },
+          { col: 'deleted_by_student_at', ddl: 'VARCHAR(64) NULL AFTER deleted_by_student' },
+          { col: 'archived_by', ddl: 'VARCHAR(140) NULL AFTER deleted_by_student_at' },
           { col: 'archived_by_id', ddl: 'INT NULL AFTER archived_by' },
           { col: 'archived_by_role', ddl: 'VARCHAR(40) NULL AFTER archived_by_id' },
           { col: 'archived_at', ddl: 'VARCHAR(64) NULL AFTER archived_by_role' },
           { col: 'archive_reason', ddl: 'TEXT NULL AFTER archived_at' },
+          { col: 'archive_reason_preset', ddl: 'VARCHAR(220) NULL AFTER archive_reason' },
+          { col: 'archive_note', ddl: 'TEXT NULL AFTER archive_reason_preset' },
         ];
         for (const item of extraQuoteCols) {
           try {
@@ -1044,6 +1096,11 @@ class DatabaseManager {
             }
           } catch (_) {}
         }
+        try {
+          await this.pool.query(
+            `ALTER TABLE magazine_quotes MODIFY COLUMN status ENUM('pending_review', 'approved', 'rejected', 'hidden') NOT NULL DEFAULT 'pending_review'`
+          );
+        } catch (_) {}
       } catch (_) {}
     } catch (e) {
       console.error('[DB] Error verifying MySQL tables:', e);
@@ -4622,6 +4679,13 @@ class DatabaseManager {
       magazines_quotes_student_visibility: 'نطاق إظهار الاقتباسات للطلبة ومجموعة القراءة',
       magazines_quotes_allowed_user_ids: 'الحسابات المصرح لها برؤية الاقتباسات استثنائياً',
       magazines_quotes_blocked_user_ids: 'الحسابات المحجوبة عن رؤية الاقتباسات',
+      magazines_quotes_reviewer_user_id: 'المراجع المعيّن لاقتباسات مجلة الفيصل',
+      magazines_quotes_reviewer_title: 'اللقب المخصص لمراجع الاقتباسات',
+      magazines_quotes_pending_view_mode: 'سياسة رؤية الاقتباسات قيد المراجعة',
+      magazines_quotes_pending_view_user_ids: 'الحسابات المسموح لها برؤية الاقتباسات قيد المراجعة',
+      magazines_quotes_allow_manager_delete: 'السماح لمسؤول المكتبة بحذف الاقتباسات نهائياً',
+      magazines_quotes_archive_reasons: 'قائمة أسباب الأرشفة الجاهزة للاقتباسات',
+      magazines_quotes_archive_allow_note: 'السماح بإضافة ملاحظة أو سبب آخر عند أرشفة الاقتباس',
       magazines_quotes_pledge_enabled: 'تفعيل/إزالة تعهد تسجيل الاقتباس (مجلة الفيصل)',
       magazines_quotes_pledge_text: 'نص تعهد صحة ودقة الاقتباس (مجلة الفيصل)',
       magazines_quotes_notice_text: 'نص التنويه أسفل تعهد الاقتباس (مجلة الفيصل)',
@@ -5543,7 +5607,49 @@ class DatabaseManager {
   }
 
   // --- Al-Faisal Magazine Quotes (اقتباسات مجلة الفيصل) ---
+  private readonly defaultQuoteArchiveReasons: string[] = [
+    'خطأ لغوي أو إملائي',
+    'خارج موضوع المجلة',
+    'اقتباس مكرر',
+    'معلومات المصدر غير مكتملة',
+    'انتهت مدة العرض أو تم نشره',
+  ];
+
+  private parseArchiveReasonsList(raw: unknown): string[] {
+    if (Array.isArray(raw)) {
+      const cleaned = raw
+        .map((v) => String(v || '').trim().slice(0, 120))
+        .filter(Boolean);
+      return Array.from(new Set(cleaned));
+    }
+    if (typeof raw === 'string' && raw.trim()) {
+      try {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          const cleaned = parsed
+            .map((v) => String(v || '').trim().slice(0, 120))
+            .filter(Boolean);
+          if (cleaned.length > 0) return Array.from(new Set(cleaned));
+        }
+      } catch {
+        const lines = raw
+          .split(/\r?\n|,/)
+          .map((v) => v.trim().slice(0, 120))
+          .filter(Boolean);
+        if (lines.length > 0) return Array.from(new Set(lines));
+      }
+    }
+    return [...this.defaultQuoteArchiveReasons];
+  }
+
   private normalizeMagazineQuoteRow(row: any): DBMagazineQuote {
+    const rawStatus = String(row.status || 'approved').trim();
+    const status: DBMagazineQuote['status'] =
+      rawStatus === 'pending_review' ||
+      rawStatus === 'rejected' ||
+      rawStatus === 'hidden'
+        ? rawStatus
+        : 'approved';
     return {
       id: Number(row.id),
       quote_text: String(row.quote_text || ''),
@@ -5561,12 +5667,25 @@ class DatabaseManager {
       submitted_by_user_id: row.submitted_by_user_id ? Number(row.submitted_by_user_id) : null,
       submitted_by_role: row.submitted_by_role ? String(row.submitted_by_role) : undefined,
       image_url: row.image_url ? String(row.image_url) : undefined,
+      reviewed_by: row.reviewed_by ? String(row.reviewed_by) : undefined,
+      reviewed_by_id: row.reviewed_by_id ? Number(row.reviewed_by_id) : null,
+      reviewed_by_role: row.reviewed_by_role ? String(row.reviewed_by_role) : undefined,
+      reviewed_by_title: row.reviewed_by_title ? String(row.reviewed_by_title) : undefined,
+      reviewed_at: row.reviewed_at ? String(row.reviewed_at) : undefined,
+      rejection_reason: row.rejection_reason ? String(row.rejection_reason) : undefined,
+      allow_resubmit: Boolean(row.allow_resubmit),
+      revision_count: Number.isFinite(Number(row.revision_count)) ? Math.max(0, Number(row.revision_count)) : 0,
+      last_resubmitted_at: row.last_resubmitted_at ? String(row.last_resubmitted_at) : undefined,
+      deleted_by_student: Boolean(row.deleted_by_student),
+      deleted_by_student_at: row.deleted_by_student_at ? String(row.deleted_by_student_at) : undefined,
       archived_by: row.archived_by ? String(row.archived_by) : undefined,
       archived_by_id: row.archived_by_id ? Number(row.archived_by_id) : null,
       archived_by_role: row.archived_by_role ? String(row.archived_by_role) : undefined,
       archived_at: row.archived_at ? String(row.archived_at) : undefined,
       archive_reason: row.archive_reason ? String(row.archive_reason) : undefined,
-      status: row.status === 'hidden' ? 'hidden' : 'approved',
+      archive_reason_preset: row.archive_reason_preset ? String(row.archive_reason_preset) : undefined,
+      archive_note: row.archive_note ? String(row.archive_note) : undefined,
+      status,
       created_at:
         row.created_at instanceof Date
           ? row.created_at.toISOString()
@@ -5613,6 +5732,60 @@ class DatabaseManager {
     return { pledgeEnabled, pledgeText, noticeText, noticeVisible };
   }
 
+  async getMagazineQuotesWorkflowConfig(): Promise<{
+    reviewerUserId: number | null;
+    reviewerName: string;
+    reviewerRole: string;
+    reviewerTitle: string;
+    pendingViewMode: 'reviewer_and_admin' | 'managers_and_reviewer' | 'custom';
+    pendingViewUserIds: number[];
+    allowManagerDelete: boolean;
+    archiveReasons: string[];
+    archiveAllowNote: boolean;
+  }> {
+    const settings = await this.getSettings();
+    const rawReviewerId = Number(settings.magazines_quotes_reviewer_user_id || 0);
+    let reviewerUserId: number | null =
+      Number.isInteger(rawReviewerId) && rawReviewerId > 0 ? rawReviewerId : null;
+    let reviewerName = '';
+    let reviewerRole = '';
+    if (reviewerUserId) {
+      const reviewerUser = await this.getUserById(reviewerUserId);
+      if (reviewerUser && reviewerUser.status !== 'suspended' && (reviewerUser.role === 'manager' || reviewerUser.role === 'librarian')) {
+        reviewerName = reviewerUser.full_name || reviewerUser.username;
+        reviewerRole = reviewerUser.role;
+      } else {
+        reviewerUserId = null;
+      }
+    }
+
+    const reviewerTitle =
+      String(settings.magazines_quotes_reviewer_title ?? '').trim().slice(0, 120) || 'مراجع الاقتباسات';
+
+    const rawMode = String(settings.magazines_quotes_pending_view_mode ?? 'reviewer_and_admin').trim();
+    const pendingViewMode: 'reviewer_and_admin' | 'managers_and_reviewer' | 'custom' =
+      rawMode === 'managers_and_reviewer' || rawMode === 'custom'
+        ? rawMode
+        : 'reviewer_and_admin';
+
+    const pendingViewUserIds = this.parseNumericIdList(settings.magazines_quotes_pending_view_user_ids);
+    const allowManagerDelete = String(settings.magazines_quotes_allow_manager_delete ?? 'false') === 'true';
+    const archiveReasons = this.parseArchiveReasonsList(settings.magazines_quotes_archive_reasons);
+    const archiveAllowNote = String(settings.magazines_quotes_archive_allow_note ?? 'true') !== 'false';
+
+    return {
+      reviewerUserId,
+      reviewerName,
+      reviewerRole,
+      reviewerTitle,
+      pendingViewMode,
+      pendingViewUserIds,
+      allowManagerDelete,
+      archiveReasons,
+      archiveAllowNote,
+    };
+  }
+
   private parseNumericIdList(raw: unknown): number[] {
     if (Array.isArray(raw)) {
       return Array.from(new Set(raw.map((v) => Number(v)).filter((n) => Number.isInteger(n) && n > 0)));
@@ -5648,7 +5821,7 @@ class DatabaseManager {
     blockedUserIds: number[];
   }> {
     const settings = await this.getSettings();
-    const rawRoles = String(settings.magazines_quotes_view_roles ?? settings.magazines_upload_roles ?? 'admin,manager');
+    const rawRoles = String(settings.magazines_quotes_view_roles ?? 'admin,manager,librarian');
     const parsedRoles = rawRoles
       .split(',')
       .map((r) => r.trim())
@@ -5669,11 +5842,56 @@ class DatabaseManager {
     };
   }
 
+  async canUserReviewQuotes(user: DBUser | null | undefined): Promise<boolean> {
+    if (!user || user.status === 'suspended' || user.is_search_only || user.role === 'search_only') return false;
+    if (user.role === 'admin') return true;
+    if (user.role !== 'manager' && user.role !== 'librarian') return false;
+    const wf = await this.getMagazineQuotesWorkflowConfig();
+    if (wf.reviewerUserId) {
+      return Number(user.id) === Number(wf.reviewerUserId);
+    }
+    return user.role === 'manager';
+  }
+
+  async canUserViewPendingQuotes(user: DBUser | null | undefined): Promise<boolean> {
+    if (!user || user.status === 'suspended' || user.is_search_only || user.role === 'search_only') return false;
+    if (user.role === 'admin') return true;
+    const wf = await this.getMagazineQuotesWorkflowConfig();
+    if (wf.reviewerUserId && Number(user.id) === Number(wf.reviewerUserId)) {
+      return true;
+    }
+    if (!wf.reviewerUserId && user.role === 'manager') {
+      return true;
+    }
+    if (wf.pendingViewMode === 'managers_and_reviewer' && user.role === 'manager') {
+      return true;
+    }
+    if (wf.pendingViewMode === 'custom' && wf.pendingViewUserIds.includes(user.id)) {
+      return true;
+    }
+    return false;
+  }
+
+  async canUserDeleteQuotes(user: DBUser | null | undefined): Promise<boolean> {
+    if (!user || user.status === 'suspended' || user.is_search_only || user.role === 'search_only') return false;
+    if (user.role === 'admin') return true;
+    if (user.role === 'manager') {
+      const wf = await this.getMagazineQuotesWorkflowConfig();
+      return Boolean(wf.allowManagerDelete);
+    }
+    return false;
+  }
+
   async canUserAccessQuotesTab(user: DBUser | null | undefined): Promise<boolean> {
     if (!user || user.status === 'suspended' || user.is_search_only || user.role === 'search_only') return false;
     if (user.role === 'admin') return true;
     if (user.role !== 'manager' && user.role !== 'librarian') return false;
-    const policy = await this.getMagazineQuotesVisibilityPolicy();
+    const [policy, wf] = await Promise.all([
+      this.getMagazineQuotesVisibilityPolicy(),
+      this.getMagazineQuotesWorkflowConfig(),
+    ]);
+    if (wf.reviewerUserId && Number(user.id) === Number(wf.reviewerUserId)) return true;
+    if (wf.pendingViewMode === 'custom' && wf.pendingViewUserIds.includes(user.id)) return true;
     if (policy.blockedUserIds.includes(user.id)) return false;
     if (policy.allowedUserIds.includes(user.id)) return true;
     return policy.staffRoles.includes(user.role);
@@ -5693,20 +5911,34 @@ class DatabaseManager {
     return false;
   }
 
-  async getMagazineQuotes(options?: { includeHidden?: boolean }): Promise<DBMagazineQuote[]> {
+  async getMagazineQuotes(options?: {
+    includeHidden?: boolean;
+    includePending?: boolean;
+    includeRejected?: boolean;
+  }): Promise<DBMagazineQuote[]> {
     await this.init();
     const includeHidden = Boolean(options?.includeHidden);
+    const includePending = Boolean(options?.includePending);
+    const includeRejected = Boolean(options?.includeRejected);
+
+    const allowedStatuses = ['approved'];
+    if (includeHidden) allowedStatuses.push('hidden');
+    if (includePending) allowedStatuses.push('pending_review');
+    if (includeRejected) allowedStatuses.push('rejected');
+
     if (this.dbType === 'mysql' && this.pool) {
-      const sql = includeHidden
-        ? 'SELECT * FROM magazine_quotes ORDER BY created_at DESC, id DESC'
-        : "SELECT * FROM magazine_quotes WHERE status = 'approved' ORDER BY created_at DESC, id DESC";
-      const [rows] = await this.pool.query<any[]>(sql);
+      const placeholders = allowedStatuses.map(() => '?').join(', ');
+      const [rows] = await this.pool.query<any[]>(
+        `SELECT * FROM magazine_quotes WHERE status IN (${placeholders}) ORDER BY created_at DESC, id DESC`,
+        allowedStatuses
+      );
       return (rows || []).map((r) => this.normalizeMagazineQuoteRow(r));
     }
     this.reloadLocalStore();
+    const statusSet = new Set(allowedStatuses);
     const list = this.localMagazineQuotes
       .map((q) => this.normalizeMagazineQuoteRow(q))
-      .filter((q) => includeHidden || q.status === 'approved');
+      .filter((q) => statusSet.has(q.status));
     return list.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime() || b.id - a.id);
   }
 
@@ -5715,7 +5947,7 @@ class DatabaseManager {
     if (!Number.isInteger(userId) || userId <= 0) return [];
     if (this.dbType === 'mysql' && this.pool) {
       const [rows] = await this.pool.query<any[]>(
-        'SELECT * FROM magazine_quotes WHERE submitted_by_user_id = ? ORDER BY created_at DESC, id DESC',
+        'SELECT * FROM magazine_quotes WHERE submitted_by_user_id = ? AND (deleted_by_student IS NULL OR deleted_by_student = 0) ORDER BY created_at DESC, id DESC',
         [userId]
       );
       return (rows || []).map((r) => this.normalizeMagazineQuoteRow(r));
@@ -5723,7 +5955,7 @@ class DatabaseManager {
     this.reloadLocalStore();
     const list = this.localMagazineQuotes
       .map((q) => this.normalizeMagazineQuoteRow(q))
-      .filter((q) => Number(q.submitted_by_user_id) === userId);
+      .filter((q) => Number(q.submitted_by_user_id) === userId && !q.deleted_by_student);
     return list.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime() || b.id - a.id);
   }
 
@@ -5766,8 +5998,8 @@ class DatabaseManager {
 
     if (this.dbType === 'mysql' && this.pool) {
       const [res]: any = await this.pool.query(
-        `INSERT INTO magazine_quotes (quote_text, book_title, quote_source, quote_category, magazine_id, issue_number, issue_title, page_number, submitted_by_name, class_grade, class_section, submitted_by_grade, submitted_by_user_id, submitted_by_role, image_url, status)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'approved')`,
+        `INSERT INTO magazine_quotes (quote_text, book_title, quote_source, quote_category, magazine_id, issue_number, issue_title, page_number, submitted_by_name, class_grade, class_section, submitted_by_grade, submitted_by_user_id, submitted_by_role, image_url, allow_resubmit, revision_count, deleted_by_student, status)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, 0, 'pending_review')`,
         [
           data.quote_text,
           data.book_title,
@@ -5794,7 +6026,10 @@ class DatabaseManager {
           ...data,
           image_url: cleanImageUrl || undefined,
           submitted_by_grade: composedGrade,
-          status: 'approved',
+          allow_resubmit: false,
+          revision_count: 0,
+          deleted_by_student: false,
+          status: 'pending_review',
           created_at: nowIso,
         });
     } else {
@@ -5816,7 +6051,10 @@ class DatabaseManager {
         submitted_by_user_id: data.submitted_by_user_id || null,
         submitted_by_role: data.submitted_by_role,
         image_url: cleanImageUrl || undefined,
-        status: 'approved',
+        allow_resubmit: false,
+        revision_count: 0,
+        deleted_by_student: false,
+        status: 'pending_review',
         created_at: nowIso,
         updated_at: nowIso,
       };
@@ -5838,9 +6076,10 @@ class DatabaseManager {
       target_id: created.id,
       target_title: created.book_title || 'اقتباس لمجلة الفيصل',
       details: {
-        summary: `تم تسجيل اقتباس جديد لمجلة الفيصل بواسطة (${data.submitted_by_name} — ${composedGrade}) من كتاب "${data.book_title}" صفحة ${data.page_number} [التصنيف: ${data.quote_category}]${cleanImageUrl ? ' (مع صورة مرفقة)' : ''}: "${created.quote_text.slice(0, 120)}${created.quote_text.length > 120 ? '...' : ''}"`,
+        summary: `تم إرسال اقتباس جديد (قيد المراجعة) لمجلة الفيصل بواسطة (${data.submitted_by_name} — ${composedGrade}) من كتاب "${data.book_title}" صفحة ${data.page_number} [التصنيف: ${data.quote_category}]${cleanImageUrl ? ' (مع صورة مرفقة)' : ''}: "${created.quote_text.slice(0, 120)}${created.quote_text.length > 120 ? '...' : ''}"`,
         extra: {
           quote_id: created.id,
+          status: 'pending_review',
           submitted_by_name: data.submitted_by_name,
           book_title: data.book_title,
           quote_category: data.quote_category,
@@ -5857,47 +6096,151 @@ class DatabaseManager {
 
   async updateMagazineQuoteStatus(
     id: number,
-    status: 'approved' | 'hidden',
-    callerInfo?: { id?: number; name?: string; role?: any; archive_reason?: string }
+    status: 'approved' | 'rejected' | 'hidden',
+    callerInfo?: {
+      id?: number;
+      name?: string;
+      role?: any;
+      reviewer_title?: string;
+      rejection_reason?: string;
+      allow_resubmit?: boolean;
+      archive_reason?: string;
+      archive_reason_preset?: string;
+      archive_note?: string;
+    }
   ): Promise<DBMagazineQuote | null> {
     await this.init();
     const existing = await this.getMagazineQuoteById(id);
     if (!existing) return null;
 
+    const wf = await this.getMagazineQuotesWorkflowConfig();
     const nowIso = new Date().toISOString();
     const actorName = callerInfo?.name || 'مسؤول المكتبة';
     const actorRole = callerInfo?.role || 'manager';
-    const cleanReason = status === 'hidden' ? String(callerInfo?.archive_reason || '').trim().slice(0, 400) : '';
+    const actorTitle =
+      callerInfo?.reviewer_title?.trim() ||
+      (callerInfo?.id && wf.reviewerUserId && Number(callerInfo.id) === Number(wf.reviewerUserId)
+        ? wf.reviewerTitle
+        : actorRole === 'admin'
+        ? 'المشرف العام'
+        : actorRole === 'manager'
+        ? 'مسؤول المكتبة'
+        : 'أمين المكتبة');
+
+    const cleanRejectionReason =
+      status === 'rejected' ? String(callerInfo?.rejection_reason || '').trim().slice(0, 500) : '';
+    const allowResubmit = status === 'rejected' ? Boolean(callerInfo?.allow_resubmit) : false;
+
+    const cleanPreset =
+      status === 'hidden' ? String(callerInfo?.archive_reason_preset || '').trim().slice(0, 220) : '';
+    const cleanNote =
+      status === 'hidden' ? String(callerInfo?.archive_note || '').trim().slice(0, 400) : '';
+    const composedArchiveReason =
+      status === 'hidden'
+        ? [cleanPreset, cleanNote].filter(Boolean).join(' — ') ||
+          String(callerInfo?.archive_reason || '').trim().slice(0, 400)
+        : '';
 
     if (this.dbType === 'mysql' && this.pool) {
       if (status === 'hidden') {
         await this.pool.query(
           `UPDATE magazine_quotes
-           SET status = 'hidden', archived_by = ?, archived_by_id = ?, archived_by_role = ?, archived_at = ?, archive_reason = ?
+           SET status = 'hidden',
+               archived_by = ?, archived_by_id = ?, archived_by_role = ?, archived_at = ?,
+               archive_reason = ?, archive_reason_preset = ?, archive_note = ?
            WHERE id = ?`,
-          [actorName, callerInfo?.id || null, actorRole, nowIso, cleanReason || null, id]
+          [
+            actorName,
+            callerInfo?.id || null,
+            actorRole,
+            nowIso,
+            composedArchiveReason || null,
+            cleanPreset || null,
+            cleanNote || null,
+            id,
+          ]
+        );
+      } else if (status === 'rejected') {
+        await this.pool.query(
+          `UPDATE magazine_quotes
+           SET status = 'rejected',
+               reviewed_by = ?, reviewed_by_id = ?, reviewed_by_role = ?, reviewed_by_title = ?, reviewed_at = ?,
+               rejection_reason = ?, allow_resubmit = ?
+           WHERE id = ?`,
+          [
+            actorName,
+            callerInfo?.id || null,
+            actorRole,
+            actorTitle,
+            nowIso,
+            cleanRejectionReason || null,
+            allowResubmit ? 1 : 0,
+            id,
+          ]
         );
       } else {
         await this.pool.query(
           `UPDATE magazine_quotes
-           SET status = 'approved', archived_by = NULL, archived_by_id = NULL, archived_by_role = NULL, archived_at = NULL, archive_reason = NULL
+           SET status = 'approved',
+               reviewed_by = ?, reviewed_by_id = ?, reviewed_by_role = ?, reviewed_by_title = ?, reviewed_at = ?,
+               rejection_reason = NULL, allow_resubmit = 0,
+               archived_by = NULL, archived_by_id = NULL, archived_by_role = NULL, archived_at = NULL,
+               archive_reason = NULL, archive_reason_preset = NULL, archive_note = NULL
            WHERE id = ?`,
-          [id]
+          [actorName, callerInfo?.id || null, actorRole, actorTitle, nowIso, id]
         );
       }
     } else {
       const idx = this.localMagazineQuotes.findIndex((q) => q.id === id);
       if (idx === -1) return null;
-      this.localMagazineQuotes[idx] = {
-        ...this.localMagazineQuotes[idx],
-        status,
-        archived_by: status === 'hidden' ? actorName : undefined,
-        archived_by_id: status === 'hidden' ? (callerInfo?.id || null) : null,
-        archived_by_role: status === 'hidden' ? actorRole : undefined,
-        archived_at: status === 'hidden' ? nowIso : undefined,
-        archive_reason: status === 'hidden' ? (cleanReason || undefined) : undefined,
-        updated_at: nowIso,
-      };
+      const cur = this.localMagazineQuotes[idx];
+      if (status === 'hidden') {
+        this.localMagazineQuotes[idx] = {
+          ...cur,
+          status: 'hidden',
+          archived_by: actorName,
+          archived_by_id: callerInfo?.id || null,
+          archived_by_role: actorRole,
+          archived_at: nowIso,
+          archive_reason: composedArchiveReason || undefined,
+          archive_reason_preset: cleanPreset || undefined,
+          archive_note: cleanNote || undefined,
+          updated_at: nowIso,
+        };
+      } else if (status === 'rejected') {
+        this.localMagazineQuotes[idx] = {
+          ...cur,
+          status: 'rejected',
+          reviewed_by: actorName,
+          reviewed_by_id: callerInfo?.id || null,
+          reviewed_by_role: actorRole,
+          reviewed_by_title: actorTitle,
+          reviewed_at: nowIso,
+          rejection_reason: cleanRejectionReason || undefined,
+          allow_resubmit: allowResubmit,
+          updated_at: nowIso,
+        };
+      } else {
+        this.localMagazineQuotes[idx] = {
+          ...cur,
+          status: 'approved',
+          reviewed_by: actorName,
+          reviewed_by_id: callerInfo?.id || null,
+          reviewed_by_role: actorRole,
+          reviewed_by_title: actorTitle,
+          reviewed_at: nowIso,
+          rejection_reason: undefined,
+          allow_resubmit: false,
+          archived_by: undefined,
+          archived_by_id: null,
+          archived_by_role: undefined,
+          archived_at: undefined,
+          archive_reason: undefined,
+          archive_reason_preset: undefined,
+          archive_note: undefined,
+          updated_at: nowIso,
+        };
+      }
       this.saveLocalStore();
     }
 
@@ -5905,15 +6248,17 @@ class DatabaseManager {
       (await this.getMagazineQuoteById(id)) || {
         ...existing,
         status,
-        archived_by: status === 'hidden' ? actorName : undefined,
-        archived_by_id: status === 'hidden' ? (callerInfo?.id || null) : null,
-        archived_by_role: status === 'hidden' ? actorRole : undefined,
-        archived_at: status === 'hidden' ? nowIso : undefined,
-        archive_reason: status === 'hidden' ? (cleanReason || undefined) : undefined,
         updated_at: nowIso,
       };
     if (callerInfo) {
       const bookLabel = existing.book_title || existing.quote_source || 'غير محدد';
+      const summary =
+        status === 'hidden'
+          ? `تمت أرشفة اقتباس مجلة الفيصل (#${id}) المرسل من "${existing.submitted_by_name}" (كتاب: "${bookLabel}") بواسطة (${actorName})${composedArchiveReason ? ` — سبب الأرشفة: ${composedArchiveReason}` : ''}.`
+          : status === 'rejected'
+          ? `تم رفض اقتباس مجلة الفيصل (#${id}) المرسل من "${existing.submitted_by_name}" بواسطة (${actorName} — ${actorTitle})${cleanRejectionReason ? ` — السبب: ${cleanRejectionReason}` : ''} [${allowResubmit ? 'متاح للتعديل' : 'غير متاح للتعديل'}].`
+          : `تم اعتماد ونشر اقتباس مجلة الفيصل (#${id}) المرسل من "${existing.submitted_by_name}" (كتاب: "${bookLabel}") بواسطة (${actorName} — ${actorTitle}).`;
+
       this.addLog({
         action_type: 'magazine_quote_updated',
         actor_id: callerInfo.id,
@@ -5924,26 +6269,183 @@ class DatabaseManager {
         target_title: existing.book_title || existing.issue_title || 'اقتباس مجلة الفيصل',
         details: {
           book_title: bookLabel,
-          summary:
-            status === 'hidden'
-              ? `تمت أرشفة اقتباس مجلة الفيصل (#${id}) المرسل من "${existing.submitted_by_name}" (كتاب: "${bookLabel}"، صفحة: ${existing.page_number || '—'}) بواسطة (${actorName})${cleanReason ? ` — سبب الأرشفة: ${cleanReason}` : ''}.`
-              : `تم إعادة اعتماد ونشر اقتباس مجلة الفيصل (#${id}) المرسل من "${existing.submitted_by_name}" (كتاب: "${bookLabel}") بواسطة (${actorName}).`,
+          rejection_reason: cleanRejectionReason || undefined,
+          summary,
           extra: {
             quote_id: id,
             status,
+            reviewed_by_title: actorTitle,
+            allow_resubmit: allowResubmit,
             submitted_by_name: existing.submitted_by_name,
             book_title: bookLabel,
-            quote_category: existing.quote_category,
-            page_number: existing.page_number,
-            archived_by: status === 'hidden' ? actorName : existing.archived_by,
-            archived_at: status === 'hidden' ? nowIso : existing.archived_at,
-            archive_reason: cleanReason || undefined,
-            has_image: Boolean(existing.image_url),
+            archive_reason_preset: cleanPreset || undefined,
+            archive_note: cleanNote || undefined,
+            archive_reason: composedArchiveReason || undefined,
           },
         },
       }).catch(() => {});
     }
     return updated;
+  }
+
+  async resubmitRejectedMagazineQuote(
+    id: number,
+    userId: number,
+    data: {
+      quote_text: string;
+      book_title: string;
+      page_number: string;
+      quote_category: string;
+      class_grade: string;
+      class_section: string;
+      submitted_by_name?: string;
+    }
+  ): Promise<{ success: boolean; status?: number; error?: string; quote?: DBMagazineQuote }> {
+    await this.init();
+    const existing = await this.getMagazineQuoteById(id);
+    if (!existing) {
+      return { success: false, status: 404, error: 'لم يتم العثور على الاقتباس المطلوب.' };
+    }
+    if (Number(existing.submitted_by_user_id) !== Number(userId)) {
+      return { success: false, status: 403, error: 'غير مصرح: لا يمكنك تعديل اقتباس مستخدم آخر.' };
+    }
+    if (existing.status !== 'rejected') {
+      return { success: false, status: 400, error: 'يمكن تعديل وإعادة إرسال الاقتباسات المرفوضة فقط.' };
+    }
+    if (!existing.allow_resubmit) {
+      return { success: false, status: 403, error: 'عذراً، هذا الاقتباس غير متاح للتعديل بقرار المراجع.' };
+    }
+
+    const nowIso = new Date().toISOString();
+    const nextRevision = (existing.revision_count || 0) + 1;
+    const composedGrade = `الفصل ${data.class_grade} - شعبة ${data.class_section}`;
+    const cleanName = data.submitted_by_name?.trim() || existing.submitted_by_name;
+
+    if (this.dbType === 'mysql' && this.pool) {
+      await this.pool.query(
+        `UPDATE magazine_quotes
+         SET quote_text = ?, book_title = ?, quote_source = ?, page_number = ?, quote_category = ?,
+             class_grade = ?, class_section = ?, submitted_by_grade = ?, submitted_by_name = ?,
+             status = 'pending_review', revision_count = ?, last_resubmitted_at = ?,
+             allow_resubmit = 0, deleted_by_student = 0, deleted_by_student_at = NULL
+         WHERE id = ? AND submitted_by_user_id = ?`,
+        [
+          data.quote_text,
+          data.book_title,
+          data.book_title,
+          data.page_number,
+          data.quote_category,
+          data.class_grade,
+          data.class_section,
+          composedGrade,
+          cleanName,
+          nextRevision,
+          nowIso,
+          id,
+          userId,
+        ]
+      );
+    } else {
+      const idx = this.localMagazineQuotes.findIndex((q) => q.id === id);
+      if (idx === -1) return { success: false, status: 404, error: 'لم يتم العثور على الاقتباس.' };
+      this.localMagazineQuotes[idx] = {
+        ...this.localMagazineQuotes[idx],
+        quote_text: data.quote_text,
+        book_title: data.book_title,
+        quote_source: data.book_title,
+        page_number: data.page_number,
+        quote_category: data.quote_category,
+        class_grade: data.class_grade,
+        class_section: data.class_section,
+        submitted_by_grade: composedGrade,
+        submitted_by_name: cleanName,
+        status: 'pending_review',
+        revision_count: nextRevision,
+        last_resubmitted_at: nowIso,
+        allow_resubmit: false,
+        deleted_by_student: false,
+        deleted_by_student_at: undefined,
+        updated_at: nowIso,
+      };
+      this.saveLocalStore();
+    }
+
+    const updated = await this.getMagazineQuoteById(id);
+    this.addLog({
+      action_type: 'magazine_quote_updated',
+      actor_id: userId,
+      actor_name: cleanName,
+      actor_role: (existing.submitted_by_role as DBLog['actor_role']) || 'student',
+      target_type: 'magazine',
+      target_id: id,
+      target_title: data.book_title,
+      details: {
+        book_title: data.book_title,
+        summary: `قام الطالب (${cleanName}) بتعديل وإعادة إرسال الاقتباس المرفوض (#${id}) للمراجعة مجدداً (عدد مرات التعديل: ${nextRevision}).`,
+        extra: {
+          quote_id: id,
+          status: 'pending_review',
+          revision_count: nextRevision,
+          resubmitted: true,
+        },
+      },
+    }).catch(() => {});
+
+    return { success: true, quote: updated || undefined };
+  }
+
+  async softDeleteRejectedQuoteByStudent(
+    id: number,
+    userId: number
+  ): Promise<{ success: boolean; status?: number; error?: string }> {
+    await this.init();
+    const existing = await this.getMagazineQuoteById(id);
+    if (!existing) {
+      return { success: false, status: 404, error: 'لم يتم العثور على الاقتباس المطلوب.' };
+    }
+    if (Number(existing.submitted_by_user_id) !== Number(userId)) {
+      return { success: false, status: 403, error: 'غير مصرح: لا يمكنك حذف اقتباس مستخدم آخر.' };
+    }
+    if (existing.status !== 'rejected') {
+      return { success: false, status: 400, error: 'يمكن للطالب حذف الاقتباسات المرفوضة فقط.' };
+    }
+
+    const nowIso = new Date().toISOString();
+    if (this.dbType === 'mysql' && this.pool) {
+      await this.pool.query(
+        'UPDATE magazine_quotes SET deleted_by_student = 1, deleted_by_student_at = ? WHERE id = ? AND submitted_by_user_id = ?',
+        [nowIso, id, userId]
+      );
+    } else {
+      const idx = this.localMagazineQuotes.findIndex((q) => q.id === id);
+      if (idx === -1) return { success: false, status: 404, error: 'لم يتم العثور على الاقتباس.' };
+      this.localMagazineQuotes[idx] = {
+        ...this.localMagazineQuotes[idx],
+        deleted_by_student: true,
+        deleted_by_student_at: nowIso,
+        updated_at: nowIso,
+      };
+      this.saveLocalStore();
+    }
+
+    this.addLog({
+      action_type: 'magazine_quote_updated',
+      actor_id: userId,
+      actor_name: existing.submitted_by_name,
+      actor_role: (existing.submitted_by_role as DBLog['actor_role']) || 'student',
+      target_type: 'magazine',
+      target_id: id,
+      target_title: existing.book_title || 'اقتباس مرفوض',
+      details: {
+        summary: `حذف الطالب (${existing.submitted_by_name}) الاقتباس المرفوض (#${id}) من حسابه (تم الاحتفاظ به في سجل الاقتباسات المرفوضة لدى الإدارة).`,
+        extra: {
+          quote_id: id,
+          deleted_by_student: true,
+        },
+      },
+    }).catch(() => {});
+
+    return { success: true };
   }
 
   async deleteMagazineQuote(
@@ -5970,9 +6472,9 @@ class DatabaseManager {
         actor_role: callerInfo.role || 'manager',
         target_type: 'magazine',
         target_id: existing.id,
-        target_title: existing.issue_title || 'اقتباس مجلة الفيصل',
+        target_title: existing.issue_title || existing.book_title || 'اقتباس مجلة الفيصل',
         details: {
-          summary: `تم حذف اقتباس مجلة الفيصل (#${existing.id}) المرسل من "${existing.submitted_by_name}" بواسطة (${actorName}).`,
+          summary: `تم حذف اقتباس مجلة الفيصل (#${existing.id}) نهائياً المرسل من "${existing.submitted_by_name}" بواسطة (${actorName}).`,
           extra: {
             quote_id: existing.id,
             submitted_by_name: existing.submitted_by_name,

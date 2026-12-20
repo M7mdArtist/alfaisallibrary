@@ -49,7 +49,10 @@ import {
   Archive,
   Image as ImageIcon,
   Maximize2,
-  Calendar
+  Calendar,
+  Trash2,
+  Edit3,
+  RotateCcw
 } from 'lucide-react';
 import { getUserRoleLabel, isStudentAccount } from '../utils/userRoles';
 import { isSafeQuoteImageUrl } from '../utils/quoteImage';
@@ -153,6 +156,108 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
   >('requests');
   const [quotesFeedSearch, setQuotesFeedSearch] = useState('');
   const [quoteImageLightboxUrl, setQuoteImageLightboxUrl] = useState<string | null>(null);
+  const [quoteActionNotice, setQuoteActionNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [confirmDeleteStudentQuoteId, setConfirmDeleteStudentQuoteId] = useState<number | null>(null);
+  const [deletingStudentQuoteId, setDeletingStudentQuoteId] = useState<number | null>(null);
+  const [editingQuote, setEditingQuote] = useState<MagazineQuote | null>(null);
+  const [editQuoteText, setEditQuoteText] = useState('');
+  const [editBookTitle, setEditBookTitle] = useState('');
+  const [editPageNumber, setEditPageNumber] = useState('');
+  const [editQuoteCategory, setEditQuoteCategory] = useState('');
+  const [editClassGrade, setEditClassGrade] = useState('');
+  const [editClassSection, setEditClassSection] = useState('');
+  const [editSubmittedByName, setEditSubmittedByName] = useState('');
+  const [editQuoteError, setEditQuoteError] = useState<string | null>(null);
+  const [savingEditQuote, setSavingEditQuote] = useState(false);
+
+  const openEditQuoteModal = (quote: MagazineQuote) => {
+    setEditingQuote(quote);
+    setEditQuoteText(quote.quote_text || '');
+    setEditBookTitle(quote.book_title || quote.quote_source || '');
+    setEditPageNumber(quote.page_number || '');
+    setEditQuoteCategory(quote.quote_category || '');
+    setEditClassGrade(quote.class_grade || '');
+    setEditClassSection(quote.class_section || '');
+    setEditSubmittedByName(quote.submitted_by_name || currentUser?.full_name || '');
+    setEditQuoteError(null);
+  };
+
+  const handleStudentResubmitQuote = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingQuote) return;
+    setEditQuoteError(null);
+    if (editQuoteText.trim().length < 5) {
+      setEditQuoteError('يرجى كتابة نص الاقتباس (5 أحرف على الأقل).');
+      return;
+    }
+    if (editBookTitle.trim().length < 2) {
+      setEditQuoteError('يرجى إدخال اسم الكتاب أو المصدر.');
+      return;
+    }
+    setSavingEditQuote(true);
+    try {
+      const res = await fetch(`/api/magazines/quotes/${editingQuote.id}/resubmit`, {
+        method: 'PUT',
+        headers: {
+          ...getStoredAuthHeaders(),
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          quote_text: editQuoteText.trim(),
+          book_title: editBookTitle.trim(),
+          page_number: editPageNumber.trim(),
+          quote_category: editQuoteCategory.trim(),
+          class_grade: editClassGrade.trim(),
+          class_section: editClassSection.trim(),
+          submitted_by_name: editSubmittedByName.trim(),
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data?.error || 'تعذر إعادة إرسال الاقتباس.');
+      }
+      setEditingQuote(null);
+      setQuoteActionNotice({
+        type: 'success',
+        text: data?.message || 'تم تعديل الاقتباس وإعادة إرساله للمراجعة بنجاح.',
+      });
+      onRefreshStudentData();
+    } catch (err: any) {
+      setEditQuoteError(err?.message || 'حدث خطأ أثناء إعادة إرسال الاقتباس.');
+    } finally {
+      setSavingEditQuote(false);
+    }
+  };
+
+  const handleStudentDeleteRejectedQuote = async (quoteId: number) => {
+    setDeletingStudentQuoteId(quoteId);
+    setQuoteActionNotice(null);
+    try {
+      const res = await fetch(`/api/magazines/quotes/${quoteId}/student`, {
+        method: 'DELETE',
+        headers: {
+          ...getStoredAuthHeaders(),
+        },
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data?.error || 'تعذر حذف الاقتباس من حسابك.');
+      }
+      setConfirmDeleteStudentQuoteId(null);
+      setQuoteActionNotice({
+        type: 'success',
+        text: data?.message || 'تم حذف الاقتباس من حسابك وحفظه في سجل الإدارة.',
+      });
+      onRefreshStudentData();
+    } catch (err: any) {
+      setQuoteActionNotice({
+        type: 'error',
+        text: err?.message || 'حدث خطأ أثناء حذف الاقتباس.',
+      });
+    } finally {
+      setDeletingStudentQuoteId(null);
+    }
+  };
   const [selectedBookModal, setSelectedBookModal] = useState<Book | null>(null);
   const [showInlineAvatarEditor, setShowInlineAvatarEditor] = useState(false);
 
@@ -2311,7 +2416,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                     <div className="flex items-start gap-2.5 text-xs text-blue-900 dark:text-blue-200">
                       <ShieldCheck className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" />
                       <span>
-                        الاقتباسات التي ترسلها لمجلة الفيصل محفوظة في حسابك وتظهر لإدارة المكتبة والمشرفين فقط.
+                        تمر الاقتباسات المرسلة بمراجعة الإدارة قبل اعتمادها وظهورها لأمناء المكتبة المصرح لهم.
                       </span>
                     </div>
                     {magazinesEnabled && magazineQuotesEnabled && onOpenMagazineQuoteSubmit && (
@@ -2328,6 +2433,32 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                       </button>
                     )}
                   </div>
+
+                  {quoteActionNotice && (
+                    <div
+                      className={`rounded-xl px-3.5 py-2.5 border text-xs font-bold flex items-center justify-between gap-2 ${
+                        quoteActionNotice.type === 'success'
+                          ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300'
+                          : 'bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-300'
+                      }`}
+                    >
+                      <span className="inline-flex items-center gap-1.5">
+                        {quoteActionNotice.type === 'success' ? (
+                          <CheckCircle2 className="w-4 h-4 shrink-0" />
+                        ) : (
+                          <AlertCircle className="w-4 h-4 shrink-0" />
+                        )}
+                        <span>{quoteActionNotice.text}</span>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setQuoteActionNotice(null)}
+                        className="text-slate-400 hover:text-slate-600 p-0.5 cursor-pointer"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  )}
 
                   {studentQuotes.length === 0 ? (
                     <div className="text-center py-10 text-slate-400 space-y-2.5">
@@ -2385,12 +2516,18 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                           })
                         : '';
                       const isHidden = quote.status === 'hidden';
+                      const isPending = quote.status === 'pending_review';
+                      const isRejected = quote.status === 'rejected';
                       const safeImage = isSafeQuoteImageUrl(quote.image_url) ? quote.image_url! : null;
                       return (
                         <div
                           key={`my-quote-${quote.id}`}
                           className={`rounded-2xl p-4 border space-y-3 ${
-                            isHidden
+                            isRejected
+                              ? 'bg-rose-50/45 dark:bg-rose-950/20 border-rose-200 dark:border-rose-800/70'
+                              : isPending
+                              ? 'bg-sky-50/45 dark:bg-sky-950/20 border-sky-200 dark:border-sky-800/70'
+                              : isHidden
                               ? 'bg-amber-50/40 dark:bg-amber-950/15 border-amber-200 dark:border-amber-800/60'
                               : 'bg-slate-50 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700'
                           }`}
@@ -2412,17 +2549,38 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                                   {quote.class_section ? `شعبة ${quote.class_section}` : ''}
                                 </span>
                               )}
+                              {Number(quote.revision_count || 0) > 0 && (
+                                <span className="bg-indigo-100 dark:bg-indigo-950/70 text-indigo-800 dark:text-indigo-300 px-2 py-0.5 rounded-full font-bold tabular-nums inline-flex items-center gap-1">
+                                  <RotateCcw className="w-3 h-3" />
+                                  <span>مُعدّل {quote.revision_count}×</span>
+                                </span>
+                              )}
                             </div>
 
                             <span
                               className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full inline-flex items-center gap-1 ${
-                                isHidden
+                                isRejected
+                                  ? 'bg-rose-100 dark:bg-rose-950/70 text-rose-800 dark:text-rose-300'
+                                  : isPending
+                                  ? 'bg-sky-100 dark:bg-sky-950/70 text-sky-800 dark:text-sky-300'
+                                  : isHidden
                                   ? 'bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300'
                                   : 'bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300'
                               }`}
                             >
                               {isHidden && <Archive className="w-3 h-3" />}
-                              <span>{isHidden ? 'مؤرشف لدى الإدارة' : 'تم الإرسال للإدارة'}</span>
+                              {isPending && <Clock className="w-3 h-3" />}
+                              {isRejected && <XCircle className="w-3 h-3" />}
+                              {!isHidden && !isPending && !isRejected && <CheckCircle2 className="w-3 h-3" />}
+                              <span>
+                                {isRejected
+                                  ? 'مرفوض'
+                                  : isPending
+                                  ? 'قيد المراجعة'
+                                  : isHidden
+                                  ? 'مؤرشف لدى الإدارة'
+                                  : 'معتمد ومنشور'}
+                              </span>
                             </span>
                           </div>
 
@@ -2501,6 +2659,88 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                             )}
                           </div>
 
+                          {/* Reviewer Custom Title when reviewed */}
+                          {quote.reviewed_by_title && !isPending && (
+                            <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                              القرار بواسطة:{' '}
+                              <strong className="text-slate-700 dark:text-slate-200">
+                                {quote.reviewed_by_title}
+                              </strong>
+                              {quote.reviewed_at && (
+                                <span className="tabular-nums mr-1.5">
+                                  · {new Date(quote.reviewed_at).toLocaleString('ar-SA', {
+                                    year: 'numeric',
+                                    month: 'short',
+                                    day: 'numeric',
+                                    hour: '2-digit',
+                                    minute: '2-digit',
+                                  })}
+                                </span>
+                              )}
+                            </div>
+                          )}
+
+                          {/* Rejected Quote Notice & Actions */}
+                          {isRejected && (
+                            <div className="bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/70 rounded-xl p-3 space-y-2.5 text-[11px]">
+                              <div className="flex items-center justify-between gap-2 flex-wrap font-extrabold text-rose-900 dark:text-rose-200">
+                                <span className="inline-flex items-center gap-1.5">
+                                  <XCircle className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400 shrink-0" />
+                                  <span>تم رفض هذا الاقتباس</span>
+                                </span>
+                                <span className="text-[10px] font-bold">
+                                  {quote.allow_resubmit ? 'متاح للتعديل وإعادة الإرسال' : 'غير متاح للتعديل'}
+                                </span>
+                              </div>
+                              {quote.rejection_reason && (
+                                <div className="text-rose-900/90 dark:text-rose-200/90 bg-white/70 dark:bg-slate-900/60 border border-rose-200/80 dark:border-rose-800/60 rounded-lg p-2">
+                                  <span className="text-rose-700 dark:text-rose-400">السبب: </span>
+                                  <strong className="font-semibold">{quote.rejection_reason}</strong>
+                                </div>
+                              )}
+                              <div className="flex items-center gap-2 flex-wrap">
+                                {quote.allow_resubmit && (
+                                  <button
+                                    type="button"
+                                    onClick={() => openEditQuoteModal(quote)}
+                                    className="bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold px-3 py-1.5 rounded-lg inline-flex items-center gap-1 cursor-pointer transition"
+                                  >
+                                    <Edit3 className="w-3.5 h-3.5" />
+                                    <span>تعديل وإعادة إرسال</span>
+                                  </button>
+                                )}
+                                {confirmDeleteStudentQuoteId === quote.id ? (
+                                  <div className="inline-flex items-center gap-1.5 bg-white dark:bg-slate-900 border border-rose-200 dark:border-rose-800 px-2.5 py-1 rounded-lg">
+                                    <button
+                                      type="button"
+                                      disabled={deletingStudentQuoteId === quote.id}
+                                      onClick={() => handleStudentDeleteRejectedQuote(quote.id)}
+                                      className="text-[11px] font-bold text-rose-700 dark:text-rose-300 hover:underline cursor-pointer"
+                                    >
+                                      {deletingStudentQuoteId === quote.id ? 'جاري الحذف...' : 'تأكيد الحذف من حسابي'}
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => setConfirmDeleteStudentQuoteId(null)}
+                                      className="text-[11px] text-slate-500 hover:text-slate-700 cursor-pointer"
+                                    >
+                                      إلغاء
+                                    </button>
+                                  </div>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    onClick={() => setConfirmDeleteStudentQuoteId(quote.id)}
+                                    className="bg-white dark:bg-slate-900 hover:bg-rose-100 dark:hover:bg-rose-950/60 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-[11px] font-bold px-3 py-1.5 rounded-lg inline-flex items-center gap-1 cursor-pointer transition"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                    <span>حذف الاقتباس</span>
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                          )}
+
                           {isHidden && (
                             <div className="bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/70 rounded-xl p-3 space-y-1.5 text-[11px]">
                               <div className="flex items-center gap-1.5 font-extrabold text-amber-900 dark:text-amber-200">
@@ -2526,7 +2766,9 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                                 <div className="sm:col-span-2">
                                   <span className="text-amber-700 dark:text-amber-400">سبب الأرشفة: </span>
                                   <span className="font-semibold">
-                                    {quote.archive_reason || 'أرشفة إدارية بدون سبب مرفق'}
+                                    {quote.archive_reason_preset
+                                      ? `${quote.archive_reason_preset}${quote.archive_note ? ` — ${quote.archive_note}` : ''}`
+                                      : quote.archive_reason || 'أرشفة إدارية بدون سبب مرفق'}
                                   </span>
                                 </div>
                               </div>
@@ -3513,6 +3755,146 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
               />
             </div>
           </div>
+        </div>
+      )}
+
+      {/* Edit & Resubmit Rejected Quote Modal */}
+      {editingQuote && (
+        <div
+          className="fixed inset-0 z-[105] bg-slate-950/75 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
+          dir="rtl"
+          onClick={() => !savingEditQuote && setEditingQuote(null)}
+        >
+          <form
+            onSubmit={handleStudentResubmitQuote}
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-t-3xl sm:rounded-2xl max-w-lg w-full shadow-2xl overflow-hidden flex flex-col max-h-[92dvh]"
+          >
+            <div className="px-4 py-3.5 sm:px-5 bg-slate-900 text-white flex items-center justify-between shrink-0">
+              <div className="flex items-center gap-2 text-sm font-extrabold">
+                <Edit3 className="w-4 h-4 text-blue-400" />
+                <span>تعديل وإعادة إرسال الاقتباس #{editingQuote.id}</span>
+              </div>
+              <button
+                type="button"
+                disabled={savingEditQuote}
+                onClick={() => setEditingQuote(null)}
+                className="w-8 h-8 rounded-full hover:bg-white/10 text-slate-300 hover:text-white flex items-center justify-center cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-4 sm:p-5 space-y-3.5 overflow-y-auto flex-1 text-xs">
+              {editingQuote.rejection_reason && (
+                <div className="bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/70 rounded-xl p-3 text-rose-900 dark:text-rose-200">
+                  <span className="font-bold block mb-0.5">سبب الرفض السابق:</span>
+                  <span>{editingQuote.rejection_reason}</span>
+                </div>
+              )}
+
+              {editQuoteError && (
+                <div className="bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 rounded-xl p-2.5 text-rose-800 dark:text-rose-300 font-bold">
+                  {editQuoteError}
+                </div>
+              )}
+
+              <div className="space-y-1">
+                <label className="block font-bold text-slate-700 dark:text-slate-200">نص الاقتباس *</label>
+                <textarea
+                  rows={4}
+                  required
+                  maxLength={1000}
+                  value={editQuoteText}
+                  onChange={(e) => setEditQuoteText(e.target.value)}
+                  className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl p-3 text-xs sm:text-sm text-slate-900 dark:text-slate-100 outline-none focus:border-blue-500 resize-y"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <label className="block font-bold text-slate-700 dark:text-slate-200">اسم الكتاب / المصدر *</label>
+                  <input
+                    type="text"
+                    required
+                    maxLength={200}
+                    value={editBookTitle}
+                    onChange={(e) => setEditBookTitle(e.target.value)}
+                    className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-slate-100 outline-none focus:border-blue-500"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="block font-bold text-slate-700 dark:text-slate-200">رقم الصفحة</label>
+                  <input
+                    type="text"
+                    maxLength={30}
+                    value={editPageNumber}
+                    onChange={(e) => setEditPageNumber(e.target.value)}
+                    className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-slate-100 outline-none focus:border-blue-500 tabular-nums"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="block font-bold text-slate-700 dark:text-slate-200">تصنيف الاقتباس</label>
+                  <input
+                    type="text"
+                    maxLength={100}
+                    value={editQuoteCategory}
+                    onChange={(e) => setEditQuoteCategory(e.target.value)}
+                    className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-slate-100 outline-none focus:border-blue-500"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="block font-bold text-slate-700 dark:text-slate-200">الاسم المرسل</label>
+                  <input
+                    type="text"
+                    maxLength={120}
+                    value={editSubmittedByName}
+                    onChange={(e) => setEditSubmittedByName(e.target.value)}
+                    className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-slate-100 outline-none focus:border-blue-500"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="block font-bold text-slate-700 dark:text-slate-200">الفصل</label>
+                  <input
+                    type="text"
+                    maxLength={40}
+                    value={editClassGrade}
+                    onChange={(e) => setEditClassGrade(e.target.value)}
+                    className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-slate-100 outline-none focus:border-blue-500"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="block font-bold text-slate-700 dark:text-slate-200">الشعبة</label>
+                  <input
+                    type="text"
+                    maxLength={40}
+                    value={editClassSection}
+                    onChange={(e) => setEditClassSection(e.target.value)}
+                    className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-slate-100 outline-none focus:border-blue-500"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="p-4 bg-slate-50 dark:bg-slate-800/50 border-t border-slate-200 dark:border-slate-800 flex items-center justify-end gap-2 shrink-0 safe-bottom">
+              <button
+                type="button"
+                disabled={savingEditQuote}
+                onClick={() => setEditingQuote(null)}
+                className="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-300 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 cursor-pointer"
+              >
+                إلغاء
+              </button>
+              <button
+                type="submit"
+                disabled={savingEditQuote}
+                className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-60 inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>{savingEditQuote ? 'جاري الإرسال...' : 'إعادة إرسال للمراجعة'}</span>
+              </button>
+            </div>
+          </form>
         </div>
       )}
 

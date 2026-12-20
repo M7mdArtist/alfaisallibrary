@@ -1981,6 +1981,94 @@ async function startServer() {
             : 'true';
       }
 
+      if ('magazines_quotes_reviewer_user_id' in payload) {
+        const rawRid = String(payload.magazines_quotes_reviewer_user_id ?? '').trim();
+        if (!rawRid) {
+          payload.magazines_quotes_reviewer_user_id = '';
+        } else {
+          const parsedRid = Number(rawRid);
+          payload.magazines_quotes_reviewer_user_id =
+            Number.isInteger(parsedRid) && parsedRid > 0 ? String(parsedRid) : '';
+        }
+      }
+
+      if ('magazines_quotes_reviewer_title' in payload) {
+        const cleanTitle = String(payload.magazines_quotes_reviewer_title ?? '')
+          .replace(/[\r\n]+/g, ' ')
+          .replace(/\s+/g, ' ')
+          .trim()
+          .slice(0, 120);
+        payload.magazines_quotes_reviewer_title = cleanTitle || 'مراجع الاقتباسات';
+      }
+
+      if ('magazines_quotes_pending_view_mode' in payload) {
+        const rawMode = String(payload.magazines_quotes_pending_view_mode ?? '').trim();
+        payload.magazines_quotes_pending_view_mode =
+          rawMode === 'managers_and_reviewer' || rawMode === 'custom'
+            ? rawMode
+            : 'reviewer_and_admin';
+      }
+
+      if ('magazines_quotes_pending_view_user_ids' in payload) {
+        const rawVal = payload.magazines_quotes_pending_view_user_ids;
+        let ids: number[] = [];
+        if (Array.isArray(rawVal)) {
+          ids = rawVal.map((v) => Number(v)).filter((n) => Number.isInteger(n) && n > 0);
+        } else if (typeof rawVal === 'string' && rawVal.trim()) {
+          try {
+            const parsed = JSON.parse(rawVal);
+            if (Array.isArray(parsed)) {
+              ids = parsed.map((v) => Number(v)).filter((n) => Number.isInteger(n) && n > 0);
+            }
+          } catch {
+            ids = rawVal
+              .split(',')
+              .map((v) => Number(v.trim()))
+              .filter((n) => Number.isInteger(n) && n > 0);
+          }
+        }
+        payload.magazines_quotes_pending_view_user_ids = JSON.stringify(Array.from(new Set(ids)));
+      }
+
+      if ('magazines_quotes_allow_manager_delete' in payload) {
+        payload.magazines_quotes_allow_manager_delete =
+          payload.magazines_quotes_allow_manager_delete === true ||
+          payload.magazines_quotes_allow_manager_delete === 'true'
+            ? 'true'
+            : 'false';
+      }
+
+      if ('magazines_quotes_archive_allow_note' in payload) {
+        payload.magazines_quotes_archive_allow_note =
+          payload.magazines_quotes_archive_allow_note === false ||
+          payload.magazines_quotes_archive_allow_note === 'false'
+            ? 'false'
+            : 'true';
+      }
+
+      if ('magazines_quotes_archive_reasons' in payload) {
+        const rawReasons = payload.magazines_quotes_archive_reasons;
+        let list: string[] = [];
+        if (Array.isArray(rawReasons)) {
+          list = rawReasons.map((v) => String(v || '').trim().slice(0, 120)).filter(Boolean);
+        } else if (typeof rawReasons === 'string' && rawReasons.trim()) {
+          try {
+            const parsed = JSON.parse(rawReasons);
+            if (Array.isArray(parsed)) {
+              list = parsed.map((v) => String(v || '').trim().slice(0, 120)).filter(Boolean);
+            }
+          } catch {
+            list = rawReasons
+              .split(/\r?\n/)
+              .map((v) => v.trim().slice(0, 120))
+              .filter(Boolean);
+          }
+        }
+        payload.magazines_quotes_archive_reasons = JSON.stringify(
+          Array.from(new Set(list)).slice(0, 30)
+        );
+      }
+
       if ('restrict_external_low_copies_enabled' in payload) {
         payload.restrict_external_low_copies_enabled =
           payload.restrict_external_low_copies_enabled === false ||
@@ -3245,7 +3333,7 @@ async function startServer() {
     }
   });
 
-  // List Magazine Quotes (Strictly permitted supervisors & admin ONLY — governed by Super Admin visibility rules)
+  // List Magazine Quotes (Strictly governed by review, pending visibility & Super Admin rules)
   app.get('/api/magazines/quotes', async (req, res) => {
     try {
       res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
@@ -3253,10 +3341,28 @@ async function startServer() {
       if (!perm.ok) {
         return res.status(perm.status).json({ error: perm.error, quotes: [] });
       }
-      const quotesEnabled = await db.isMagazineQuotesEnabled();
-      const managerToggleVisible = await db.isMagazineQuotesManagerToggleVisible();
+      const [
+        quotesEnabled,
+        managerToggleVisible,
+        workflow,
+        canReview,
+        canViewPending,
+        canDelete,
+      ] = await Promise.all([
+        db.isMagazineQuotesEnabled(),
+        db.isMagazineQuotesManagerToggleVisible(),
+        db.getMagazineQuotesWorkflowConfig(),
+        db.canUserReviewQuotes(perm.user),
+        db.canUserViewPendingQuotes(perm.user),
+        db.canUserDeleteQuotes(perm.user),
+      ]);
+
       const [quotes, allPatrons] = await Promise.all([
-        db.getMagazineQuotes({ includeHidden: true }),
+        db.getMagazineQuotes({
+          includeHidden: true,
+          includePending: canViewPending || canReview,
+          includeRejected: canViewPending || canReview,
+        }),
         db.getPatrons(undefined, 'admin'),
       ]);
       const readingGroupUserIds = new Set(
@@ -3270,6 +3376,13 @@ async function startServer() {
         quotesEnabled,
         managerToggleVisible,
         isSuperAdmin: perm.user.role === 'admin',
+        workflow,
+        permissions: {
+          canReview,
+          canViewPending: canViewPending || canReview,
+          canDelete,
+          canArchive: true,
+        },
       });
     } catch (err: any) {
       res.status(500).json({ error: err.message });
@@ -3404,9 +3517,10 @@ async function startServer() {
 
       return res.status(201).json({
         success: true,
-        message: 'تم إرسال اقتباسك بنجاح إلى إدارة المكتبة!',
+        message: 'تم إرسال اقتباسك بنجاح وهو الآن قيد المراجعة من قِبل الإدارة!',
         receipt: {
           id: created.id,
+          status: created.status,
           submitted_by_name: created.submitted_by_name,
           book_title: created.book_title,
           quote_category: created.quote_category,
@@ -3475,7 +3589,7 @@ async function startServer() {
     }
   });
 
-  // Moderate Magazine Quote status (approved / hidden)
+  // Moderate / Review Magazine Quote status (approved / rejected / hidden)
   app.put('/api/magazines/quotes/:id', async (req, res) => {
     try {
       const perm = await verifyQuotesStaffPermission(req);
@@ -3487,10 +3601,52 @@ async function startServer() {
         return res.status(400).json({ error: 'معرف الاقتباس غير صالح' });
       }
       const status = String(req.body?.status || '').trim();
-      if (status !== 'approved' && status !== 'hidden') {
+      if (status !== 'approved' && status !== 'rejected' && status !== 'hidden') {
         return res.status(400).json({ error: 'حالة الاقتباس غير صالحة' });
       }
-      const archiveReason =
+
+      const existing = await db.getMagazineQuoteById(id);
+      if (!existing) {
+        return res.status(404).json({ error: 'لم يتم العثور على الاقتباس المطلوب' });
+      }
+
+      const [canReview, wf] = await Promise.all([
+        db.canUserReviewQuotes(perm.user),
+        db.getMagazineQuotesWorkflowConfig(),
+      ]);
+
+      // Approving, rejecting, or restoring archived quotes requires reviewer/admin authority
+      if (status === 'approved' || status === 'rejected') {
+        if (!canReview) {
+          return res.status(403).json({
+            error: 'عذراً، صلاحية مراجعة أو اعتماد أو رفض الاقتباسات مقصورة على المراجع المعيّن والمشرف العام فقط.',
+          });
+        }
+      }
+
+      // Non-reviewers (librarians) can only archive approved quotes
+      if (status === 'hidden' && existing.status !== 'approved' && !canReview) {
+        return res.status(403).json({
+          error: 'يمكن لأمين المكتبة أرشفة الاقتباسات المعتمدة فقط.',
+        });
+      }
+
+      const rejectionReason =
+        status === 'rejected'
+          ? String(req.body?.rejection_reason || '').trim().slice(0, 500)
+          : '';
+      const allowResubmit =
+        status === 'rejected' ? Boolean(req.body?.allow_resubmit) : false;
+
+      const archivePreset =
+        status === 'hidden'
+          ? String(req.body?.archive_reason_preset || '').trim().slice(0, 220)
+          : '';
+      const archiveNote =
+        status === 'hidden' && wf.archiveAllowNote
+          ? String(req.body?.archive_note || '').trim().slice(0, 400)
+          : '';
+      const archiveReasonFallback =
         status === 'hidden'
           ? String(req.body?.archive_reason || '').trim().slice(0, 400)
           : '';
@@ -3499,7 +3655,11 @@ async function startServer() {
         id: perm.user.id,
         name: perm.user.full_name || perm.user.username,
         role: perm.user.role,
-        archive_reason: archiveReason || undefined,
+        rejection_reason: rejectionReason || undefined,
+        allow_resubmit: allowResubmit,
+        archive_reason_preset: archivePreset || undefined,
+        archive_note: archiveNote || undefined,
+        archive_reason: archiveReasonFallback || undefined,
       });
       if (!updated) {
         return res.status(404).json({ error: 'لم يتم العثور على الاقتباس المطلوب' });
@@ -3510,19 +3670,139 @@ async function startServer() {
         message:
           status === 'hidden'
             ? 'تمت أرشفة الاقتباس وتسجيل تفاصيل الأرشفة بنجاح.'
-            : 'تم إعادة اعتماد وإظهار الاقتباس بنجاح.',
+            : status === 'rejected'
+            ? 'تم رفض الاقتباس وإبلاغ الطالب بقرار المراجعة.'
+            : 'تم اعتماد وإظهار الاقتباس لجميع أمناء المكتبة بنجاح.',
       });
     } catch (err: any) {
       res.status(500).json({ error: err.message });
     }
   });
 
-  // Delete Magazine Quote
+  // Student self-service: Edit & resubmit a rejected quote (ONLY if reviewer enabled allow_resubmit)
+  app.put('/api/magazines/quotes/:id/resubmit', async (req, res) => {
+    try {
+      const authHeader = req.headers['authorization'] as string;
+      const tokenFromHeader =
+        authHeader && authHeader.startsWith('Bearer ')
+          ? authHeader.substring(7)
+          : (req.headers['x-auth-token'] as string);
+      const verifiedToken = verifySecureAuthToken(tokenFromHeader);
+      if (!verifiedToken) {
+        return res.status(401).json({ error: 'يجب تسجيل الدخول لتعديل الاقتباس.' });
+      }
+      const liveUser = await db.getUserById(verifiedToken.userId);
+      if (!liveUser || liveUser.status === 'suspended' || liveUser.is_search_only || liveUser.role === 'search_only') {
+        return res.status(403).json({ error: 'حسابك غير مصرح له بتعديل الاقتباسات.' });
+      }
+
+      const id = Number(req.params.id);
+      if (!Number.isInteger(id) || id <= 0) {
+        return res.status(400).json({ error: 'معرف الاقتباس غير صالح.' });
+      }
+
+      const quoteText = String(req.body?.quote_text || '').trim();
+      const bookTitle = String(req.body?.book_title || '').trim().slice(0, 200);
+      const pageNumber = String(req.body?.page_number || '').trim().slice(0, 30);
+      const quoteCategory = String(req.body?.quote_category || '').trim().slice(0, 100);
+      const classGrade = String(req.body?.class_grade || '').trim();
+      const classSection = String(req.body?.class_section || '').trim();
+      const submittedByName = String(req.body?.submitted_by_name || '').trim().replace(/\s+/g, ' ').slice(0, 120);
+
+      if (quoteText.length < 5) {
+        return res.status(400).json({ error: 'يرجى كتابة نص الاقتباس (5 أحرف على الأقل).' });
+      }
+      if (quoteText.length > 1000) {
+        return res.status(400).json({ error: 'نص الاقتباس طويل جداً (الحد الأقصى 1000 حرف).' });
+      }
+      if (bookTitle.length < 2) {
+        return res.status(400).json({ error: 'يرجى كتابة اسم الكتاب المقتبس منه.' });
+      }
+      if (pageNumber.length < 1) {
+        return res.status(400).json({ error: 'يرجى إدخال رقم الصفحة.' });
+      }
+      if (!['1', '2', '3'].includes(classGrade)) {
+        return res.status(400).json({ error: 'يرجى اختيار الصف (من 1 إلى 3).' });
+      }
+      if (!['1', '2', '3', '4', '5', '6'].includes(classSection)) {
+        return res.status(400).json({ error: 'يرجى اختيار الشعبة (من 1 إلى 6).' });
+      }
+      if (quoteCategory.length < 2) {
+        return res.status(400).json({ error: 'يرجى كتابة تصنيف الاقتباس.' });
+      }
+
+      const result = await db.resubmitRejectedMagazineQuote(id, liveUser.id, {
+        quote_text: quoteText,
+        book_title: bookTitle,
+        page_number: pageNumber,
+        quote_category: quoteCategory,
+        class_grade: classGrade,
+        class_section: classSection,
+        submitted_by_name: submittedByName || undefined,
+      });
+
+      if (!result.success) {
+        return res.status(result.status || 400).json({ error: result.error });
+      }
+
+      return res.json({
+        success: true,
+        quote: result.quote,
+        message: 'تم تعديل الاقتباس وإعادة إرساله للمراجعة بنجاح!',
+      });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message || 'تعذر تعديل وإعادة إرسال الاقتباس' });
+    }
+  });
+
+  // Student self-service: Soft-delete own rejected quote (remains saved in management Rejected archive)
+  app.delete('/api/magazines/quotes/:id/student', async (req, res) => {
+    try {
+      const authHeader = req.headers['authorization'] as string;
+      const tokenFromHeader =
+        authHeader && authHeader.startsWith('Bearer ')
+          ? authHeader.substring(7)
+          : (req.headers['x-auth-token'] as string);
+      const verifiedToken = verifySecureAuthToken(tokenFromHeader);
+      if (!verifiedToken) {
+        return res.status(401).json({ error: 'يجب تسجيل الدخول لحذف الاقتباس.' });
+      }
+      const liveUser = await db.getUserById(verifiedToken.userId);
+      if (!liveUser || liveUser.status === 'suspended' || liveUser.is_search_only || liveUser.role === 'search_only') {
+        return res.status(403).json({ error: 'حسابك غير مصرح له بتنفيذ هذا الإجراء.' });
+      }
+
+      const id = Number(req.params.id);
+      if (!Number.isInteger(id) || id <= 0) {
+        return res.status(400).json({ error: 'معرف الاقتباس غير صالح.' });
+      }
+
+      const result = await db.softDeleteRejectedQuoteByStudent(id, liveUser.id);
+      if (!result.success) {
+        return res.status(result.status || 400).json({ error: result.error });
+      }
+
+      return res.json({
+        success: true,
+        message: 'تم حذف الاقتباس من قائمتك، مع الاحتفاظ بنسخة منه في سجل الاقتباسات المرفوضة لدى الإدارة.',
+      });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message || 'تعذر حذف الاقتباس' });
+    }
+  });
+
+  // Permanent Delete Magazine Quote (Strictly forbidden for librarians; admin always; manager ONLY if enabled in settings)
   app.delete('/api/magazines/quotes/:id', async (req, res) => {
     try {
       const perm = await verifyQuotesStaffPermission(req);
       if (!perm.ok) {
         return res.status(perm.status).json({ error: perm.error });
+      }
+      const canDelete = await db.canUserDeleteQuotes(perm.user);
+      if (!canDelete) {
+        return res.status(403).json({
+          error: 'غير مصرح: حذف الاقتباسات نهائياً غير مسموح لصلاحية حسابك الحالية.',
+        });
       }
       const id = Number(req.params.id);
       if (!Number.isInteger(id) || id <= 0) {
@@ -3536,7 +3816,7 @@ async function startServer() {
       if (!result.success) {
         return res.status(404).json({ error: 'لم يتم العثور على الاقتباس المطلوب' });
       }
-      return res.json({ success: true, message: 'تم حذف الاقتباس بنجاح.' });
+      return res.json({ success: true, message: 'تم حذف الاقتباس نهائياً بنجاح.' });
     } catch (err: any) {
       res.status(500).json({ error: err.message });
     }

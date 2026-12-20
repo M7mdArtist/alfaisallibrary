@@ -270,7 +270,19 @@ export interface MagazineIssue {
   updated_at?: string;
 }
 
-export type MagazineQuoteStatus = 'approved' | 'hidden';
+export type MagazineQuoteStatus = 'pending_review' | 'approved' | 'rejected' | 'hidden';
+
+export interface MagazineQuotesWorkflowConfig {
+  reviewerUserId: number | null;
+  reviewerName?: string;
+  reviewerRole?: string;
+  reviewerTitle: string;
+  pendingViewMode: 'reviewer_and_admin' | 'managers_and_reviewer' | 'custom';
+  pendingViewUserIds: number[];
+  allowManagerDelete: boolean;
+  archiveReasons: string[];
+  archiveAllowNote: boolean;
+}
 
 export interface MagazineQuote {
   id: number;
@@ -290,11 +302,24 @@ export interface MagazineQuote {
   submitted_by_role?: string;
   submitter_is_reading_group?: boolean;
   image_url?: string;
+  reviewed_by?: string;
+  reviewed_by_id?: number | null;
+  reviewed_by_role?: string;
+  reviewed_by_title?: string;
+  reviewed_at?: string;
+  rejection_reason?: string;
+  allow_resubmit?: boolean;
+  revision_count?: number;
+  last_resubmitted_at?: string;
+  deleted_by_student?: boolean;
+  deleted_by_student_at?: string;
   archived_by?: string;
   archived_by_id?: number | null;
   archived_by_role?: string;
   archived_at?: string;
   archive_reason?: string;
+  archive_reason_preset?: string;
+  archive_note?: string;
   status: MagazineQuoteStatus;
   created_at: string;
   updated_at?: string;

@@ -1208,7 +1208,7 @@ export default function App() {
     currentUser && (currentUser.role === 'admin' || allowedMagazineRoles.includes(currentUser.role))
   );
   const allowedQuotesViewRoles = String(
-    rawSiteSettings?.magazines_quotes_view_roles ?? rawSiteSettings?.magazines_upload_roles ?? 'admin,manager'
+    rawSiteSettings?.magazines_quotes_view_roles ?? rawSiteSettings?.magazines_upload_roles ?? 'admin,manager,librarian'
   )
     .split(',')
     .map((r) => r.trim())

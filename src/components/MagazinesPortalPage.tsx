@@ -706,10 +706,10 @@ export const MagazinesPortalPage: React.FC<MagazinesPortalPageProps> = ({
                     </div>
                     <div className="space-y-1">
                       <h2 className="text-lg font-extrabold text-slate-900 dark:text-slate-100">
-                        تم إرسال اقتباسك بنجاح إلى إدارة المكتبة!
+                        تم إرسال اقتباسك وهو الآن قيد المراجعة
                       </h2>
                       <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400">
-                        وصل اقتباسك إلى المشرفين للمراجعة والاعتماد. جميع الاقتباسات المرسلة خاصة بالإدارة والمشرفين ولا تظهر للعامة.
+                        وصل اقتباسك بنجاح إلى المراجع المعين وإدارة المكتبة. يمكنك متابعة حالته (قيد المراجعة / معتمد / مرفوض) من تبويب «اقتباساتي» في حسابك.
                       </p>
                     </div>
                   </div>

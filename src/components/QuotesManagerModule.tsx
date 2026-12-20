@@ -21,10 +21,55 @@ import {
   Image as ImageIcon,
   Info,
   Maximize2,
+  XCircle,
+  Clock,
+  RotateCcw,
 } from 'lucide-react';
-import { MagazineQuote, User } from '../types';
+import { MagazineQuote, MagazineQuotesWorkflowConfig, User } from '../types';
 import { getStoredAuthHeaders } from '../utils/authInterceptor';
 import { isSafeQuoteImageUrl } from '../utils/quoteImage';
+
+type QuoteStatusFilter = 'all' | 'pending_review' | 'approved' | 'rejected' | 'hidden';
+
+interface QuotePermissions {
+  canReview: boolean;
+  canViewPending: boolean;
+  canDelete: boolean;
+  canArchive: boolean;
+}
+
+const DEFAULT_ARCHIVE_REASONS = [
+  'اقتباس مكرر',
+  'تمت مراجعته وحفظه في الأرشيف',
+  'معلومات الكتاب أو الصفحة غير مكتملة',
+  'غير مطابق لمعايير النشر',
+];
+
+function getQuoteStatusBadge(status: MagazineQuote['status']): { label: string; className: string } {
+  switch (status) {
+    case 'pending_review':
+      return {
+        label: 'قيد المراجعة',
+        className: 'bg-sky-50 text-sky-800 dark:bg-sky-950/60 dark:text-sky-300 border border-sky-200 dark:border-sky-800/70',
+      };
+    case 'rejected':
+      return {
+        label: 'مرفوض',
+        className: 'bg-rose-50 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300 border border-rose-200 dark:border-rose-800/70',
+      };
+    case 'hidden':
+      return {
+        label: 'مؤرشف',
+        className: 'bg-amber-50 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60',
+      };
+    case 'approved':
+    default:
+      return {
+        label: 'معتمد ومنشور',
+        className: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-800/60',
+      };
+  }
+}
 
 function formatRoleArabic(role?: string): string {
   switch (role) {
@@ -69,8 +114,16 @@ export const QuotesManagerModule: React.FC<QuotesManagerModuleProps> = ({
   const [quotes, setQuotes] = useState<MagazineQuote[]>([]);
   const [quotesLoading, setQuotesLoading] = useState(true);
   const [quoteSearch, setQuoteSearch] = useState('');
-  const [quoteStatusFilter, setQuoteStatusFilter] = useState<'all' | 'approved' | 'hidden'>('all');
+  const [quoteStatusFilter, setQuoteStatusFilter] = useState<QuoteStatusFilter>('all');
   const [readingGroupOnly, setReadingGroupOnly] = useState(false);
+
+  const [workflow, setWorkflow] = useState<MagazineQuotesWorkflowConfig | null>(null);
+  const [permissions, setPermissions] = useState<QuotePermissions>({
+    canReview: currentUser?.role === 'admin',
+    canViewPending: currentUser?.role === 'admin',
+    canDelete: currentUser?.role === 'admin',
+    canArchive: true,
+  });
 
   const [localQuotesEnabled, setLocalQuotesEnabled] = useState(quotesEnabled);
   const [localManagerToggleVisible, setLocalManagerToggleVisible] = useState(managerQuoteToggleVisible);
@@ -82,7 +135,11 @@ export const QuotesManagerModule: React.FC<QuotesManagerModuleProps> = ({
   const [notice, setNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [selectedQuoteModal, setSelectedQuoteModal] = useState<MagazineQuote | null>(null);
   const [archiveModalQuote, setArchiveModalQuote] = useState<MagazineQuote | null>(null);
-  const [archiveReasonInput, setArchiveReasonInput] = useState('');
+  const [archivePresetInput, setArchivePresetInput] = useState('');
+  const [archiveNoteInput, setArchiveNoteInput] = useState('');
+  const [rejectModalQuote, setRejectModalQuote] = useState<MagazineQuote | null>(null);
+  const [rejectReasonInput, setRejectReasonInput] = useState('');
+  const [rejectAllowResubmit, setRejectAllowResubmit] = useState(true);
   const [lightboxImageUrl, setLightboxImageUrl] = useState<string | null>(null);
 
   useEffect(() => {
@@ -107,6 +164,17 @@ export const QuotesManagerModule: React.FC<QuotesManagerModuleProps> = ({
         throw new Error(data?.error || 'تعذر تحميل اقتباسات مجلة الفيصل');
       }
       setQuotes(Array.isArray(data?.quotes) ? data.quotes : []);
+      if (data?.workflow && typeof data.workflow === 'object') {
+        setWorkflow(data.workflow as MagazineQuotesWorkflowConfig);
+      }
+      if (data?.permissions && typeof data.permissions === 'object') {
+        setPermissions({
+          canReview: Boolean(data.permissions.canReview),
+          canViewPending: Boolean(data.permissions.canViewPending),
+          canDelete: Boolean(data.permissions.canDelete),
+          canArchive: data.permissions.canArchive !== false,
+        });
+      }
       if (typeof data?.quotesEnabled === 'boolean') {
         setLocalQuotesEnabled(data.quotesEnabled);
       }
@@ -160,20 +228,62 @@ export const QuotesManagerModule: React.FC<QuotesManagerModuleProps> = ({
     }
   };
 
-  const handleUpdateQuoteStatus = async (quote: MagazineQuote, nextStatus: 'approved' | 'hidden', archiveReason?: string) => {
+  const archiveReasonsList =
+    workflow?.archiveReasons && workflow.archiveReasons.length > 0
+      ? workflow.archiveReasons
+      : DEFAULT_ARCHIVE_REASONS;
+  const archiveAllowNote = workflow ? workflow.archiveAllowNote !== false : true;
+  const canSeePendingOrRejected = permissions.canViewPending || permissions.canReview;
+
+  const openArchiveModal = (quote: MagazineQuote) => {
+    setArchiveModalQuote(quote);
+    setArchivePresetInput(archiveReasonsList[0] || '');
+    setArchiveNoteInput('');
+  };
+
+  const openRejectModal = (quote: MagazineQuote) => {
+    setRejectModalQuote(quote);
+    setRejectReasonInput(quote.rejection_reason || '');
+    setRejectAllowResubmit(quote.allow_resubmit !== false);
+  };
+
+  const handleUpdateQuoteStatus = async (
+    quote: MagazineQuote,
+    nextStatus: 'approved' | 'rejected' | 'hidden',
+    opts?: {
+      archiveReasonPreset?: string;
+      archiveNote?: string;
+      rejectionReason?: string;
+      allowResubmit?: boolean;
+    }
+  ) => {
     setUpdatingQuoteId(quote.id);
     setNotice(null);
     try {
+      const payload: Record<string, any> = { status: nextStatus };
+      if (nextStatus === 'hidden') {
+        const preset = (opts?.archiveReasonPreset || '').trim();
+        const note = (opts?.archiveNote || '').trim();
+        payload.archive_reason_preset = preset;
+        payload.archive_note = note;
+        payload.archive_reason =
+          preset === 'سبب آخر'
+            ? note || 'سبب آخر'
+            : note && preset
+            ? `${preset} — ${note}`
+            : preset || note;
+      } else if (nextStatus === 'rejected') {
+        payload.rejection_reason = (opts?.rejectionReason || '').trim();
+        payload.allow_resubmit = Boolean(opts?.allowResubmit);
+      }
+
       const res = await fetch(`/api/magazines/quotes/${quote.id}`, {
         method: 'PUT',
         headers: {
           ...getStoredAuthHeaders(),
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({
-          status: nextStatus,
-          archive_reason: nextStatus === 'hidden' ? (archiveReason || '').trim() : undefined,
-        }),
+        body: JSON.stringify(payload),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
@@ -187,22 +297,16 @@ export const QuotesManagerModule: React.FC<QuotesManagerModuleProps> = ({
         setSelectedQuoteModal(updatedQuote);
       }
       setArchiveModalQuote(null);
-      setArchiveReasonInput('');
+      setArchivePresetInput('');
+      setArchiveNoteInput('');
+      setRejectModalQuote(null);
+      setRejectReasonInput('');
       setNotice({ type: 'success', text: data?.message || 'تم تحديث حالة الاقتباس.' });
     } catch (err: any) {
       setNotice({ type: 'error', text: err?.message || 'فشل تحديث حالة الاقتباس' });
     } finally {
       setUpdatingQuoteId(null);
     }
-  };
-
-  const handleToggleQuoteVisibility = async (quote: MagazineQuote) => {
-    if (quote.status === 'approved') {
-      setArchiveModalQuote(quote);
-      setArchiveReasonInput('');
-      return;
-    }
-    await handleUpdateQuoteStatus(quote, 'approved');
   };
 
   const handleDeleteQuote = async (id: number) => {
@@ -246,6 +350,18 @@ export const QuotesManagerModule: React.FC<QuotesManagerModuleProps> = ({
     );
   });
 
+  const statusCounts = {
+    all: quotes.length,
+    pending_review: quotes.filter((q) => q.status === 'pending_review').length,
+    approved: quotes.filter((q) => q.status === 'approved').length,
+    rejected: quotes.filter((q) => q.status === 'rejected').length,
+    hidden: quotes.filter((q) => q.status === 'hidden').length,
+  };
+
+  const isDesignatedReviewer = Boolean(
+    currentUser && workflow?.reviewerUserId && currentUser.id === workflow.reviewerUserId
+  );
+
   return (
     <div className="space-y-6" dir="rtl">
       {/* Header Banner */}
@@ -256,13 +372,25 @@ export const QuotesManagerModule: React.FC<QuotesManagerModuleProps> = ({
             <h2 className="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-slate-100">
               إدارة اقتباسات مجلة الفيصل
             </h2>
-            <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300 inline-flex items-center gap-1">
-              <ShieldCheck className="w-3.5 h-3.5" />
-              <span>محمي بصلاحيات الظهور</span>
-            </span>
+            {isDesignatedReviewer && workflow?.reviewerTitle ? (
+              <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 inline-flex items-center gap-1">
+                <ShieldCheck className="w-3.5 h-3.5" />
+                <span>{workflow.reviewerTitle}</span>
+              </span>
+            ) : (
+              <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300 inline-flex items-center gap-1">
+                <ShieldCheck className="w-3.5 h-3.5" />
+                <span>محمي بصلاحيات الظهور</span>
+              </span>
+            )}
           </div>
           <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
-            مراجعة وتنظيم جميع الاقتباسات المرسلة عبر الرابط <span className="font-mono text-slate-700 dark:text-slate-200">/magazines/submit</span> والتحكم بظهورها أو أرشفتها.
+            مراجعة واعتماد الاقتباسات المرسلة عبر <span className="font-mono text-slate-700 dark:text-slate-200">/magazines/submit</span>، وأرشفة الاقتباسات المعتمدة وفق الإعدادات.
+            {workflow?.reviewerName && (
+              <span className="mr-2 text-slate-600 dark:text-slate-300">
+                · المراجع المعين: <strong>{workflow.reviewerName}</strong> ({workflow.reviewerTitle})
+              </span>
+            )}
           </p>
         </div>
 
@@ -429,27 +557,42 @@ export const QuotesManagerModule: React.FC<QuotesManagerModuleProps> = ({
               <span>{readingGroupName} فقط</span>
             </button>
 
-            <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl text-xs font-bold">
+            <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl text-xs font-bold flex-wrap">
               {(
                 [
-                  { id: 'all', label: 'الكل' },
-                  { id: 'approved', label: 'ظاهر / معتمد' },
-                  { id: 'hidden', label: 'مؤرشف' },
-                ] as const
-              ).map((tab) => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setQuoteStatusFilter(tab.id)}
-                  className={`px-3 py-1.5 rounded-lg transition cursor-pointer ${
-                    quoteStatusFilter === tab.id
-                      ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-xs'
-                      : 'text-slate-600 dark:text-slate-300'
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              ))}
+                  { id: 'all' as QuoteStatusFilter, label: 'الكل', count: statusCounts.all, show: true },
+                  {
+                    id: 'pending_review' as QuoteStatusFilter,
+                    label: 'قيد المراجعة',
+                    count: statusCounts.pending_review,
+                    show: canSeePendingOrRejected,
+                  },
+                  { id: 'approved' as QuoteStatusFilter, label: 'المعتمدة', count: statusCounts.approved, show: true },
+                  {
+                    id: 'rejected' as QuoteStatusFilter,
+                    label: 'المرفوضة',
+                    count: statusCounts.rejected,
+                    show: canSeePendingOrRejected,
+                  },
+                  { id: 'hidden' as QuoteStatusFilter, label: 'المؤرشفة', count: statusCounts.hidden, show: true },
+                ]
+              )
+                .filter((t) => t.show)
+                .map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setQuoteStatusFilter(tab.id)}
+                    className={`px-3 py-1.5 rounded-lg transition cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap ${
+                      quoteStatusFilter === tab.id
+                        ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-xs'
+                        : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                    }`}
+                  >
+                    <span>{tab.label}</span>
+                    <span className="tabular-nums text-[10px] opacity-70">{tab.count}</span>
+                  </button>
+                ))}
             </div>
 
             <div className="relative w-full sm:w-64">
@@ -482,15 +625,25 @@ export const QuotesManagerModule: React.FC<QuotesManagerModuleProps> = ({
                     <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
                       #{item.id}
                     </span>
-                    <span
-                      className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${
-                        item.status === 'approved'
-                          ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300'
-                          : 'bg-amber-50 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60'
-                      }`}
-                    >
-                      {item.status === 'approved' ? 'ظاهر / معتمد' : 'مؤرشف'}
-                    </span>
+                    {(() => {
+                      const badge = getQuoteStatusBadge(item.status);
+                      return (
+                        <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full ${badge.className}`}>
+                          {badge.label}
+                        </span>
+                      );
+                    })()}
+                    {Number(item.revision_count || 0) > 0 && (
+                      <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 tabular-nums inline-flex items-center gap-1">
+                        <RotateCcw className="w-3 h-3" />
+                        <span>مُعدّل {item.revision_count}×</span>
+                      </span>
+                    )}
+                    {item.deleted_by_student && (
+                      <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300 border border-slate-300 dark:border-slate-700">
+                        محذوف من قِبل الطالب — محفوظ في السجل
+                      </span>
+                    )}
                     <span className="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-slate-100">
                       {item.submitted_by_name}
                     </span>
@@ -580,6 +733,71 @@ export const QuotesManagerModule: React.FC<QuotesManagerModuleProps> = ({
                     )}
                   </div>
 
+                  {/* Reviewer Decision Meta */}
+                  {(item.reviewed_by || item.reviewed_by_title) && item.status !== 'pending_review' && (
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-500 dark:text-slate-400">
+                      <span>
+                        القرار بواسطة:{' '}
+                        <strong className="text-slate-700 dark:text-slate-200">
+                          {item.reviewed_by_title || 'مراجع الاقتباسات'}
+                        </strong>
+                        {item.reviewed_by ? ` (${item.reviewed_by})` : ''}
+                      </span>
+                      {item.reviewed_at && (
+                        <span className="tabular-nums">
+                          · {new Date(item.reviewed_at).toLocaleString('ar-SA-u-nu-latn')}
+                        </span>
+                      )}
+                      {item.last_resubmitted_at && (
+                        <span className="tabular-nums text-indigo-600 dark:text-indigo-400">
+                          · آخر إعادة إرسال: {new Date(item.last_resubmitted_at).toLocaleString('ar-SA-u-nu-latn')}
+                        </span>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Pending Resubmission Notice */}
+                  {item.status === 'pending_review' && Number(item.revision_count || 0) > 0 && (
+                    <div className="bg-indigo-50/80 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-800/70 rounded-xl px-3 py-2 text-xs text-indigo-900 dark:text-indigo-200 flex items-center gap-2">
+                      <Clock className="w-3.5 h-3.5 shrink-0" />
+                      <span>
+                        تم تعديل هذا الاقتباس وإعادة إرساله من الطالب (عدد التعديلات:{' '}
+                        <strong className="tabular-nums">{item.revision_count}</strong>)
+                        {item.last_resubmitted_at
+                          ? ` بتاريخ ${new Date(item.last_resubmitted_at).toLocaleString('ar-SA-u-nu-latn')}`
+                          : ''}
+                      </span>
+                    </div>
+                  )}
+
+                  {/* Rejected Details Box */}
+                  {item.status === 'rejected' && (
+                    <div className="bg-rose-50/85 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800/70 rounded-xl p-3 text-xs space-y-1.5">
+                      <div className="font-extrabold text-rose-900 dark:text-rose-200 flex items-center justify-between gap-2 flex-wrap">
+                        <span className="inline-flex items-center gap-1.5">
+                          <XCircle className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400" />
+                          <span>تفاصيل رفض الاقتباس</span>
+                        </span>
+                        <span className="text-[11px] font-bold">
+                          {item.allow_resubmit ? 'متاح للتعديل وإعادة الإرسال' : 'غير متاح للتعديل'}
+                        </span>
+                      </div>
+                      <div className="text-rose-900/90 dark:text-rose-200/90">
+                        سبب الرفض:{' '}
+                        <strong>{item.rejection_reason || 'لم يُذكر سبب للرفض'}</strong>
+                      </div>
+                      {item.deleted_by_student && (
+                        <div className="text-slate-600 dark:text-slate-300 text-[11px]">
+                          أزال الطالب هذا الاقتباس من حسابه
+                          {item.deleted_by_student_at
+                            ? ` بتاريخ ${new Date(item.deleted_by_student_at).toLocaleString('ar-SA-u-nu-latn')}`
+                            : ''}
+                          {' '}— ويبقى محفوظاً في سجل المرفوضات لدى الإدارة.
+                        </div>
+                      )}
+                    </div>
+                  )}
+
                   {/* Archive Details Box when archived */}
                   {item.status === 'hidden' && (
                     <div className="bg-amber-50/90 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/70 rounded-xl p-3 text-xs space-y-1.5">
@@ -608,7 +826,11 @@ export const QuotesManagerModule: React.FC<QuotesManagerModuleProps> = ({
                       </div>
                       <div className="text-amber-900/90 dark:text-amber-200/90">
                         سبب / ملاحظة الأرشفة:{' '}
-                        <strong>{item.archive_reason || 'أرشفة إدارية بدون سبب مضاف'}</strong>
+                        <strong>
+                          {item.archive_reason_preset
+                            ? `${item.archive_reason_preset}${item.archive_note ? ` — ${item.archive_note}` : ''}`
+                            : item.archive_reason || 'أرشفة إدارية بدون سبب مضاف'}
+                        </strong>
                       </div>
                     </div>
                   )}
@@ -624,47 +846,72 @@ export const QuotesManagerModule: React.FC<QuotesManagerModuleProps> = ({
                     <span>جميع التفاصيل</span>
                   </button>
 
-                  <button
-                    type="button"
-                    disabled={updatingQuoteId === item.id}
-                    onClick={() => handleToggleQuoteVisibility(item)}
-                    className={`text-xs font-bold px-3 py-1.5 rounded-lg border transition cursor-pointer inline-flex items-center gap-1 whitespace-nowrap disabled:opacity-60 ${
-                      item.status === 'approved'
-                        ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300 hover:bg-amber-100'
-                        : 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100'
-                    }`}
-                  >
-                    {item.status === 'approved' ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                    <span>{item.status === 'approved' ? 'أرشفة' : 'اعتماد وإظهار'}</span>
-                  </button>
-
-                  {confirmDeleteQuoteId === item.id ? (
-                    <div className="inline-flex items-center gap-1.5 bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800 px-2.5 py-1 rounded-lg">
-                      <button
-                        type="button"
-                        disabled={deletingQuoteId === item.id}
-                        onClick={() => handleDeleteQuote(item.id)}
-                        className="text-xs font-bold text-rose-700 dark:text-rose-300 hover:underline cursor-pointer"
-                      >
-                        {deletingQuoteId === item.id ? 'جاري الحذف...' : 'تأكيد الحذف'}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setConfirmDeleteQuoteId(null)}
-                        className="text-xs text-slate-500 hover:text-slate-700 cursor-pointer"
-                      >
-                        إلغاء
-                      </button>
-                    </div>
-                  ) : (
+                  {permissions.canReview && item.status !== 'approved' && (
                     <button
                       type="button"
-                      onClick={() => setConfirmDeleteQuoteId(item.id)}
-                      className="text-xs font-bold px-3 py-1.5 rounded-lg border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/30 hover:bg-rose-100 text-rose-700 dark:text-rose-300 transition inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                      disabled={updatingQuoteId === item.id}
+                      onClick={() => handleUpdateQuoteStatus(item, 'approved')}
+                      className="text-xs font-bold px-3 py-1.5 rounded-lg border border-emerald-200 dark:border-emerald-800 bg-emerald-600 hover:bg-emerald-700 text-white transition inline-flex items-center gap-1 cursor-pointer whitespace-nowrap disabled:opacity-60"
                     >
-                      <Trash2 className="w-3.5 h-3.5" />
-                      <span>حذف</span>
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      <span>{item.status === 'pending_review' ? 'اعتماد ونشر' : 'إعادة اعتماد'}</span>
                     </button>
+                  )}
+
+                  {permissions.canReview && (item.status === 'pending_review' || item.status === 'approved') && (
+                    <button
+                      type="button"
+                      disabled={updatingQuoteId === item.id}
+                      onClick={() => openRejectModal(item)}
+                      className="text-xs font-bold px-3 py-1.5 rounded-lg border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 text-rose-700 dark:text-rose-300 transition inline-flex items-center gap-1 cursor-pointer whitespace-nowrap disabled:opacity-60"
+                    >
+                      <XCircle className="w-3.5 h-3.5" />
+                      <span>رفض</span>
+                    </button>
+                  )}
+
+                  {((permissions.canArchive && item.status === 'approved') ||
+                    (permissions.canReview && (item.status === 'pending_review' || item.status === 'rejected'))) && (
+                    <button
+                      type="button"
+                      disabled={updatingQuoteId === item.id}
+                      onClick={() => openArchiveModal(item)}
+                      className="text-xs font-bold px-3 py-1.5 rounded-lg border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 text-amber-800 dark:text-amber-300 transition inline-flex items-center gap-1 cursor-pointer whitespace-nowrap disabled:opacity-60"
+                    >
+                      <Archive className="w-3.5 h-3.5" />
+                      <span>أرشفة</span>
+                    </button>
+                  )}
+
+                  {permissions.canDelete && (
+                    confirmDeleteQuoteId === item.id ? (
+                      <div className="inline-flex items-center gap-1.5 bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800 px-2.5 py-1 rounded-lg">
+                        <button
+                          type="button"
+                          disabled={deletingQuoteId === item.id}
+                          onClick={() => handleDeleteQuote(item.id)}
+                          className="text-xs font-bold text-rose-700 dark:text-rose-300 hover:underline cursor-pointer"
+                        >
+                          {deletingQuoteId === item.id ? 'جاري الحذف...' : 'تأكيد الحذف'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteQuoteId(null)}
+                          className="text-xs text-slate-500 hover:text-slate-700 cursor-pointer"
+                        >
+                          إلغاء
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteQuoteId(item.id)}
+                        className="text-xs font-bold px-3 py-1.5 rounded-lg border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/30 hover:bg-rose-100 text-rose-700 dark:text-rose-300 transition inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>حذف</span>
+                      </button>
+                    )
                   )}
                 </div>
               </div>
@@ -704,35 +951,51 @@ export const QuotesManagerModule: React.FC<QuotesManagerModuleProps> = ({
                 </div>
               </div>
 
-              <div className="space-y-2">
+              <div className="space-y-2.5">
                 <label className="block text-xs font-bold text-slate-700 dark:text-slate-200">
-                  سبب أو ملاحظة الأرشفة (اختياري)
+                  اختر سبب الأرشفة
                 </label>
                 <div className="flex flex-wrap gap-1.5">
                   {[
-                    'اقتباس مكرر',
-                    'تمت مراجعته وحفظه في الأرشيف',
-                    'معلومات الكتاب أو الصفحة غير مكتملة',
-                    'غير مطابق لمعايير النشر',
+                    ...archiveReasonsList,
+                    ...(archiveAllowNote ? ['سبب آخر'] : []),
                   ].map((preset) => (
                     <button
                       key={preset}
                       type="button"
-                      onClick={() => setArchiveReasonInput(preset)}
-                      className="text-[11px] font-semibold px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-amber-100 dark:hover:bg-amber-950/60 text-slate-700 dark:text-slate-200 transition cursor-pointer"
+                      onClick={() => setArchivePresetInput(preset)}
+                      className={`text-[11px] font-bold px-3 py-1.5 rounded-lg border transition cursor-pointer ${
+                        archivePresetInput === preset
+                          ? 'bg-amber-600 text-white border-amber-600'
+                          : 'bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 hover:bg-amber-50 dark:hover:bg-amber-950/60 text-slate-700 dark:text-slate-200'
+                      }`}
                     >
                       {preset}
                     </button>
                   ))}
                 </div>
-                <textarea
-                  rows={3}
-                  maxLength={400}
-                  value={archiveReasonInput}
-                  onChange={(e) => setArchiveReasonInput(e.target.value)}
-                  placeholder="اكتب سبب الأرشفة أو ملاحظة إدارية تظهر في تفاصيل الاقتباس وسجل الرقابة..."
-                  className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl p-3 text-xs sm:text-sm text-slate-900 dark:text-slate-100 outline-none focus:border-amber-500 resize-y"
-                />
+
+                {archiveAllowNote && (
+                  <div className="space-y-1.5 pt-1">
+                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-200">
+                      {archivePresetInput === 'سبب آخر'
+                        ? 'اكتب سبب الأرشفة'
+                        : 'ملاحظة إضافية (اختياري)'}
+                    </label>
+                    <textarea
+                      rows={3}
+                      maxLength={400}
+                      value={archiveNoteInput}
+                      onChange={(e) => setArchiveNoteInput(e.target.value)}
+                      placeholder={
+                        archivePresetInput === 'سبب آخر'
+                          ? 'اكتب سبب الأرشفة بوضوح...'
+                          : 'ملاحظة اختيارية تظهر في تفاصيل الأرشفة وسجل الرقابة...'
+                      }
+                      className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl p-3 text-xs sm:text-sm text-slate-900 dark:text-slate-100 outline-none focus:border-amber-500 resize-y"
+                    />
+                  </div>
+                )}
               </div>
             </div>
 
@@ -746,12 +1009,129 @@ export const QuotesManagerModule: React.FC<QuotesManagerModuleProps> = ({
               </button>
               <button
                 type="button"
-                disabled={updatingQuoteId === archiveModalQuote.id}
-                onClick={() => handleUpdateQuoteStatus(archiveModalQuote, 'hidden', archiveReasonInput)}
+                disabled={
+                  updatingQuoteId === archiveModalQuote.id ||
+                  (archivePresetInput === 'سبب آخر' && !archiveNoteInput.trim())
+                }
+                onClick={() =>
+                  handleUpdateQuoteStatus(archiveModalQuote, 'hidden', {
+                    archiveReasonPreset: archivePresetInput,
+                    archiveNote: archiveNoteInput,
+                  })
+                }
                 className="px-4 py-2.5 rounded-xl text-xs font-bold text-white bg-amber-600 hover:bg-amber-700 disabled:opacity-60 inline-flex items-center gap-1.5 cursor-pointer min-h-[42px] sm:min-h-0"
               >
                 <Archive className="w-3.5 h-3.5" />
                 <span>{updatingQuoteId === archiveModalQuote.id ? 'جاري الأرشفة...' : 'تأكيد الأرشفة'}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Reject Quote Modal (with optional reason & allow_resubmit toggle) */}
+      {rejectModalQuote && (
+        <div className="fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4" dir="rtl">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-t-3xl sm:rounded-2xl max-w-lg w-full shadow-2xl overflow-hidden flex flex-col max-h-[92dvh] animate-in slide-in-from-bottom sm:slide-in-from-bottom-0 sm:zoom-in-95 duration-200">
+            <div className="sm:hidden flex justify-center pt-2.5 pb-1 bg-rose-50 dark:bg-rose-950/40 shrink-0">
+              <span className="w-10 h-1.5 rounded-full bg-rose-300 dark:bg-rose-700/70" />
+            </div>
+            <div className="px-4 py-3 sm:p-5 bg-rose-50 dark:bg-rose-950/40 border-b border-rose-200 dark:border-rose-800/70 flex items-center justify-between shrink-0">
+              <div className="flex items-center gap-2 text-rose-900 dark:text-rose-200 font-extrabold text-sm sm:text-base">
+                <XCircle className="w-5 h-5 text-rose-600 dark:text-rose-400" />
+                <span>رفض الاقتباس #{rejectModalQuote.id}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setRejectModalQuote(null)}
+                className="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 w-10 h-10 sm:w-8 sm:h-8 flex items-center justify-center rounded-full hover:bg-rose-100/70 dark:hover:bg-slate-800 cursor-pointer shrink-0"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-4 sm:p-5 space-y-4 text-xs sm:text-sm overflow-y-auto flex-1 overscroll-contain">
+              <div className="bg-slate-50 dark:bg-slate-800/60 rounded-xl p-3 border border-slate-200 dark:border-slate-700 space-y-1">
+                <div className="font-bold text-slate-900 dark:text-slate-100">
+                  المرسل: {rejectModalQuote.submitted_by_name}
+                </div>
+                <div className="text-xs text-slate-600 dark:text-slate-300 line-clamp-2">
+                  «{rejectModalQuote.quote_text}»
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-200">
+                  سبب الرفض (اختياري — يظهر للطالب)
+                </label>
+                <textarea
+                  rows={3}
+                  maxLength={400}
+                  value={rejectReasonInput}
+                  onChange={(e) => setRejectReasonInput(e.target.value)}
+                  placeholder="مثال: يرجى مراجعة الضبط اللغوي أو التأكد من رقم الصفحة..."
+                  className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl p-3 text-xs sm:text-sm text-slate-900 dark:text-slate-100 outline-none focus:border-rose-500 resize-y"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <span className="block text-xs font-bold text-slate-700 dark:text-slate-200">
+                  هل يُسمح للطالب بتعديل الاقتباس وإعادة إرساله؟
+                </span>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setRejectAllowResubmit(true)}
+                    className={`p-3 rounded-xl border text-right transition cursor-pointer ${
+                      rejectAllowResubmit
+                        ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-400 text-emerald-900 dark:text-emerald-200'
+                        : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+                    }`}
+                  >
+                    <strong className="text-xs font-bold block">متاح للتعديل</strong>
+                    <span className="text-[11px] opacity-80 block mt-0.5">
+                      يمكن للطالب تعديله وإعادة إرساله للمراجعة.
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setRejectAllowResubmit(false)}
+                    className={`p-3 rounded-xl border text-right transition cursor-pointer ${
+                      !rejectAllowResubmit
+                        ? 'bg-rose-50 dark:bg-rose-950/40 border-rose-400 text-rose-900 dark:text-rose-200'
+                        : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+                    }`}
+                  >
+                    <strong className="text-xs font-bold block">غير متاح للتعديل</strong>
+                    <span className="text-[11px] opacity-80 block mt-0.5">
+                      رفض نهائي (يمكن للطالب حذفه من حسابه فقط).
+                    </span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div className="p-4 bg-slate-50 dark:bg-slate-800/50 border-t border-slate-200 dark:border-slate-800 flex items-center justify-end gap-2 shrink-0 safe-bottom">
+              <button
+                type="button"
+                onClick={() => setRejectModalQuote(null)}
+                className="px-4 py-2.5 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-300 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 cursor-pointer min-h-[42px] sm:min-h-0"
+              >
+                إلغاء
+              </button>
+              <button
+                type="button"
+                disabled={updatingQuoteId === rejectModalQuote.id}
+                onClick={() =>
+                  handleUpdateQuoteStatus(rejectModalQuote, 'rejected', {
+                    rejectionReason: rejectReasonInput,
+                    allowResubmit: rejectAllowResubmit,
+                  })
+                }
+                className="px-4 py-2.5 rounded-xl text-xs font-bold text-white bg-rose-600 hover:bg-rose-700 disabled:opacity-60 inline-flex items-center gap-1.5 cursor-pointer min-h-[42px] sm:min-h-0"
+              >
+                <XCircle className="w-3.5 h-3.5" />
+                <span>{updatingQuoteId === rejectModalQuote.id ? 'جاري الرفض...' : 'تأكيد الرفض'}</span>
               </button>
             </div>
           </div>
@@ -769,15 +1149,14 @@ export const QuotesManagerModule: React.FC<QuotesManagerModuleProps> = ({
               <div className="flex items-center gap-2.5 flex-wrap min-w-0">
                 <Quote className="w-5 h-5 text-emerald-400 shrink-0" />
                 <h3 className="text-sm sm:text-base font-extrabold">جميع تفاصيل الاقتباس #{selectedQuoteModal.id}</h3>
-                <span
-                  className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full ${
-                    selectedQuoteModal.status === 'approved'
-                      ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/30'
-                      : 'bg-amber-500/20 text-amber-300 border border-amber-400/30'
-                  }`}
-                >
-                  {selectedQuoteModal.status === 'approved' ? 'ظاهر / معتمد' : 'مؤرشف'}
-                </span>
+                {(() => {
+                  const badge = getQuoteStatusBadge(selectedQuoteModal.status);
+                  return (
+                    <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full ${badge.className}`}>
+                      {badge.label}
+                    </span>
+                  );
+                })()}
               </div>
               <button
                 type="button"
@@ -888,6 +1267,74 @@ export const QuotesManagerModule: React.FC<QuotesManagerModuleProps> = ({
                 </div>
               </div>
 
+              {/* Review Decision / Resubmission History Section */}
+              {(selectedQuoteModal.reviewed_by || selectedQuoteModal.reviewed_by_title || Number(selectedQuoteModal.revision_count || 0) > 0) && (
+                <div className="bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 rounded-2xl p-4 space-y-2 text-xs">
+                  <div className="font-extrabold text-slate-900 dark:text-slate-100 flex items-center justify-between gap-2 flex-wrap">
+                    <span className="inline-flex items-center gap-1.5">
+                      <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                      <span>بيانات المراجعة والتعديلات</span>
+                    </span>
+                    {Number(selectedQuoteModal.revision_count || 0) > 0 && (
+                      <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300 tabular-nums">
+                        مُعدّل {selectedQuoteModal.revision_count}×
+                      </span>
+                    )}
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-slate-600 dark:text-slate-300">
+                    {(selectedQuoteModal.reviewed_by || selectedQuoteModal.reviewed_by_title) && (
+                      <div>
+                        <span className="opacity-80">القرار بواسطة: </span>
+                        <strong className="text-slate-900 dark:text-slate-100">
+                          {selectedQuoteModal.reviewed_by_title || 'مراجع الاقتباسات'}
+                        </strong>
+                        {selectedQuoteModal.reviewed_by ? ` (${selectedQuoteModal.reviewed_by})` : ''}
+                      </div>
+                    )}
+                    {selectedQuoteModal.reviewed_at && (
+                      <div className="tabular-nums">
+                        <span className="opacity-80">وقت القرار: </span>
+                        <strong>{new Date(selectedQuoteModal.reviewed_at).toLocaleString('ar-SA-u-nu-latn')}</strong>
+                      </div>
+                    )}
+                    {selectedQuoteModal.last_resubmitted_at && (
+                      <div className="sm:col-span-2 tabular-nums text-indigo-700 dark:text-indigo-300">
+                        <span className="opacity-80">آخر تعديل وإعادة إرسال: </span>
+                        <strong>{new Date(selectedQuoteModal.last_resubmitted_at).toLocaleString('ar-SA-u-nu-latn')}</strong>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* Rejected Details Section */}
+              {selectedQuoteModal.status === 'rejected' && (
+                <div className="bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/70 rounded-2xl p-4 space-y-2 text-xs">
+                  <div className="font-extrabold text-rose-900 dark:text-rose-200 flex items-center justify-between gap-2 flex-wrap">
+                    <span className="inline-flex items-center gap-2 text-sm">
+                      <XCircle className="w-4 h-4 text-rose-600 dark:text-rose-400" />
+                      <span>تفاصيل رفض الاقتباس</span>
+                    </span>
+                    <span className="text-[11px] font-bold">
+                      {selectedQuoteModal.allow_resubmit ? 'متاح للتعديل وإعادة الإرسال' : 'غير متاح للتعديل'}
+                    </span>
+                  </div>
+                  <div className="bg-white/70 dark:bg-slate-900/60 border border-rose-200/80 dark:border-rose-800/60 rounded-xl p-2.5 text-rose-900 dark:text-rose-200">
+                    <span className="opacity-80 block mb-0.5">سبب الرفض:</span>
+                    <strong>{selectedQuoteModal.rejection_reason || 'لم يُذكر سبب للرفض'}</strong>
+                  </div>
+                  {selectedQuoteModal.deleted_by_student && (
+                    <div className="text-slate-600 dark:text-slate-300 text-[11px]">
+                      محذوف من قِبل الطالب
+                      {selectedQuoteModal.deleted_by_student_at
+                        ? ` بتاريخ ${new Date(selectedQuoteModal.deleted_by_student_at).toLocaleString('ar-SA-u-nu-latn')}`
+                        : ''}
+                      {' '}— محفوظ في سجل المرفوضات.
+                    </div>
+                  )}
+                </div>
+              )}
+
               {/* Archiving Details Section */}
               {selectedQuoteModal.status === 'hidden' && (
                 <div className="bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/70 rounded-2xl p-4 space-y-2">
@@ -915,34 +1362,56 @@ export const QuotesManagerModule: React.FC<QuotesManagerModuleProps> = ({
                     </div>
                     <div className="sm:col-span-2 bg-white/70 dark:bg-slate-900/60 border border-amber-200/80 dark:border-amber-800/60 rounded-xl p-2.5">
                       <span className="opacity-80 block mb-0.5">سبب / ملاحظة الأرشفة:</span>
-                      <strong>{selectedQuoteModal.archive_reason || 'أرشفة إدارية بدون سبب مضاف'}</strong>
+                      <strong>
+                        {selectedQuoteModal.archive_reason_preset
+                          ? `${selectedQuoteModal.archive_reason_preset}${selectedQuoteModal.archive_note ? ` — ${selectedQuoteModal.archive_note}` : ''}`
+                          : selectedQuoteModal.archive_reason || 'أرشفة إدارية بدون سبب مضاف'}
+                      </strong>
                     </div>
                   </div>
                 </div>
               )}
             </div>
 
-            <div className="p-4 bg-slate-50 dark:bg-slate-800/60 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 shrink-0 safe-bottom">
-              <button
-                type="button"
-                disabled={updatingQuoteId === selectedQuoteModal.id}
-                onClick={() => {
-                  if (selectedQuoteModal.status === 'approved') {
-                    setArchiveModalQuote(selectedQuoteModal);
-                    setArchiveReasonInput('');
-                  } else {
-                    handleUpdateQuoteStatus(selectedQuoteModal, 'approved');
-                  }
-                }}
-                className={`text-xs font-bold px-4 py-2.5 rounded-xl border transition cursor-pointer inline-flex items-center gap-1.5 min-h-[42px] sm:min-h-0 ${
-                  selectedQuoteModal.status === 'approved'
-                    ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300 hover:bg-amber-100'
-                    : 'bg-emerald-600 hover:bg-emerald-700 border-emerald-600 text-white'
-                }`}
-              >
-                {selectedQuoteModal.status === 'approved' ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                <span>{selectedQuoteModal.status === 'approved' ? 'أرشفة الاقتباس' : 'إعادة اعتماد وإظهار'}</span>
-              </button>
+            <div className="p-4 bg-slate-50 dark:bg-slate-800/60 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 flex-wrap shrink-0 safe-bottom">
+              <div className="flex items-center gap-2 flex-wrap">
+                {permissions.canReview && selectedQuoteModal.status !== 'approved' && (
+                  <button
+                    type="button"
+                    disabled={updatingQuoteId === selectedQuoteModal.id}
+                    onClick={() => handleUpdateQuoteStatus(selectedQuoteModal, 'approved')}
+                    className="text-xs font-bold px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white transition cursor-pointer inline-flex items-center gap-1.5 min-h-[42px] sm:min-h-0"
+                  >
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    <span>{selectedQuoteModal.status === 'pending_review' ? 'اعتماد ونشر' : 'إعادة اعتماد وإظهار'}</span>
+                  </button>
+                )}
+                {permissions.canReview &&
+                  (selectedQuoteModal.status === 'pending_review' || selectedQuoteModal.status === 'approved') && (
+                    <button
+                      type="button"
+                      disabled={updatingQuoteId === selectedQuoteModal.id}
+                      onClick={() => openRejectModal(selectedQuoteModal)}
+                      className="text-xs font-bold px-4 py-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 hover:bg-rose-100 transition cursor-pointer inline-flex items-center gap-1.5 min-h-[42px] sm:min-h-0"
+                    >
+                      <XCircle className="w-3.5 h-3.5" />
+                      <span>رفض</span>
+                    </button>
+                  )}
+                {((permissions.canArchive && selectedQuoteModal.status === 'approved') ||
+                  (permissions.canReview &&
+                    (selectedQuoteModal.status === 'pending_review' || selectedQuoteModal.status === 'rejected'))) && (
+                  <button
+                    type="button"
+                    disabled={updatingQuoteId === selectedQuoteModal.id}
+                    onClick={() => openArchiveModal(selectedQuoteModal)}
+                    className="text-xs font-bold px-4 py-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300 hover:bg-amber-100 transition cursor-pointer inline-flex items-center gap-1.5 min-h-[42px] sm:min-h-0"
+                  >
+                    <Archive className="w-3.5 h-3.5" />
+                    <span>أرشفة الاقتباس</span>
+                  </button>
+                )}
+              </div>
               <button
                 type="button"
                 onClick={() => setSelectedQuoteModal(null)}

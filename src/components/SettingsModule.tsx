@@ -61,7 +61,10 @@ import {
   Globe,
   Plus,
   Trash2,
-  Edit3
+  Edit3,
+  Archive,
+  ArrowUp,
+  ArrowDown,
 } from 'lucide-react';
 import { User as UserType } from '../types';
 import { getStoredAuthHeaders } from '../utils/authInterceptor';
@@ -324,6 +327,24 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
   const [readingGroupName, setReadingGroupName] = useState('مجموعة القراءة');
   const [magazinesQuotesAllowedUserIds, setMagazinesQuotesAllowedUserIds] = useState<number[]>([]);
   const [magazinesQuotesBlockedUserIds, setMagazinesQuotesBlockedUserIds] = useState<number[]>([]);
+  // Quote Review, Archive & Delete Workflow Settings (Super Admin Only)
+  const DEFAULT_QUOTE_ARCHIVE_REASONS = [
+    'اقتباس مكرر',
+    'تمت مراجعته وحفظه في الأرشيف',
+    'معلومات الكتاب أو الصفحة غير مكتملة',
+    'غير مطابق لمعايير النشر',
+  ];
+  const [quoteReviewerUserId, setQuoteReviewerUserId] = useState<string>('');
+  const [quoteReviewerTitle, setQuoteReviewerTitle] = useState<string>('مراجع الاقتباسات');
+  const [quotePendingViewMode, setQuotePendingViewMode] = useState<'reviewer_and_admin' | 'managers_and_reviewer' | 'custom'>('reviewer_and_admin');
+  const [quotePendingViewUserIds, setQuotePendingViewUserIds] = useState<number[]>([]);
+  const [quoteAllowManagerDelete, setQuoteAllowManagerDelete] = useState<'true' | 'false'>('false');
+  const [quoteArchiveReasons, setQuoteArchiveReasons] = useState<string[]>(DEFAULT_QUOTE_ARCHIVE_REASONS);
+  const [quoteArchiveAllowNote, setQuoteArchiveAllowNote] = useState<'true' | 'false'>('true');
+  const [newArchiveReasonDraft, setNewArchiveReasonDraft] = useState('');
+  const [editingArchiveReasonIdx, setEditingArchiveReasonIdx] = useState<number | null>(null);
+  const [editingArchiveReasonVal, setEditingArchiveReasonVal] = useState('');
+  const [quoteWorkflowSyncStatus, setQuoteWorkflowSyncStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
   const [visibilityUsersList, setVisibilityUsersList] = useState<UserType[]>([]);
   const [loadingVisibilityUsers, setLoadingVisibilityUsers] = useState(false);
   const [visibilitySearch, setVisibilitySearch] = useState('');
@@ -815,6 +836,54 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
           );
           setMagazinesQuotesBlockedUserIds(parsedIds);
         }
+        if (data.magazines_quotes_reviewer_user_id !== undefined) {
+          const rid = Number(data.magazines_quotes_reviewer_user_id);
+          setQuoteReviewerUserId(Number.isInteger(rid) && rid > 0 ? String(rid) : '');
+        }
+        if (data.magazines_quotes_reviewer_title !== undefined) {
+          setQuoteReviewerTitle(String(data.magazines_quotes_reviewer_title || '').trim() || 'مراجع الاقتباسات');
+        }
+        if (data.magazines_quotes_pending_view_mode !== undefined) {
+          const m = String(data.magazines_quotes_pending_view_mode || '').trim();
+          setQuotePendingViewMode(
+            m === 'managers_and_reviewer' || m === 'custom' ? m : 'reviewer_and_admin'
+          );
+        }
+        if (data.magazines_quotes_pending_view_user_ids !== undefined) {
+          const parsedPendingIds = Array.from(
+            new Set(
+              String(data.magazines_quotes_pending_view_user_ids || '')
+                .split(',')
+                .map((x: string) => Number(x.trim()))
+                .filter((n: number) => Number.isInteger(n) && n > 0)
+            )
+          );
+          setQuotePendingViewUserIds(parsedPendingIds);
+        }
+        if (data.magazines_quotes_allow_manager_delete !== undefined) {
+          setQuoteAllowManagerDelete(
+            String(data.magazines_quotes_allow_manager_delete) === 'true' ? 'true' : 'false'
+          );
+        }
+        if (data.magazines_quotes_archive_reasons !== undefined) {
+          try {
+            const raw = String(data.magazines_quotes_archive_reasons || '').trim();
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed)) {
+              const cleaned = parsed
+                .map((x) => String(x || '').trim())
+                .filter(Boolean);
+              setQuoteArchiveReasons(cleaned.length > 0 ? cleaned : DEFAULT_QUOTE_ARCHIVE_REASONS);
+            }
+          } catch {
+            // keep default reasons on malformed value
+          }
+        }
+        if (data.magazines_quotes_archive_allow_note !== undefined) {
+          setQuoteArchiveAllowNote(
+            String(data.magazines_quotes_archive_allow_note) === 'false' ? 'false' : 'true'
+          );
+        }
       })
       .catch((err) => {
         console.error('Error fetching settings:', err);
@@ -1004,6 +1073,13 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
             reading_group_name: readingGroupName.trim() || 'مجموعة القراءة',
             magazines_quotes_allowed_user_ids: magazinesQuotesAllowedUserIds.join(','),
             magazines_quotes_blocked_user_ids: magazinesQuotesBlockedUserIds.join(','),
+            magazines_quotes_reviewer_user_id: quoteReviewerUserId.trim(),
+            magazines_quotes_reviewer_title: quoteReviewerTitle.trim() || 'مراجع الاقتباسات',
+            magazines_quotes_pending_view_mode: quotePendingViewMode,
+            magazines_quotes_pending_view_user_ids: quotePendingViewUserIds.join(','),
+            magazines_quotes_allow_manager_delete: quoteAllowManagerDelete,
+            magazines_quotes_archive_reasons: JSON.stringify(quoteArchiveReasons),
+            magazines_quotes_archive_allow_note: quoteArchiveAllowNote,
           }
         : {}),
     };
@@ -1105,6 +1181,60 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
       setTimeout(() => setMagazinesSyncStatus('idle'), 2500);
     } catch {
       setMagazinesSyncStatus('error');
+    }
+  };
+
+  const persistQuoteWorkflowSettings = async (overrides?: {
+    reviewerUserId?: string;
+    reviewerTitle?: string;
+    pendingViewMode?: 'reviewer_and_admin' | 'managers_and_reviewer' | 'custom';
+    pendingViewUserIds?: number[];
+    allowManagerDelete?: 'true' | 'false';
+    archiveReasons?: string[];
+    archiveAllowNote?: 'true' | 'false';
+  }) => {
+    if (currentUser?.role !== 'admin') return;
+    setQuoteWorkflowSyncStatus('saving');
+    const nextReviewerId = overrides?.reviewerUserId ?? quoteReviewerUserId;
+    const nextReviewerTitle = (overrides?.reviewerTitle ?? quoteReviewerTitle).trim() || 'مراجع الاقتباسات';
+    const nextPendingMode = overrides?.pendingViewMode ?? quotePendingViewMode;
+    const nextPendingIds = overrides?.pendingViewUserIds ?? quotePendingViewUserIds;
+    const nextAllowMgrDelete = overrides?.allowManagerDelete ?? quoteAllowManagerDelete;
+    const nextReasons = (overrides?.archiveReasons ?? quoteArchiveReasons)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const nextAllowNote = overrides?.archiveAllowNote ?? quoteArchiveAllowNote;
+    try {
+      const res = await fetch('/api/settings', {
+        method: 'PUT',
+        headers: {
+          ...getStoredAuthHeaders(),
+          'Content-Type': 'application/json',
+          'x-caller-name': encodeURIComponent(currentUser?.full_name || currentUser?.username || 'مشرف المكتبة'),
+          'x-caller-role': currentUser?.role || 'admin',
+          'x-caller-id': String(currentUser?.id || 0),
+        },
+        body: JSON.stringify({
+          magazines_quotes_reviewer_user_id: nextReviewerId.trim(),
+          magazines_quotes_reviewer_title: nextReviewerTitle,
+          magazines_quotes_pending_view_mode: nextPendingMode,
+          magazines_quotes_pending_view_user_ids: nextPendingIds.join(','),
+          magazines_quotes_allow_manager_delete: nextAllowMgrDelete,
+          magazines_quotes_archive_reasons: JSON.stringify(
+            nextReasons.length > 0 ? nextReasons : DEFAULT_QUOTE_ARCHIVE_REASONS
+          ),
+          magazines_quotes_archive_allow_note: nextAllowNote,
+        }),
+      });
+      if (!res.ok) {
+        setQuoteWorkflowSyncStatus('error');
+        return;
+      }
+      setQuoteWorkflowSyncStatus('saved');
+      if (onRefreshData) onRefreshData();
+      setTimeout(() => setQuoteWorkflowSyncStatus('idle'), 2800);
+    } catch {
+      setQuoteWorkflowSyncStatus('error');
     }
   };
 
@@ -3747,6 +3877,398 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
                   })()}
                 </div>
               )}
+            </div>
+          </div>
+
+          {/* Section 5: Quote Review Workflow, Reviewer Title, Pending Visibility, Delete RBAC & Archive Reasons */}
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-5 sm:p-6 shadow-xs space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-4">
+              <div className="space-y-1">
+                <h4 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+                  <UserCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                  <span>5. مسار مراجعة واعتماد وأرشفة وحذف الاقتباسات</span>
+                </h4>
+                <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                  كل اقتباس جديد يدخل بحالة «قيد المراجعة» حتى يعتمده المراجع المعين أو المشرف العام، ثم يظهر تلقائياً لجميع أمناء المكتبة المصرح لهم.
+                </p>
+              </div>
+              <div className="flex items-center gap-2 shrink-0 self-start sm:self-auto">
+                {quoteWorkflowSyncStatus === 'saved' && (
+                  <span className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 inline-flex items-center gap-1">
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    <span>تم الحفظ</span>
+                  </span>
+                )}
+                {quoteWorkflowSyncStatus === 'error' && (
+                  <span className="text-[11px] font-bold text-rose-600 dark:text-rose-400 inline-flex items-center gap-1">
+                    <AlertCircle className="w-3.5 h-3.5" />
+                    <span>تعذر الحفظ</span>
+                  </span>
+                )}
+                <button
+                  type="button"
+                  disabled={quoteWorkflowSyncStatus === 'saving'}
+                  onClick={() => persistQuoteWorkflowSettings()}
+                  className="bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-xs font-bold px-4 py-2 rounded-xl transition inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                >
+                  <Save className="w-3.5 h-3.5" />
+                  <span>{quoteWorkflowSyncStatus === 'saving' ? 'جاري الحفظ...' : 'حفظ إعدادات المراجعة'}</span>
+                </button>
+              </div>
+            </div>
+
+            {/* 5a. Reviewer Designation & Custom Title */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-2xl p-4 space-y-2">
+                <label
+                  htmlFor="select-quote-reviewer"
+                  className="block text-xs font-bold text-slate-900 dark:text-slate-100"
+                >
+                  المراجع المعين للاقتباسات
+                </label>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  اختر مسؤول مكتبة أو أمين مكتبة لمراجعة واعتماد ورفض الاقتباسات الجديدة.
+                </p>
+                <select
+                  id="select-quote-reviewer"
+                  value={quoteReviewerUserId}
+                  onChange={(e) => setQuoteReviewerUserId(e.target.value)}
+                  className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2.5 text-xs font-bold text-slate-900 dark:text-slate-100 outline-none focus:ring-2 focus:ring-emerald-500"
+                >
+                  <option value="">المشرف العام فقط (لا يوجد مراجع معين)</option>
+                  {visibilityUsersList
+                    .filter((u) => u.role === 'manager' || u.role === 'librarian')
+                    .map((u) => (
+                      <option key={`reviewer-${u.id}`} value={String(u.id)}>
+                        {u.full_name || u.username} — {u.role === 'manager' ? 'مسؤول مكتبة' : 'أمين مكتبة'} (@{u.username})
+                      </option>
+                    ))}
+                </select>
+                {quoteReviewerUserId &&
+                  !visibilityUsersList.some((u) => String(u.id) === quoteReviewerUserId) &&
+                  !loadingVisibilityUsers && (
+                    <span className="text-[11px] text-amber-600 dark:text-amber-400 block">
+                      الحساب المحدد (#{quoteReviewerUserId}) غير ظاهر في القائمة الحالية أو تم تعطيله.
+                    </span>
+                  )}
+              </div>
+
+              <div className="bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-2xl p-4 space-y-2">
+                <label
+                  htmlFor="input-quote-reviewer-title"
+                  className="block text-xs font-bold text-slate-900 dark:text-slate-100"
+                >
+                  اللقب المخصص للمراجع
+                </label>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  يظهر هذا اللقب مع قرارات المراجعة للطالب ولإدارة المكتبة (مثل: محرر مجلة الفيصل).
+                </p>
+                <input
+                  id="input-quote-reviewer-title"
+                  type="text"
+                  maxLength={60}
+                  value={quoteReviewerTitle}
+                  onChange={(e) => setQuoteReviewerTitle(e.target.value)}
+                  placeholder="مراجع الاقتباسات"
+                  className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2.5 text-xs font-bold text-slate-900 dark:text-slate-100 outline-none focus:ring-2 focus:ring-emerald-500"
+                />
+              </div>
+            </div>
+
+            {/* 5b. Pending Quotes Visibility */}
+            <div className="bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-2xl p-4 space-y-3">
+              <div>
+                <strong className="text-xs font-bold text-slate-900 dark:text-slate-100 block">
+                  من يمكنه رؤية الاقتباسات الجديدة «قيد المراجعة» قبل اعتمادها؟
+                </strong>
+                <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                  لا تظهر الاقتباسات قيد المراجعة لبقية أمناء المكتبة إلا بعد اعتمادها ونشرها.
+                </span>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+                {[
+                  {
+                    id: 'reviewer_and_admin' as const,
+                    title: 'المراجع والمشرف العام فقط',
+                    desc: 'الوضع الافتراضي والأكثر خصوصية.',
+                  },
+                  {
+                    id: 'managers_and_reviewer' as const,
+                    title: 'المراجع + جميع مسؤولي المكتبة',
+                    desc: 'يتيح لجميع المسؤولين الاطلاع قبل الاعتماد.',
+                  },
+                  {
+                    id: 'custom' as const,
+                    title: 'تخصيص حسابات إضافية',
+                    desc: 'اختر موظفين محددين لرؤية قائمة المراجعة.',
+                  },
+                ].map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setQuotePendingViewMode(opt.id)}
+                    className={`p-3 rounded-xl border text-right transition cursor-pointer ${
+                      quotePendingViewMode === opt.id
+                        ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
+                        : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-emerald-400'
+                    }`}
+                  >
+                    <strong className="text-xs font-bold block">{opt.title}</strong>
+                    <span className={`text-[11px] block mt-0.5 ${quotePendingViewMode === opt.id ? 'text-emerald-50' : 'text-slate-500 dark:text-slate-400'}`}>
+                      {opt.desc}
+                    </span>
+                  </button>
+                ))}
+              </div>
+
+              {quotePendingViewMode === 'custom' && (
+                <div className="pt-2 space-y-2">
+                  <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300 block">
+                    اختر الحسابات الإضافية المصرح لها برؤية الاقتباسات قيد المراجعة:
+                  </span>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 max-h-48 overflow-y-auto">
+                    {visibilityUsersList
+                      .filter((u) => u.role === 'manager' || u.role === 'librarian')
+                      .map((u) => {
+                        const checked = quotePendingViewUserIds.includes(u.id);
+                        return (
+                          <label
+                            key={`pending-viewer-${u.id}`}
+                            className={`flex items-center gap-2 p-2.5 rounded-xl border text-xs cursor-pointer transition ${
+                              checked
+                                ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-700 text-emerald-900 dark:text-emerald-200'
+                                : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300'
+                            }`}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={() =>
+                                setQuotePendingViewUserIds((prev) =>
+                                  prev.includes(u.id) ? prev.filter((id) => id !== u.id) : [...prev, u.id]
+                                )
+                              }
+                              className="w-4 h-4 rounded text-emerald-600 cursor-pointer"
+                            />
+                            <span className="truncate font-semibold">
+                              {u.full_name || u.username}
+                              <span className="text-[10px] opacity-70 mr-1">
+                                ({u.role === 'manager' ? 'مسؤول' : 'أمين مكتبة'})
+                              </span>
+                            </span>
+                          </label>
+                        );
+                      })}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* 5c. Permanent Deletion Permissions */}
+            <div className="bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="space-y-1">
+                <strong className="text-xs font-bold text-slate-900 dark:text-slate-100 block">
+                  صلاحية الحذف النهائي للاقتباسات
+                </strong>
+                <span className="text-[11px] text-slate-500 dark:text-slate-400 block">
+                  لا يمكن لأمين المكتبة (librarian) حذف الاقتباسات نهائياً في أي حال، ويمكنه الأرشفة فقط.
+                </span>
+              </div>
+              <div className="flex items-center gap-1 bg-white dark:bg-slate-900 p-1 rounded-xl border border-slate-200 dark:border-slate-700 shrink-0 self-start sm:self-auto">
+                <button
+                  type="button"
+                  onClick={() => setQuoteAllowManagerDelete('false')}
+                  className={`px-3 py-1.5 rounded-lg text-[11px] font-bold transition cursor-pointer whitespace-nowrap ${
+                    quoteAllowManagerDelete === 'false'
+                      ? 'bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900'
+                      : 'text-slate-600 dark:text-slate-300'
+                  }`}
+                >
+                  المشرف العام فقط
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setQuoteAllowManagerDelete('true')}
+                  className={`px-3 py-1.5 rounded-lg text-[11px] font-bold transition cursor-pointer whitespace-nowrap ${
+                    quoteAllowManagerDelete === 'true'
+                      ? 'bg-rose-600 text-white'
+                      : 'text-slate-600 dark:text-slate-300'
+                  }`}
+                >
+                  السماح للمسؤول أيضاً
+                </button>
+              </div>
+            </div>
+
+            {/* 5d. Archive Reasons List & Optional Note Toggle */}
+            <div className="bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-2xl p-4 space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                  <strong className="text-xs font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
+                    <Archive className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+                    <span>قائمة أسباب الأرشفة الجاهزة</span>
+                  </strong>
+                  <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                    تظهر لأمناء المكتبة والمراجع عند أرشفة الاقتباسات.
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setQuoteArchiveReasons(DEFAULT_QUOTE_ARCHIVE_REASONS)}
+                  className="text-[11px] font-bold text-slate-600 dark:text-slate-300 hover:text-amber-700 dark:hover:text-amber-400 inline-flex items-center gap-1 cursor-pointer self-start sm:self-auto"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>استعادة الأسباب الافتراضية</span>
+                </button>
+              </div>
+
+              <div className="space-y-2">
+                {quoteArchiveReasons.map((reason, idx) => (
+                  <div
+                    key={`arch-reason-${idx}`}
+                    className="flex items-center gap-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2"
+                  >
+                    {editingArchiveReasonIdx === idx ? (
+                      <>
+                        <input
+                          type="text"
+                          maxLength={120}
+                          value={editingArchiveReasonVal}
+                          onChange={(e) => setEditingArchiveReasonVal(e.target.value)}
+                          className="flex-1 bg-slate-50 dark:bg-slate-800 border border-amber-400 rounded-lg px-2.5 py-1 text-xs text-slate-900 dark:text-slate-100 outline-none"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const cleaned = editingArchiveReasonVal.trim();
+                            if (cleaned) {
+                              setQuoteArchiveReasons((prev) => prev.map((r, i) => (i === idx ? cleaned : r)));
+                            }
+                            setEditingArchiveReasonIdx(null);
+                          }}
+                          className="p-1.5 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 cursor-pointer"
+                          title="حفظ"
+                        >
+                          <Check className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setEditingArchiveReasonIdx(null)}
+                          className="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 cursor-pointer"
+                          title="إلغاء"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <span className="text-xs font-semibold text-slate-800 dark:text-slate-100 flex-1 min-w-0 truncate">
+                          {reason}
+                        </span>
+                        <button
+                          type="button"
+                          disabled={idx === 0}
+                          onClick={() =>
+                            setQuoteArchiveReasons((prev) => {
+                              if (idx === 0) return prev;
+                              const copy = [...prev];
+                              [copy[idx - 1], copy[idx]] = [copy[idx], copy[idx - 1]];
+                              return copy;
+                            })
+                          }
+                          className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 disabled:opacity-30 cursor-pointer"
+                          title="تحريك للأعلى"
+                        >
+                          <ArrowUp className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={idx === quoteArchiveReasons.length - 1}
+                          onClick={() =>
+                            setQuoteArchiveReasons((prev) => {
+                              if (idx >= prev.length - 1) return prev;
+                              const copy = [...prev];
+                              [copy[idx + 1], copy[idx]] = [copy[idx], copy[idx + 1]];
+                              return copy;
+                            })
+                          }
+                          className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 disabled:opacity-30 cursor-pointer"
+                          title="تحريك للأسفل"
+                        >
+                          <ArrowDown className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingArchiveReasonIdx(idx);
+                            setEditingArchiveReasonVal(reason);
+                          }}
+                          className="p-1.5 rounded-lg text-slate-500 hover:text-blue-600 dark:hover:text-blue-400 cursor-pointer"
+                          title="تعديل"
+                        >
+                          <Edit3 className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={quoteArchiveReasons.length <= 1}
+                          onClick={() => setQuoteArchiveReasons((prev) => prev.filter((_, i) => i !== idx))}
+                          className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 disabled:opacity-30 cursor-pointer"
+                          title="حذف"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </>
+                    )}
+                  </div>
+                ))}
+              </div>
+
+              <div className="flex flex-col sm:flex-row gap-2">
+                <input
+                  type="text"
+                  maxLength={120}
+                  value={newArchiveReasonDraft}
+                  onChange={(e) => setNewArchiveReasonDraft(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      const cleaned = newArchiveReasonDraft.trim();
+                      if (cleaned && !quoteArchiveReasons.includes(cleaned)) {
+                        setQuoteArchiveReasons((prev) => [...prev, cleaned]);
+                        setNewArchiveReasonDraft('');
+                      }
+                    }
+                  }}
+                  placeholder="أضف سبب أرشفة جديداً..."
+                  className="flex-1 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-slate-100 outline-none focus:ring-2 focus:ring-amber-500"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    const cleaned = newArchiveReasonDraft.trim();
+                    if (cleaned && !quoteArchiveReasons.includes(cleaned)) {
+                      setQuoteArchiveReasons((prev) => [...prev, cleaned]);
+                      setNewArchiveReasonDraft('');
+                    }
+                  }}
+                  className="bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold px-4 py-2 rounded-xl inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>إضافة السبب</span>
+                </button>
+              </div>
+
+              <label className="flex items-center gap-2.5 pt-2 border-t border-slate-200/70 dark:border-slate-700/70 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={quoteArchiveAllowNote === 'true'}
+                  onChange={(e) => setQuoteArchiveAllowNote(e.target.checked ? 'true' : 'false')}
+                  className="w-4 h-4 rounded text-amber-600 cursor-pointer"
+                />
+                <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+                  السماح لأمين المكتبة والمراجع بكتابة ملاحظة إضافية أو اختيار «سبب آخر» عند الأرشفة
+                </span>
+              </label>
             </div>
           </div>
         </div>
