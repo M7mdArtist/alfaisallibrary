@@ -153,6 +153,8 @@ export default function App() {
   const [approvedQuotesFeed, setApprovedQuotesFeed] = useState<MagazineQuote[]>([]);
   const [quotesFeedAllowed, setQuotesFeedAllowed] = useState<boolean>(false);
   const [serverQuotesTabAllowed, setServerQuotesTabAllowed] = useState<boolean | null>(null);
+  const [isLimitedQuotesPanel, setIsLimitedQuotesPanel] = useState<boolean>(false);
+  const [quotesReviewerTitle, setQuotesReviewerTitle] = useState<string>('');
 
   // Cross-module states
   const [preselectedBook, setPreselectedBook] = useState<Book | null>(null);
@@ -222,6 +224,15 @@ export default function App() {
                     }
                     if (meData?.quotesAccess && typeof meData.quotesAccess.canViewFeed === 'boolean') {
                       setQuotesFeedAllowed(meData.quotesAccess.canViewFeed);
+                    }
+                    if (meData?.quotesAccess) {
+                      const limited = Boolean(meData.quotesAccess.isLimitedQuotesPanel);
+                      setIsLimitedQuotesPanel(limited);
+                      setQuotesReviewerTitle(String(meData.quotesAccess.reviewerTitle || ''));
+                      if (limited) {
+                        setSupervisorTab('quotes');
+                        setViewMode('supervisor');
+                      }
                     }
                   })
                   .catch(() => {});
@@ -355,6 +366,38 @@ export default function App() {
       }
 
       if (!isStaff) {
+        const storedToken = localStorage.getItem('faisal_library_token');
+        const isKiosk = Boolean(currentUser?.is_search_only || currentUser?.role === 'search_only');
+        if (currentUser && !isKiosk && storedToken) {
+          const authHeaders: Record<string, string> = {
+            ...getStoredAuthHeaders(),
+            authorization: `Bearer ${storedToken}`,
+            'x-auth-token': storedToken,
+          };
+          const [meRes, statsRes] = await Promise.all([
+            fetch('/api/auth/me', { headers: authHeaders, cache: 'no-store' }),
+            fetch('/api/stats', { cache: 'no-store' }),
+          ]);
+          const [meData, statsData] = await Promise.all([
+            safeJson<any>(meRes, null),
+            safeJson(statsRes, null),
+          ]);
+          if (statsData) setStats(statsData);
+          if (meData?.quotesAccess) {
+            if (typeof meData.quotesAccess.canViewTab === 'boolean') {
+              setServerQuotesTabAllowed(meData.quotesAccess.canViewTab);
+            }
+            if (typeof meData.quotesAccess.canViewFeed === 'boolean') {
+              setQuotesFeedAllowed(meData.quotesAccess.canViewFeed);
+            }
+            const limited = Boolean(meData.quotesAccess.isLimitedQuotesPanel);
+            setIsLimitedQuotesPanel(limited);
+            setQuotesReviewerTitle(String(meData.quotesAccess.reviewerTitle || ''));
+            if (!limited) {
+              setViewMode((prev) => (prev === 'supervisor' ? 'student' : prev));
+            }
+          }
+        }
         return;
       }
 
@@ -408,6 +451,10 @@ export default function App() {
       if (meData?.quotesAccess && typeof meData.quotesAccess.canViewFeed === 'boolean') {
         setQuotesFeedAllowed(meData.quotesAccess.canViewFeed);
       }
+      if (meData?.quotesAccess) {
+        setIsLimitedQuotesPanel(Boolean(meData.quotesAccess.isLimitedQuotesPanel));
+        setQuotesReviewerTitle(String(meData.quotesAccess.reviewerTitle || ''));
+      }
     } catch (err) {
       console.warn('Error fetching data (device might be offline):', err);
       const offlineCatalog = loadCatalogOffline();
@@ -432,6 +479,8 @@ export default function App() {
       setApprovedQuotesFeed([]);
       setQuotesFeedAllowed(false);
       setServerQuotesTabAllowed(null);
+      setIsLimitedQuotesPanel(false);
+      setQuotesReviewerTitle('');
       return;
     }
     const isKiosk = Boolean(currentUser.is_search_only || currentUser.role === 'search_only');
@@ -513,14 +562,41 @@ export default function App() {
     } else {
       localStorage.setItem('faisal_library_user', JSON.stringify(user));
       if (user.role === 'admin' || user.role === 'manager' || user.role === 'librarian') {
+        setIsLimitedQuotesPanel(false);
         if (user.role !== 'admin' && (supervisorTab === 'settings' || supervisorTab === 'vps')) {
           setSupervisorTab('alerts');
         }
         setViewMode('supervisor');
       } else {
         setTheme('light');
-        setViewMode('student');
-        setSupervisorTab('alerts');
+        const token = localStorage.getItem('faisal_library_token');
+        let openedLimited = false;
+        if (token) {
+          try {
+            const meRes = await fetch('/api/auth/me', {
+              cache: 'no-store',
+              headers: { Authorization: `Bearer ${token}` },
+            });
+            if (meRes.ok) {
+              const meData = await meRes.json().catch(() => null);
+              if (meData?.quotesAccess?.isLimitedQuotesPanel) {
+                setIsLimitedQuotesPanel(true);
+                setServerQuotesTabAllowed(true);
+                setQuotesReviewerTitle(String(meData.quotesAccess.reviewerTitle || ''));
+                setSupervisorTab('quotes');
+                setViewMode('supervisor');
+                openedLimited = true;
+              }
+            }
+          } catch {
+            // fallback to student view
+          }
+        }
+        if (!openedLimited) {
+          setIsLimitedQuotesPanel(false);
+          setViewMode('student');
+          setSupervisorTab('alerts');
+        }
       }
       if (pendingRouteAfterAuthRef.current) {
         const targetPath = pendingRouteAfterAuthRef.current;
@@ -549,6 +625,10 @@ export default function App() {
     setStudentLoans([]);
     setSavedBooks([]);
     setStudentQuotes([]);
+    setIsLimitedQuotesPanel(false);
+    setQuotesReviewerTitle('');
+    setServerQuotesTabAllowed(null);
+    setQuotesFeedAllowed(false);
   };
 
   // Student Borrow Request submission
@@ -1213,9 +1293,11 @@ export default function App() {
     .split(',')
     .map((r) => r.trim())
     .filter(Boolean);
+  const canAccessAdminPanel = isSupervisorUser || isLimitedQuotesPanel;
   const canViewQuotesTab = Boolean(
     currentUser &&
       (currentUser.role === 'admin' ||
+        isLimitedQuotesPanel ||
         (isSupervisorUser &&
           (serverQuotesTabAllowed !== null
             ? serverQuotesTabAllowed
@@ -1223,13 +1305,19 @@ export default function App() {
   );
 
   useEffect(() => {
+    if (isLimitedQuotesPanel) {
+      if (supervisorTab !== 'quotes' && supervisorTab !== 'stats') {
+        setSupervisorTab('quotes');
+      }
+      return;
+    }
     if (supervisorTab === 'magazines' && !canManageMagazines) {
       setSupervisorTab('alerts');
     }
     if (supervisorTab === 'quotes' && !canViewQuotesTab) {
       setSupervisorTab('alerts');
     }
-  }, [supervisorTab, canManageMagazines, canViewQuotesTab]);
+  }, [supervisorTab, canManageMagazines, canViewQuotesTab, isLimitedQuotesPanel]);
 
   // Enforce: Dark Mode is strictly limited to supervisors only
   useEffect(() => {
@@ -1363,23 +1451,28 @@ export default function App() {
         </Suspense>
       ) : (
         <>
-          {/* 1. If currently in Student View AND logged in as supervisor: Show Quick Banner to return */}
-          {viewMode === 'student' && isSupervisorUser && (
+          {/* 1. If currently in Student View AND logged in as supervisor / external quotes manager: Show Quick Banner to return */}
+          {viewMode === 'student' && canAccessAdminPanel && (
             <div className="bg-slate-900 text-slate-200 px-3 sm:px-4 py-2 border-b border-slate-800 text-xs z-50">
               <div className="max-w-6xl mx-auto w-full flex flex-col sm:flex-row items-center justify-between gap-2">
                 <div className="flex items-center gap-2 text-center sm:text-right">
                   <span className="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>
                   <span>
-                    أنت مسجل كـ <strong>{currentUser.full_name}</strong> ({getUserRoleLabel(currentUser)}) وتستعرض واجهة الطالب حالياً.
+                    أنت مسجل كـ <strong>{currentUser.full_name}</strong> ({isLimitedQuotesPanel ? (quotesReviewerTitle || 'مدير الاقتباسات') : getUserRoleLabel(currentUser)}) وتستعرض واجهة الطالب حالياً.
                   </span>
                 </div>
                 <button
-                  onClick={() => setViewMode('supervisor')}
+                  onClick={() => {
+                    if (isLimitedQuotesPanel && supervisorTab !== 'quotes' && supervisorTab !== 'stats') {
+                      setSupervisorTab('quotes');
+                    }
+                    setViewMode('supervisor');
+                  }}
                   className="bg-blue-600 hover:bg-blue-500 text-white font-bold px-3 py-1.5 rounded-lg flex items-center justify-center gap-1.5 transition cursor-pointer w-full sm:w-auto shrink-0 shadow-xs"
                 >
                   <Shield className="w-3.5 h-3.5" />
-                  <span>العودة للوحة الإدارة والتنبيهات</span>
-                  {pendingRequestsCount > 0 && (
+                  <span>{isLimitedQuotesPanel ? 'العودة للوحة الاقتباسات والإحصائيات' : 'العودة للوحة الإدارة والتنبيهات'}</span>
+                  {!isLimitedQuotesPanel && pendingRequestsCount > 0 && (
                     <span className="bg-rose-500 text-white px-1.5 py-0.2 rounded-full text-[10px]">
                       {pendingRequestsCount}
                     </span>
@@ -1409,11 +1502,19 @@ export default function App() {
                   <div className="flex items-center gap-2 flex-wrap">
                     <h1 className="site-header-title text-sm sm:text-lg font-bold text-white tracking-tight">مكتبة ثانوية الفيصل</h1>
                     <span className="site-header-role-badge text-[10px] sm:text-[11px] bg-blue-500/20 text-blue-300 font-bold px-2 py-0.5 rounded-full border border-blue-400/30 whitespace-nowrap">
-                      {currentUser?.role === 'admin' ? 'لوحة تحكم المشرف' : currentUser?.role === 'manager' ? 'لوحة تحكم المسؤول' : 'لوحة أمانة المكتبة'}
+                      {isLimitedQuotesPanel
+                        ? (quotesReviewerTitle || 'مدير الاقتباسات')
+                        : currentUser?.role === 'admin'
+                        ? 'لوحة تحكم المشرف'
+                        : currentUser?.role === 'manager'
+                        ? 'لوحة تحكم المسؤول'
+                        : 'لوحة أمانة المكتبة'}
                     </span>
                   </div>
                   <p className="site-header-subtitle hidden sm:block text-[11px] sm:text-xs text-slate-400 truncate">
-                    إدارة الفهرسة، مراجعة طلبات الاستعارة، والتنبيهات المدرسية
+                    {isLimitedQuotesPanel
+                      ? 'إدارة ومراجعة الاقتباسات ومطالعة التقارير والإحصائيات'
+                      : 'إدارة الفهرسة، مراجعة طلبات الاستعارة، والتنبيهات المدرسية'}
                   </p>
                 </div>
               </div>
@@ -1478,100 +1579,104 @@ export default function App() {
 
             {/* Supervisor Navigation Tabs */}
             <div className="site-header-tabs-bar max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 border-t border-slate-800 flex items-center gap-1.5 overflow-x-auto touch-pan-x py-2 scrollbar-none text-xs sm:text-sm font-semibold">
-              {/* 1. Alerts */}
-              <button
-                id="supervisor-tab-alerts"
-                onClick={() => setSupervisorTab('alerts')}
-                className={`site-header-tab flex items-center gap-2 px-3.5 py-2 rounded-xl transition whitespace-nowrap cursor-pointer ${
-                  supervisorTab === 'alerts'
-                    ? 'site-header-tab-active bg-blue-600 text-white shadow-sm'
-                    : 'site-header-tab-inactive text-slate-300 hover:bg-slate-800 hover:text-white'
-                }`}
-              >
-                <Bell className="w-4 h-4 text-amber-400" />
-                <span>خانة التنبيهات المهمة</span>
-                {(urgentAlertsCount > 0 || pendingRequestsCount > 0) && (
-                  <span className="bg-rose-500 text-white text-[11px] font-bold px-2 py-0.5 rounded-full">
-                    {urgentAlertsCount + pendingRequestsCount}
-                  </span>
-                )}
-              </button>
+              {!isLimitedQuotesPanel && (
+                <>
+                  {/* 1. Alerts */}
+                  <button
+                    id="supervisor-tab-alerts"
+                    onClick={() => setSupervisorTab('alerts')}
+                    className={`site-header-tab flex items-center gap-2 px-3.5 py-2 rounded-xl transition whitespace-nowrap cursor-pointer ${
+                      supervisorTab === 'alerts'
+                        ? 'site-header-tab-active bg-blue-600 text-white shadow-sm'
+                        : 'site-header-tab-inactive text-slate-300 hover:bg-slate-800 hover:text-white'
+                    }`}
+                  >
+                    <Bell className="w-4 h-4 text-amber-400" />
+                    <span>خانة التنبيهات المهمة</span>
+                    {(urgentAlertsCount > 0 || pendingRequestsCount > 0) && (
+                      <span className="bg-rose-500 text-white text-[11px] font-bold px-2 py-0.5 rounded-full">
+                        {urgentAlertsCount + pendingRequestsCount}
+                      </span>
+                    )}
+                  </button>
 
-              {/* 2. Borrow Requests */}
-              <button
-                id="supervisor-tab-requests"
-                onClick={() => setSupervisorTab('requests')}
-                className={`site-header-tab flex items-center gap-2 px-3.5 py-2 rounded-xl transition whitespace-nowrap cursor-pointer ${
-                  supervisorTab === 'requests'
-                    ? 'site-header-tab-active bg-blue-600 text-white shadow-sm'
-                    : 'site-header-tab-inactive text-slate-300 hover:bg-slate-800 hover:text-white'
-                }`}
-              >
-                <Inbox className="w-4 h-4 text-indigo-400" />
-                <span>مراجعة طلبات الاستعارة</span>
-                {pendingRequestsCount > 0 && (
-                  <span className="bg-amber-500 text-slate-900 text-[11px] font-bold px-2 py-0.5 rounded-full">
-                    {pendingRequestsCount} جديد
-                  </span>
-                )}
-              </button>
+                  {/* 2. Borrow Requests */}
+                  <button
+                    id="supervisor-tab-requests"
+                    onClick={() => setSupervisorTab('requests')}
+                    className={`site-header-tab flex items-center gap-2 px-3.5 py-2 rounded-xl transition whitespace-nowrap cursor-pointer ${
+                      supervisorTab === 'requests'
+                        ? 'site-header-tab-active bg-blue-600 text-white shadow-sm'
+                        : 'site-header-tab-inactive text-slate-300 hover:bg-slate-800 hover:text-white'
+                    }`}
+                  >
+                    <Inbox className="w-4 h-4 text-indigo-400" />
+                    <span>مراجعة طلبات الاستعارة</span>
+                    {pendingRequestsCount > 0 && (
+                      <span className="bg-amber-500 text-slate-900 text-[11px] font-bold px-2 py-0.5 rounded-full">
+                        {pendingRequestsCount} جديد
+                      </span>
+                    )}
+                  </button>
 
-              {/* 3. Patrons & Staff */}
-              <button
-                id="supervisor-tab-patrons"
-                onClick={() => setSupervisorTab('patrons')}
-                className={`site-header-tab flex items-center gap-2 px-3.5 py-2 rounded-xl transition whitespace-nowrap cursor-pointer ${
-                  supervisorTab === 'patrons'
-                    ? 'site-header-tab-active bg-blue-600 text-white shadow-sm'
-                    : 'site-header-tab-inactive text-slate-300 hover:bg-slate-800 hover:text-white'
-                }`}
-              >
-                <Users className="w-4 h-4 text-emerald-400" />
-                <span>سجل المستعيرين والإداريين ({patrons.length})</span>
-              </button>
+                  {/* 3. Patrons & Staff */}
+                  <button
+                    id="supervisor-tab-patrons"
+                    onClick={() => setSupervisorTab('patrons')}
+                    className={`site-header-tab flex items-center gap-2 px-3.5 py-2 rounded-xl transition whitespace-nowrap cursor-pointer ${
+                      supervisorTab === 'patrons'
+                        ? 'site-header-tab-active bg-blue-600 text-white shadow-sm'
+                        : 'site-header-tab-inactive text-slate-300 hover:bg-slate-800 hover:text-white'
+                    }`}
+                  >
+                    <Users className="w-4 h-4 text-emerald-400" />
+                    <span>سجل المستعيرين والإداريين ({patrons.length})</span>
+                  </button>
 
-              {/* 4. Cataloging */}
-              <button
-                id="supervisor-tab-cataloging"
-                onClick={() => setSupervisorTab('cataloging')}
-                className={`site-header-tab flex items-center gap-2 px-3.5 py-2 rounded-xl transition whitespace-nowrap cursor-pointer ${
-                  supervisorTab === 'cataloging'
-                    ? 'site-header-tab-active bg-blue-600 text-white shadow-sm'
-                    : 'site-header-tab-inactive text-slate-300 hover:bg-slate-800 hover:text-white'
-                }`}
-              >
-                <PlusCircle className="w-4 h-4 text-sky-400" />
-                <span>إدخال وفهرسة الكتب</span>
-              </button>
+                  {/* 4. Cataloging */}
+                  <button
+                    id="supervisor-tab-cataloging"
+                    onClick={() => setSupervisorTab('cataloging')}
+                    className={`site-header-tab flex items-center gap-2 px-3.5 py-2 rounded-xl transition whitespace-nowrap cursor-pointer ${
+                      supervisorTab === 'cataloging'
+                        ? 'site-header-tab-active bg-blue-600 text-white shadow-sm'
+                        : 'site-header-tab-inactive text-slate-300 hover:bg-slate-800 hover:text-white'
+                    }`}
+                  >
+                    <PlusCircle className="w-4 h-4 text-sky-400" />
+                    <span>إدخال وفهرسة الكتب</span>
+                  </button>
 
-              {/* 5. Circulation Desk */}
-              <button
-                id="supervisor-tab-circulation"
-                onClick={() => setSupervisorTab('circulation')}
-                className={`site-header-tab flex items-center gap-2 px-3.5 py-2 rounded-xl transition whitespace-nowrap cursor-pointer ${
-                  supervisorTab === 'circulation'
-                    ? 'site-header-tab-active bg-blue-600 text-white shadow-sm'
-                    : 'site-header-tab-inactive text-slate-300 hover:bg-slate-800 hover:text-white'
-                }`}
-              >
-                <ArrowLeftRight className="w-4 h-4 text-purple-400" />
-                <span>مكتب الإعارة الفوري ({activeLoans.length})</span>
-              </button>
+                  {/* 5. Circulation Desk */}
+                  <button
+                    id="supervisor-tab-circulation"
+                    onClick={() => setSupervisorTab('circulation')}
+                    className={`site-header-tab flex items-center gap-2 px-3.5 py-2 rounded-xl transition whitespace-nowrap cursor-pointer ${
+                      supervisorTab === 'circulation'
+                        ? 'site-header-tab-active bg-blue-600 text-white shadow-sm'
+                        : 'site-header-tab-inactive text-slate-300 hover:bg-slate-800 hover:text-white'
+                    }`}
+                  >
+                    <ArrowLeftRight className="w-4 h-4 text-purple-400" />
+                    <span>مكتب الإعارة الفوري ({activeLoans.length})</span>
+                  </button>
 
-              {/* 5b. Al-Faisal Weekly Magazine (Visible to roles permitted by Super Admin) */}
-              {canManageMagazines && (
-                <button
-                  id="supervisor-tab-magazines"
-                  onClick={() => setSupervisorTab('magazines')}
-                  className={`site-header-tab flex items-center gap-2 px-3.5 py-2 rounded-xl transition whitespace-nowrap cursor-pointer ${
-                    supervisorTab === 'magazines'
-                      ? 'site-header-tab-active bg-blue-600 text-white shadow-sm'
-                      : 'site-header-tab-inactive text-slate-300 hover:bg-slate-800 hover:text-white'
-                  }`}
-                >
-                  <Newspaper className="w-4 h-4 text-sky-300" />
-                  <span>مجلة الفيصل</span>
-                </button>
+                  {/* 5b. Al-Faisal Weekly Magazine (Visible to roles permitted by Super Admin) */}
+                  {canManageMagazines && (
+                    <button
+                      id="supervisor-tab-magazines"
+                      onClick={() => setSupervisorTab('magazines')}
+                      className={`site-header-tab flex items-center gap-2 px-3.5 py-2 rounded-xl transition whitespace-nowrap cursor-pointer ${
+                        supervisorTab === 'magazines'
+                          ? 'site-header-tab-active bg-blue-600 text-white shadow-sm'
+                          : 'site-header-tab-inactive text-slate-300 hover:bg-slate-800 hover:text-white'
+                      }`}
+                    >
+                      <Newspaper className="w-4 h-4 text-sky-300" />
+                      <span>مجلة الفيصل</span>
+                    </button>
+                  )}
+                </>
               )}
 
               {/* 5c. Quotes Tab (Dedicated tab governed by Super Admin visibility rules) */}
@@ -1766,14 +1871,15 @@ export default function App() {
                     currentUser={currentUser}
                     magazinesEnabled={magazinesEnabled}
                     quotesEnabled={magazineQuotesEnabled}
-                    managerQuoteToggleVisible={magazineQuotesManagerToggleVisible}
+                    managerQuoteToggleVisible={isLimitedQuotesPanel ? false : magazineQuotesManagerToggleVisible}
                     readingGroupName={readingGroupName}
+                    isLimitedQuotesPanel={isLimitedQuotesPanel}
                     onOpenSubmitQuote={() => navigateToPath('/magazines/submit')}
                     onOpenVisibilitySettings={() => {
                       setSettingsInitialSubTab('magazines');
                       setSupervisorTab('settings');
                     }}
-                    onOpenPatrons={() => setSupervisorTab('patrons')}
+                    onOpenPatrons={isLimitedQuotesPanel ? undefined : () => setSupervisorTab('patrons')}
                     onRefreshSettings={refreshData}
                   />
                 )}
@@ -1784,22 +1890,22 @@ export default function App() {
                     stats={stats}
                     categories={categories}
                     books={books}
-                    onRecalculateLibrary={handleRecalculateLibrary}
+                    onRecalculateLibrary={isLimitedQuotesPanel ? undefined : handleRecalculateLibrary}
                   />
                 )}
 
                 {/* 7. VPS & MySQL Setup */}
-                {supervisorTab === 'vps' && (
+                {!isLimitedQuotesPanel && supervisorTab === 'vps' && currentUser?.role === 'admin' && (
                   <VpsDashboard dbStatus={dbStatus} onRefreshStatus={refreshData} />
                 )}
 
                 {/* 8. Audit Logs & System Activity */}
-                {supervisorTab === 'logs' && (
+                {!isLimitedQuotesPanel && supervisorTab === 'logs' && (currentUser?.role === 'admin' || currentUser?.role === 'manager') && (
                   <AuditLogsModule currentUser={currentUser} />
                 )}
 
                 {/* 9. System & Library Settings (Strictly Super Admin only) */}
-                {supervisorTab === 'settings' && currentUser?.role === 'admin' && (
+                {!isLimitedQuotesPanel && supervisorTab === 'settings' && currentUser?.role === 'admin' && (
                   <SettingsModule
                     currentUser={currentUser}
                     onRefreshData={refreshData}
@@ -1837,7 +1943,10 @@ export default function App() {
               setAuthModalOpen(true);
             }}
             onSupervisorLoginClick={() => {
-              if (isSupervisorUser) {
+              if (canAccessAdminPanel) {
+                if (isLimitedQuotesPanel && supervisorTab !== 'quotes' && supervisorTab !== 'stats') {
+                  setSupervisorTab('quotes');
+                }
                 setViewMode('supervisor');
               } else {
                 setAuthModalMode('login');

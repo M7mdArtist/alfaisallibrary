@@ -2038,6 +2038,14 @@ async function startServer() {
             : 'false';
       }
 
+      if ('magazines_quotes_allow_manager_rereview' in payload) {
+        payload.magazines_quotes_allow_manager_rereview =
+          payload.magazines_quotes_allow_manager_rereview === true ||
+          payload.magazines_quotes_allow_manager_rereview === 'true'
+            ? 'true'
+            : 'false';
+      }
+
       if ('magazines_quotes_archive_allow_note' in payload) {
         payload.magazines_quotes_archive_allow_note =
           payload.magazines_quotes_archive_allow_note === false ||
@@ -2747,14 +2755,20 @@ async function startServer() {
         return res.status(404).json({ error: 'المستخدم غير موجود' });
       }
       const { password_hash, ...safeUser } = user;
-      const canViewTab = await db.canUserAccessQuotesTab(user);
-      const canViewFeed = await db.canUserViewApprovedQuotes(user);
+      const [canViewTab, canViewFeed, isLimitedQuotesPanel, wf] = await Promise.all([
+        db.canUserAccessQuotesTab(user),
+        db.canUserViewApprovedQuotes(user),
+        db.isExternalQuotesManager(user),
+        db.getMagazineQuotesWorkflowConfig(),
+      ]);
       res.json({
         success: true,
         user: safeUser,
         quotesAccess: {
           canViewTab,
           canViewFeed,
+          isLimitedQuotesPanel,
+          reviewerTitle: wf.reviewerTitle,
         },
       });
     } catch (err: any) {
@@ -3348,6 +3362,7 @@ async function startServer() {
         canReview,
         canViewPending,
         canDelete,
+        isExternalQuotesManager,
       ] = await Promise.all([
         db.isMagazineQuotesEnabled(),
         db.isMagazineQuotesManagerToggleVisible(),
@@ -3355,16 +3370,25 @@ async function startServer() {
         db.canUserReviewQuotes(perm.user),
         db.canUserViewPendingQuotes(perm.user),
         db.canUserDeleteQuotes(perm.user),
+        db.isExternalQuotesManager(perm.user),
       ]);
 
-      const [quotes, allPatrons] = await Promise.all([
+      const canRereviewEscalated = db.canUserRereviewEscalatedQuote(perm.user, workflow);
+      const includeAllPending = canViewPending || canReview;
+      const includePendingAny = includeAllPending || canRereviewEscalated;
+
+      const [rawQuotes, allPatrons] = await Promise.all([
         db.getMagazineQuotes({
           includeHidden: true,
-          includePending: canViewPending || canReview,
-          includeRejected: canViewPending || canReview,
+          includePending: includePendingAny,
+          includeRejected: includeAllPending,
         }),
         db.getPatrons(undefined, 'admin'),
       ]);
+      const quotes = includeAllPending
+        ? rawQuotes
+        : rawQuotes.filter((q) => q.status !== 'pending_review' || Boolean(q.needs_higher_review));
+
       const readingGroupUserIds = new Set(
         allPatrons.filter((p) => Boolean(p.is_reading_group)).map((p) => Number(p.id))
       );
@@ -3372,16 +3396,23 @@ async function startServer() {
         quotes: quotes.map((q) => ({
           ...q,
           submitter_is_reading_group: q.submitted_by_user_id ? readingGroupUserIds.has(Number(q.submitted_by_user_id)) : false,
+          can_review_item: db.canUserReviewQuoteItem(perm.user, q, workflow),
+          can_return_to_review: db.canUserReturnQuoteToReview(perm.user, q),
         })),
         quotesEnabled,
-        managerToggleVisible,
+        managerToggleVisible:
+          perm.user.role === 'admin'
+            ? managerToggleVisible
+            : managerToggleVisible && !isExternalQuotesManager,
         isSuperAdmin: perm.user.role === 'admin',
         workflow,
         permissions: {
           canReview,
-          canViewPending: canViewPending || canReview,
+          canViewPending: includePendingAny,
           canDelete,
           canArchive: true,
+          canRereviewEscalated,
+          isExternalQuotesManager,
         },
       });
     } catch (err: any) {
@@ -3544,6 +3575,12 @@ async function startServer() {
         return res.status(perm.status).json({ error: perm.error });
       }
 
+      if (perm.user.role !== 'admin' && perm.user.role !== 'manager' && perm.user.role !== 'librarian') {
+        return res.status(403).json({
+          error: 'تفعيل أو تعطيل ميزة تسجيل الاقتباسات مقصور على الكادر الإداري المصرح له فقط.',
+        });
+      }
+
       const managerVisible = await db.isMagazineQuotesManagerToggleVisible();
       if (perm.user.role !== 'admin' && !managerVisible) {
         return res.status(403).json({
@@ -3601,7 +3638,7 @@ async function startServer() {
         return res.status(400).json({ error: 'معرف الاقتباس غير صالح' });
       }
       const status = String(req.body?.status || '').trim();
-      if (status !== 'approved' && status !== 'rejected' && status !== 'hidden') {
+      if (status !== 'approved' && status !== 'rejected' && status !== 'hidden' && status !== 'pending_review') {
         return res.status(400).json({ error: 'حالة الاقتباس غير صالحة' });
       }
 
@@ -3615,9 +3652,53 @@ async function startServer() {
         db.getMagazineQuotesWorkflowConfig(),
       ]);
 
-      // Approving, rejecting, or restoring archived quotes requires reviewer/admin authority
+      // Escalate / return an approved quote back to review (strictly higher ranks only)
+      if (status === 'pending_review') {
+        if (existing.status !== 'approved') {
+          return res.status(400).json({ error: 'يمكن إرجاع الاقتباسات المعتمدة فقط إلى المراجعة.' });
+        }
+        if (!db.canUserReturnQuoteToReview(perm.user, existing)) {
+          return res.status(403).json({
+            error: 'عذراً، إرجاع اقتباس معتمد إلى المراجعة متاح فقط للرتب الأعلى من من اعتمده.',
+          });
+        }
+        const returnReason = String(req.body?.return_reason || '').trim().slice(0, 500);
+        const returned = await db.returnMagazineQuoteToReview(
+          id,
+          {
+            id: perm.user.id,
+            name: perm.user.full_name || perm.user.username,
+            role: perm.user.role,
+          },
+          returnReason
+        );
+        if (!returned) {
+          return res.status(404).json({ error: 'لم يتم العثور على الاقتباس المطلوب' });
+        }
+        return res.json({
+          success: true,
+          quote: {
+            ...returned,
+            can_review_item: db.canUserReviewQuoteItem(perm.user, returned, wf),
+            can_return_to_review: db.canUserReturnQuoteToReview(perm.user, returned),
+          },
+          message: 'تم إرجاع الاقتباس إلى المراجعة العليا بنجاح.',
+        });
+      }
+
+      const isEscalatedPending = Boolean(existing.needs_higher_review && existing.status === 'pending_review');
+      const canRereviewEscalated = db.canUserRereviewEscalatedQuote(perm.user, wf);
+
+      // Escalated quotes waiting for higher-rank review can ONLY be decided by admin or authorized manager
+      if (isEscalatedPending && !canRereviewEscalated) {
+        return res.status(403).json({
+          error: 'هذا الاقتباس أُرجع للمراجعة العليا؛ يجب أن يراجعه المشرف العام أو مسؤول المكتبة (إن كان مسموحاً له في الإعدادات).',
+        });
+      }
+
+      // Approving, rejecting, or restoring archived quotes requires per-item reviewer authority
       if (status === 'approved' || status === 'rejected') {
-        if (!canReview) {
+        if (!db.canUserReviewQuoteItem(perm.user, existing, wf)) {
           return res.status(403).json({
             error: 'عذراً، صلاحية مراجعة أو اعتماد أو رفض الاقتباسات مقصورة على المراجع المعيّن والمشرف العام فقط.',
           });
@@ -3625,7 +3706,7 @@ async function startServer() {
       }
 
       // Non-reviewers (librarians) can only archive approved quotes
-      if (status === 'hidden' && existing.status !== 'approved' && !canReview) {
+      if (status === 'hidden' && existing.status !== 'approved' && !canReview && !isEscalatedPending) {
         return res.status(403).json({
           error: 'يمكن لأمين المكتبة أرشفة الاقتباسات المعتمدة فقط.',
         });
@@ -3666,7 +3747,11 @@ async function startServer() {
       }
       return res.json({
         success: true,
-        quote: updated,
+        quote: {
+          ...updated,
+          can_review_item: db.canUserReviewQuoteItem(perm.user, updated, wf),
+          can_return_to_review: db.canUserReturnQuoteToReview(perm.user, updated),
+        },
         message:
           status === 'hidden'
             ? 'تمت أرشفة الاقتباس وتسجيل تفاصيل الأرشفة بنجاح.'

@@ -234,6 +234,12 @@ export interface DBMagazineQuote {
   allow_resubmit?: boolean;
   revision_count?: number;
   last_resubmitted_at?: string;
+  needs_higher_review?: boolean;
+  returned_for_review_by?: string;
+  returned_for_review_by_id?: number | null;
+  returned_for_review_by_role?: string;
+  returned_for_review_at?: string;
+  returned_for_review_reason?: string;
   deleted_by_student?: boolean;
   deleted_by_student_at?: string;
   archived_by?: string;
@@ -386,6 +392,7 @@ class DatabaseManager {
     magazines_quotes_pending_view_mode: 'reviewer_and_admin',
     magazines_quotes_pending_view_user_ids: '[]',
     magazines_quotes_allow_manager_delete: 'false',
+    magazines_quotes_allow_manager_rereview: 'false',
     magazines_quotes_archive_reasons: JSON.stringify([
       'خطأ لغوي أو إملائي',
       'خارج موضوع المجلة',
@@ -1046,6 +1053,12 @@ class DatabaseManager {
             allow_resubmit TINYINT(1) NOT NULL DEFAULT 0,
             revision_count INT NOT NULL DEFAULT 0,
             last_resubmitted_at VARCHAR(64) NULL,
+            needs_higher_review TINYINT(1) NOT NULL DEFAULT 0,
+            returned_for_review_by VARCHAR(140) NULL,
+            returned_for_review_by_id INT NULL,
+            returned_for_review_by_role VARCHAR(40) NULL,
+            returned_for_review_at VARCHAR(64) NULL,
+            returned_for_review_reason TEXT NULL,
             deleted_by_student TINYINT(1) NOT NULL DEFAULT 0,
             deleted_by_student_at VARCHAR(64) NULL,
             archived_by VARCHAR(140) NULL,
@@ -1087,6 +1100,12 @@ class DatabaseManager {
           { col: 'archive_reason', ddl: 'TEXT NULL AFTER archived_at' },
           { col: 'archive_reason_preset', ddl: 'VARCHAR(220) NULL AFTER archive_reason' },
           { col: 'archive_note', ddl: 'TEXT NULL AFTER archive_reason_preset' },
+          { col: 'needs_higher_review', ddl: 'TINYINT(1) NOT NULL DEFAULT 0' },
+          { col: 'returned_for_review_by', ddl: 'VARCHAR(140) NULL' },
+          { col: 'returned_for_review_by_id', ddl: 'INT NULL' },
+          { col: 'returned_for_review_by_role', ddl: 'VARCHAR(40) NULL' },
+          { col: 'returned_for_review_at', ddl: 'VARCHAR(64) NULL' },
+          { col: 'returned_for_review_reason', ddl: 'TEXT NULL' },
         ];
         for (const item of extraQuoteCols) {
           try {
@@ -4684,6 +4703,7 @@ class DatabaseManager {
       magazines_quotes_pending_view_mode: 'سياسة رؤية الاقتباسات قيد المراجعة',
       magazines_quotes_pending_view_user_ids: 'الحسابات المسموح لها برؤية الاقتباسات قيد المراجعة',
       magazines_quotes_allow_manager_delete: 'السماح لمسؤول المكتبة بحذف الاقتباسات نهائياً',
+      magazines_quotes_allow_manager_rereview: 'السماح لمسؤول المكتبة بمراجعة الاقتباسات المُرجَعة للمراجعة العليا',
       magazines_quotes_archive_reasons: 'قائمة أسباب الأرشفة الجاهزة للاقتباسات',
       magazines_quotes_archive_allow_note: 'السماح بإضافة ملاحظة أو سبب آخر عند أرشفة الاقتباس',
       magazines_quotes_pledge_enabled: 'تفعيل/إزالة تعهد تسجيل الاقتباس (مجلة الفيصل)',
@@ -5676,6 +5696,12 @@ class DatabaseManager {
       allow_resubmit: Boolean(row.allow_resubmit),
       revision_count: Number.isFinite(Number(row.revision_count)) ? Math.max(0, Number(row.revision_count)) : 0,
       last_resubmitted_at: row.last_resubmitted_at ? String(row.last_resubmitted_at) : undefined,
+      needs_higher_review: Boolean(row.needs_higher_review),
+      returned_for_review_by: row.returned_for_review_by ? String(row.returned_for_review_by) : undefined,
+      returned_for_review_by_id: row.returned_for_review_by_id ? Number(row.returned_for_review_by_id) : null,
+      returned_for_review_by_role: row.returned_for_review_by_role ? String(row.returned_for_review_by_role) : undefined,
+      returned_for_review_at: row.returned_for_review_at ? String(row.returned_for_review_at) : undefined,
+      returned_for_review_reason: row.returned_for_review_reason ? String(row.returned_for_review_reason) : undefined,
       deleted_by_student: Boolean(row.deleted_by_student),
       deleted_by_student_at: row.deleted_by_student_at ? String(row.deleted_by_student_at) : undefined,
       archived_by: row.archived_by ? String(row.archived_by) : undefined,
@@ -5740,6 +5766,7 @@ class DatabaseManager {
     pendingViewMode: 'reviewer_and_admin' | 'managers_and_reviewer' | 'custom';
     pendingViewUserIds: number[];
     allowManagerDelete: boolean;
+    allowManagerRereview: boolean;
     archiveReasons: string[];
     archiveAllowNote: boolean;
   }> {
@@ -5751,7 +5778,13 @@ class DatabaseManager {
     let reviewerRole = '';
     if (reviewerUserId) {
       const reviewerUser = await this.getUserById(reviewerUserId);
-      if (reviewerUser && reviewerUser.status !== 'suspended' && (reviewerUser.role === 'manager' || reviewerUser.role === 'librarian')) {
+      if (
+        reviewerUser &&
+        reviewerUser.status !== 'suspended' &&
+        !reviewerUser.is_search_only &&
+        reviewerUser.role !== 'search_only' &&
+        reviewerUser.role !== 'admin'
+      ) {
         reviewerName = reviewerUser.full_name || reviewerUser.username;
         reviewerRole = reviewerUser.role;
       } else {
@@ -5770,6 +5803,7 @@ class DatabaseManager {
 
     const pendingViewUserIds = this.parseNumericIdList(settings.magazines_quotes_pending_view_user_ids);
     const allowManagerDelete = String(settings.magazines_quotes_allow_manager_delete ?? 'false') === 'true';
+    const allowManagerRereview = String(settings.magazines_quotes_allow_manager_rereview ?? 'false') === 'true';
     const archiveReasons = this.parseArchiveReasonsList(settings.magazines_quotes_archive_reasons);
     const archiveAllowNote = String(settings.magazines_quotes_archive_allow_note ?? 'true') !== 'false';
 
@@ -5781,6 +5815,7 @@ class DatabaseManager {
       pendingViewMode,
       pendingViewUserIds,
       allowManagerDelete,
+      allowManagerRereview,
       archiveReasons,
       archiveAllowNote,
     };
@@ -5842,15 +5877,76 @@ class DatabaseManager {
     };
   }
 
+  getQuoteRoleRank(role?: string | null): number {
+    switch (role) {
+      case 'admin':
+        return 4;
+      case 'manager':
+        return 3;
+      case 'librarian':
+        return 2;
+      case 'teacher':
+      case 'student':
+        return 1;
+      default:
+        return 0;
+    }
+  }
+
   async canUserReviewQuotes(user: DBUser | null | undefined): Promise<boolean> {
     if (!user || user.status === 'suspended' || user.is_search_only || user.role === 'search_only') return false;
     if (user.role === 'admin') return true;
-    if (user.role !== 'manager' && user.role !== 'librarian') return false;
     const wf = await this.getMagazineQuotesWorkflowConfig();
     if (wf.reviewerUserId) {
       return Number(user.id) === Number(wf.reviewerUserId);
     }
     return user.role === 'manager';
+  }
+
+  async isExternalQuotesManager(user: DBUser | null | undefined): Promise<boolean> {
+    if (!user || user.status === 'suspended' || user.is_search_only || user.role === 'search_only') return false;
+    if (user.role === 'admin' || user.role === 'manager' || user.role === 'librarian') return false;
+    const wf = await this.getMagazineQuotesWorkflowConfig();
+    return Boolean(wf.reviewerUserId && Number(user.id) === Number(wf.reviewerUserId));
+  }
+
+  canUserRereviewEscalatedQuote(
+    user: DBUser | null | undefined,
+    wf: { allowManagerRereview: boolean }
+  ): boolean {
+    if (!user || user.status === 'suspended' || user.is_search_only || user.role === 'search_only') return false;
+    if (user.role === 'admin') return true;
+    if (user.role === 'manager') return Boolean(wf.allowManagerRereview);
+    return false;
+  }
+
+  canUserReviewQuoteItem(
+    user: DBUser | null | undefined,
+    quote: Pick<DBMagazineQuote, 'status' | 'needs_higher_review'>,
+    wf: { reviewerUserId: number | null; allowManagerRereview: boolean }
+  ): boolean {
+    if (!user || user.status === 'suspended' || user.is_search_only || user.role === 'search_only') return false;
+    if (quote.needs_higher_review && quote.status === 'pending_review') {
+      return this.canUserRereviewEscalatedQuote(user, wf);
+    }
+    if (user.role === 'admin') return true;
+    if (wf.reviewerUserId) {
+      return Number(user.id) === Number(wf.reviewerUserId);
+    }
+    return user.role === 'manager';
+  }
+
+  canUserReturnQuoteToReview(
+    user: DBUser | null | undefined,
+    quote: Pick<DBMagazineQuote, 'status' | 'reviewed_by_role'>
+  ): boolean {
+    if (!user || user.status === 'suspended' || user.is_search_only || user.role === 'search_only') return false;
+    if (quote.status !== 'approved') return false;
+    if (user.role === 'admin') return true;
+    const actorRank = this.getQuoteRoleRank(user.role);
+    if (actorRank < 2) return false;
+    const approverRank = this.getQuoteRoleRank(quote.reviewed_by_role);
+    return actorRank > approverRank;
   }
 
   async canUserViewPendingQuotes(user: DBUser | null | undefined): Promise<boolean> {
@@ -5885,12 +5981,14 @@ class DatabaseManager {
   async canUserAccessQuotesTab(user: DBUser | null | undefined): Promise<boolean> {
     if (!user || user.status === 'suspended' || user.is_search_only || user.role === 'search_only') return false;
     if (user.role === 'admin') return true;
-    if (user.role !== 'manager' && user.role !== 'librarian') return false;
     const [policy, wf] = await Promise.all([
       this.getMagazineQuotesVisibilityPolicy(),
       this.getMagazineQuotesWorkflowConfig(),
     ]);
+    // Designated reviewer always has access to the Quotes tab even if from outside admin staff
     if (wf.reviewerUserId && Number(user.id) === Number(wf.reviewerUserId)) return true;
+    if (user.role === 'manager' && wf.allowManagerRereview) return true;
+    if (user.role !== 'manager' && user.role !== 'librarian') return false;
     if (wf.pendingViewMode === 'custom' && wf.pendingViewUserIds.includes(user.id)) return true;
     if (policy.blockedUserIds.includes(user.id)) return false;
     if (policy.allowedUserIds.includes(user.id)) return true;
@@ -6146,6 +6244,7 @@ class DatabaseManager {
         await this.pool.query(
           `UPDATE magazine_quotes
            SET status = 'hidden',
+               needs_higher_review = 0,
                archived_by = ?, archived_by_id = ?, archived_by_role = ?, archived_at = ?,
                archive_reason = ?, archive_reason_preset = ?, archive_note = ?
            WHERE id = ?`,
@@ -6164,6 +6263,7 @@ class DatabaseManager {
         await this.pool.query(
           `UPDATE magazine_quotes
            SET status = 'rejected',
+               needs_higher_review = 0,
                reviewed_by = ?, reviewed_by_id = ?, reviewed_by_role = ?, reviewed_by_title = ?, reviewed_at = ?,
                rejection_reason = ?, allow_resubmit = ?
            WHERE id = ?`,
@@ -6182,6 +6282,7 @@ class DatabaseManager {
         await this.pool.query(
           `UPDATE magazine_quotes
            SET status = 'approved',
+               needs_higher_review = 0,
                reviewed_by = ?, reviewed_by_id = ?, reviewed_by_role = ?, reviewed_by_title = ?, reviewed_at = ?,
                rejection_reason = NULL, allow_resubmit = 0,
                archived_by = NULL, archived_by_id = NULL, archived_by_role = NULL, archived_at = NULL,
@@ -6198,6 +6299,7 @@ class DatabaseManager {
         this.localMagazineQuotes[idx] = {
           ...cur,
           status: 'hidden',
+          needs_higher_review: false,
           archived_by: actorName,
           archived_by_id: callerInfo?.id || null,
           archived_by_role: actorRole,
@@ -6211,6 +6313,7 @@ class DatabaseManager {
         this.localMagazineQuotes[idx] = {
           ...cur,
           status: 'rejected',
+          needs_higher_review: false,
           reviewed_by: actorName,
           reviewed_by_id: callerInfo?.id || null,
           reviewed_by_role: actorRole,
@@ -6224,6 +6327,7 @@ class DatabaseManager {
         this.localMagazineQuotes[idx] = {
           ...cur,
           status: 'approved',
+          needs_higher_review: false,
           reviewed_by: actorName,
           reviewed_by_id: callerInfo?.id || null,
           reviewed_by_role: actorRole,
@@ -6285,6 +6389,96 @@ class DatabaseManager {
         },
       }).catch(() => {});
     }
+    return updated;
+  }
+
+  async returnMagazineQuoteToReview(
+    id: number,
+    callerInfo: { id?: number; name: string; role: 'admin' | 'manager' | 'librarian' | 'teacher' | 'student' | 'search_only' | 'system' },
+    reason?: string
+  ): Promise<DBMagazineQuote | null> {
+    await this.init();
+    const existing = await this.getMagazineQuoteById(id);
+    if (!existing) return null;
+
+    const nowIso = new Date().toISOString();
+    const actorName = String(callerInfo.name || '').trim() || 'الإدارة';
+    const actorRole = callerInfo.role || 'admin';
+    const cleanReason = String(reason || '').trim().slice(0, 500);
+
+    if (this.dbType === 'mysql' && this.pool) {
+      await this.pool.query(
+        `UPDATE magazine_quotes
+         SET status = 'pending_review',
+             needs_higher_review = 1,
+             returned_for_review_by = ?,
+             returned_for_review_by_id = ?,
+             returned_for_review_by_role = ?,
+             returned_for_review_at = ?,
+             returned_for_review_reason = ?
+         WHERE id = ?`,
+        [
+          actorName,
+          callerInfo.id || null,
+          actorRole,
+          nowIso,
+          cleanReason || null,
+          id,
+        ]
+      );
+    } else {
+      const idx = this.localMagazineQuotes.findIndex((q) => q.id === id);
+      if (idx === -1) return null;
+      this.localMagazineQuotes[idx] = {
+        ...this.localMagazineQuotes[idx],
+        status: 'pending_review',
+        needs_higher_review: true,
+        returned_for_review_by: actorName,
+        returned_for_review_by_id: callerInfo.id || null,
+        returned_for_review_by_role: actorRole,
+        returned_for_review_at: nowIso,
+        returned_for_review_reason: cleanReason || undefined,
+        updated_at: nowIso,
+      };
+      this.saveLocalStore();
+    }
+
+    const updated =
+      (await this.getMagazineQuoteById(id)) || {
+        ...existing,
+        status: 'pending_review',
+        needs_higher_review: true,
+        returned_for_review_by: actorName,
+        returned_for_review_by_id: callerInfo.id || null,
+        returned_for_review_by_role: actorRole,
+        returned_for_review_at: nowIso,
+        returned_for_review_reason: cleanReason || undefined,
+        updated_at: nowIso,
+      };
+
+    const bookLabel = existing.book_title || existing.quote_source || 'غير محدد';
+    this.addLog({
+      action_type: 'magazine_quote_updated',
+      actor_id: callerInfo.id,
+      actor_name: actorName,
+      actor_role: actorRole,
+      target_type: 'magazine',
+      target_id: id,
+      target_title: existing.book_title || existing.issue_title || 'اقتباس مجلة الفيصل',
+      details: {
+        book_title: bookLabel,
+        summary: `تم إرجاع اقتباس مجلة الفيصل المعتمد (#${id}) المرسل من "${existing.submitted_by_name}" إلى المراجعة العليا بواسطة (${actorName})${cleanReason ? ` — السبب: ${cleanReason}` : ''}.`,
+        extra: {
+          quote_id: id,
+          status: 'pending_review',
+          needs_higher_review: true,
+          returned_for_review_reason: cleanReason || undefined,
+          submitted_by_name: existing.submitted_by_name,
+          book_title: bookLabel,
+        },
+      },
+    }).catch(() => {});
+
     return updated;
   }
 

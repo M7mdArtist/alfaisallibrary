@@ -36,6 +36,7 @@ interface QuotePermissions {
   canViewPending: boolean;
   canDelete: boolean;
   canArchive: boolean;
+  canRereviewEscalated: boolean;
 }
 
 const DEFAULT_ARCHIVE_REASONS = [
@@ -94,6 +95,7 @@ interface QuotesManagerModuleProps {
   quotesEnabled: boolean;
   managerQuoteToggleVisible: boolean;
   readingGroupName?: string;
+  isLimitedQuotesPanel?: boolean;
   onOpenSubmitQuote?: () => void;
   onOpenVisibilitySettings?: () => void;
   onOpenPatrons?: () => void;
@@ -106,6 +108,7 @@ export const QuotesManagerModule: React.FC<QuotesManagerModuleProps> = ({
   quotesEnabled,
   managerQuoteToggleVisible,
   readingGroupName = 'مجموعة القراءة',
+  isLimitedQuotesPanel = false,
   onOpenSubmitQuote,
   onOpenVisibilitySettings,
   onOpenPatrons,
@@ -123,6 +126,7 @@ export const QuotesManagerModule: React.FC<QuotesManagerModuleProps> = ({
     canViewPending: currentUser?.role === 'admin',
     canDelete: currentUser?.role === 'admin',
     canArchive: true,
+    canRereviewEscalated: currentUser?.role === 'admin',
   });
 
   const [localQuotesEnabled, setLocalQuotesEnabled] = useState(quotesEnabled);
@@ -140,6 +144,8 @@ export const QuotesManagerModule: React.FC<QuotesManagerModuleProps> = ({
   const [rejectModalQuote, setRejectModalQuote] = useState<MagazineQuote | null>(null);
   const [rejectReasonInput, setRejectReasonInput] = useState('');
   const [rejectAllowResubmit, setRejectAllowResubmit] = useState(true);
+  const [returnModalQuote, setReturnModalQuote] = useState<MagazineQuote | null>(null);
+  const [returnReasonInput, setReturnReasonInput] = useState('');
   const [lightboxImageUrl, setLightboxImageUrl] = useState<string | null>(null);
 
   useEffect(() => {
@@ -173,6 +179,7 @@ export const QuotesManagerModule: React.FC<QuotesManagerModuleProps> = ({
           canViewPending: Boolean(data.permissions.canViewPending),
           canDelete: Boolean(data.permissions.canDelete),
           canArchive: data.permissions.canArchive !== false,
+          canRereviewEscalated: Boolean(data.permissions.canRereviewEscalated),
         });
       }
       if (typeof data?.quotesEnabled === 'boolean') {
@@ -234,6 +241,7 @@ export const QuotesManagerModule: React.FC<QuotesManagerModuleProps> = ({
       : DEFAULT_ARCHIVE_REASONS;
   const archiveAllowNote = workflow ? workflow.archiveAllowNote !== false : true;
   const canSeePendingOrRejected = permissions.canViewPending || permissions.canReview;
+  const canSeePendingTab = canSeePendingOrRejected || permissions.canRereviewEscalated;
 
   const openArchiveModal = (quote: MagazineQuote) => {
     setArchiveModalQuote(quote);
@@ -247,14 +255,20 @@ export const QuotesManagerModule: React.FC<QuotesManagerModuleProps> = ({
     setRejectAllowResubmit(quote.allow_resubmit !== false);
   };
 
+  const openReturnModal = (quote: MagazineQuote) => {
+    setReturnModalQuote(quote);
+    setReturnReasonInput('');
+  };
+
   const handleUpdateQuoteStatus = async (
     quote: MagazineQuote,
-    nextStatus: 'approved' | 'rejected' | 'hidden',
+    nextStatus: 'approved' | 'rejected' | 'hidden' | 'pending_review',
     opts?: {
       archiveReasonPreset?: string;
       archiveNote?: string;
       rejectionReason?: string;
       allowResubmit?: boolean;
+      returnReason?: string;
     }
   ) => {
     setUpdatingQuoteId(quote.id);
@@ -275,6 +289,8 @@ export const QuotesManagerModule: React.FC<QuotesManagerModuleProps> = ({
       } else if (nextStatus === 'rejected') {
         payload.rejection_reason = (opts?.rejectionReason || '').trim();
         payload.allow_resubmit = Boolean(opts?.allowResubmit);
+      } else if (nextStatus === 'pending_review') {
+        payload.return_reason = (opts?.returnReason || '').trim();
       }
 
       const res = await fetch(`/api/magazines/quotes/${quote.id}`, {
@@ -301,6 +317,8 @@ export const QuotesManagerModule: React.FC<QuotesManagerModuleProps> = ({
       setArchiveNoteInput('');
       setRejectModalQuote(null);
       setRejectReasonInput('');
+      setReturnModalQuote(null);
+      setReturnReasonInput('');
       setNotice({ type: 'success', text: data?.message || 'تم تحديث حالة الاقتباس.' });
     } catch (err: any) {
       setNotice({ type: 'error', text: err?.message || 'فشل تحديث حالة الاقتباس' });
@@ -395,7 +413,7 @@ export const QuotesManagerModule: React.FC<QuotesManagerModuleProps> = ({
         </div>
 
         <div className="flex items-center gap-2 flex-wrap shrink-0">
-          {onOpenPatrons && (
+          {!isLimitedQuotesPanel && onOpenPatrons && (
             <button
               type="button"
               onClick={onOpenPatrons}
@@ -406,7 +424,7 @@ export const QuotesManagerModule: React.FC<QuotesManagerModuleProps> = ({
             </button>
           )}
 
-          {currentUser?.role === 'admin' && onOpenVisibilitySettings && (
+          {!isLimitedQuotesPanel && currentUser?.role === 'admin' && onOpenVisibilitySettings && (
             <button
               type="button"
               onClick={onOpenVisibilitySettings}
@@ -440,7 +458,7 @@ export const QuotesManagerModule: React.FC<QuotesManagerModuleProps> = ({
       </div>
 
       {/* Role-Gated Toggle for Magazine Quote Submissions */}
-      {(currentUser?.role === 'admin' || localManagerToggleVisible) && (
+      {!isLimitedQuotesPanel && (currentUser?.role === 'admin' || localManagerToggleVisible) && (
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-1">
             <div className="flex items-center gap-2 flex-wrap">
@@ -565,7 +583,7 @@ export const QuotesManagerModule: React.FC<QuotesManagerModuleProps> = ({
                     id: 'pending_review' as QuoteStatusFilter,
                     label: 'قيد المراجعة',
                     count: statusCounts.pending_review,
-                    show: canSeePendingOrRejected,
+                    show: canSeePendingTab,
                   },
                   { id: 'approved' as QuoteStatusFilter, label: 'المعتمدة', count: statusCounts.approved, show: true },
                   {
@@ -756,6 +774,42 @@ export const QuotesManagerModule: React.FC<QuotesManagerModuleProps> = ({
                     </div>
                   )}
 
+                  {/* Escalated Return-for-Review Notice */}
+                  {item.needs_higher_review && item.status === 'pending_review' && (
+                    <div className="bg-amber-50/95 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700/80 rounded-xl p-3 text-xs space-y-1">
+                      <div className="font-extrabold text-amber-900 dark:text-amber-200 flex items-center gap-1.5 flex-wrap">
+                        <RotateCcw className="w-3.5 h-3.5 text-amber-700 dark:text-amber-400 shrink-0" />
+                        <span>مُرجَع للمراجعة العليا — يتطلب المشرف العام أو مسؤولاً مصرحاً</span>
+                      </div>
+                      <div className="text-amber-900/90 dark:text-amber-200/90 flex flex-wrap gap-x-3 gap-y-0.5">
+                        {item.returned_for_review_by && (
+                          <span>
+                            أُرجع بواسطة:{' '}
+                            <strong>
+                              {item.returned_for_review_by}
+                              {item.returned_for_review_by_role ? ` (${formatRoleArabic(item.returned_for_review_by_role)})` : ''}
+                            </strong>
+                          </span>
+                        )}
+                        {item.returned_for_review_at && (
+                          <span className="tabular-nums">
+                            بتاريخ: <strong>{new Date(item.returned_for_review_at).toLocaleString('ar-SA-u-nu-latn')}</strong>
+                          </span>
+                        )}
+                      </div>
+                      {item.returned_for_review_reason && (
+                        <div className="text-amber-950 dark:text-amber-100">
+                          سبب الإرجاع: <strong>{item.returned_for_review_reason}</strong>
+                        </div>
+                      )}
+                      {item.can_review_item === false && (
+                        <div className="text-[11px] font-bold text-amber-800 dark:text-amber-300 pt-0.5">
+                          للعلم فقط: بانتظار قرار رتبة أعلى مصرح لها بمراجعة الاقتباسات المُرجَعة.
+                        </div>
+                      )}
+                    </div>
+                  )}
+
                   {/* Pending Resubmission Notice */}
                   {item.status === 'pending_review' && Number(item.revision_count || 0) > 0 && (
                     <div className="bg-indigo-50/80 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-800/70 rounded-xl px-3 py-2 text-xs text-indigo-900 dark:text-indigo-200 flex items-center gap-2">
@@ -846,7 +900,7 @@ export const QuotesManagerModule: React.FC<QuotesManagerModuleProps> = ({
                     <span>جميع التفاصيل</span>
                   </button>
 
-                  {permissions.canReview && item.status !== 'approved' && (
+                  {item.status !== 'approved' && (item.can_review_item ?? permissions.canReview) && (
                     <button
                       type="button"
                       disabled={updatingQuoteId === item.id}
@@ -858,7 +912,7 @@ export const QuotesManagerModule: React.FC<QuotesManagerModuleProps> = ({
                     </button>
                   )}
 
-                  {permissions.canReview && (item.status === 'pending_review' || item.status === 'approved') && (
+                  {(item.status === 'pending_review' || item.status === 'approved') && (item.can_review_item ?? permissions.canReview) && (
                     <button
                       type="button"
                       disabled={updatingQuoteId === item.id}
@@ -870,8 +924,21 @@ export const QuotesManagerModule: React.FC<QuotesManagerModuleProps> = ({
                     </button>
                   )}
 
+                  {item.status === 'approved' && item.can_return_to_review === true && (
+                    <button
+                      type="button"
+                      disabled={updatingQuoteId === item.id}
+                      onClick={() => openReturnModal(item)}
+                      className="text-xs font-bold px-3 py-1.5 rounded-lg border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/50 hover:bg-amber-100 text-amber-900 dark:text-amber-200 transition inline-flex items-center gap-1 cursor-pointer whitespace-nowrap disabled:opacity-60"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" />
+                      <span>إرجاع للمراجعة</span>
+                    </button>
+                  )}
+
                   {((permissions.canArchive && item.status === 'approved') ||
-                    (permissions.canReview && (item.status === 'pending_review' || item.status === 'rejected'))) && (
+                    ((item.can_review_item ?? permissions.canReview) &&
+                      (item.status === 'pending_review' || item.status === 'rejected'))) && (
                     <button
                       type="button"
                       disabled={updatingQuoteId === item.id}
@@ -1307,6 +1374,44 @@ export const QuotesManagerModule: React.FC<QuotesManagerModuleProps> = ({
                 </div>
               )}
 
+              {/* Escalated Return-for-Review Section */}
+              {selectedQuoteModal.needs_higher_review && selectedQuoteModal.status === 'pending_review' && (
+                <div className="bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700/80 rounded-2xl p-4 space-y-2 text-xs">
+                  <div className="font-extrabold text-amber-900 dark:text-amber-200 flex items-center gap-2 text-sm">
+                    <RotateCcw className="w-4 h-4 text-amber-700 dark:text-amber-400 shrink-0" />
+                    <span>مُرجَع للمراجعة العليا — يتطلب المشرف العام أو مسؤولاً مصرحاً</span>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-amber-900 dark:text-amber-200">
+                    {selectedQuoteModal.returned_for_review_by && (
+                      <div>
+                        <span className="opacity-80">أُرجع بواسطة: </span>
+                        <strong>
+                          {selectedQuoteModal.returned_for_review_by}
+                          {selectedQuoteModal.returned_for_review_by_role ? ` (${formatRoleArabic(selectedQuoteModal.returned_for_review_by_role)})` : ''}
+                        </strong>
+                      </div>
+                    )}
+                    {selectedQuoteModal.returned_for_review_at && (
+                      <div className="tabular-nums">
+                        <span className="opacity-80">التاريخ والوقت: </span>
+                        <strong>{new Date(selectedQuoteModal.returned_for_review_at).toLocaleString('ar-SA-u-nu-latn')}</strong>
+                      </div>
+                    )}
+                    {selectedQuoteModal.returned_for_review_reason && (
+                      <div className="sm:col-span-2 bg-white/70 dark:bg-slate-900/60 border border-amber-200/80 dark:border-amber-800/60 rounded-xl p-2.5">
+                        <span className="opacity-80 block mb-0.5">سبب الإرجاع:</span>
+                        <strong>{selectedQuoteModal.returned_for_review_reason}</strong>
+                      </div>
+                    )}
+                  </div>
+                  {selectedQuoteModal.can_review_item === false && (
+                    <div className="text-[11px] font-bold text-amber-800 dark:text-amber-300">
+                      للعلم فقط: هذا الاقتباس بانتظار مراجعة المشرف العام أو مسؤول مكتبة مصرح له في الإعدادات.
+                    </div>
+                  )}
+                </div>
+              )}
+
               {/* Rejected Details Section */}
               {selectedQuoteModal.status === 'rejected' && (
                 <div className="bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/70 rounded-2xl p-4 space-y-2 text-xs">
@@ -1375,7 +1480,7 @@ export const QuotesManagerModule: React.FC<QuotesManagerModuleProps> = ({
 
             <div className="p-4 bg-slate-50 dark:bg-slate-800/60 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 flex-wrap shrink-0 safe-bottom">
               <div className="flex items-center gap-2 flex-wrap">
-                {permissions.canReview && selectedQuoteModal.status !== 'approved' && (
+                {selectedQuoteModal.status !== 'approved' && (selectedQuoteModal.can_review_item ?? permissions.canReview) && (
                   <button
                     type="button"
                     disabled={updatingQuoteId === selectedQuoteModal.id}
@@ -1386,8 +1491,8 @@ export const QuotesManagerModule: React.FC<QuotesManagerModuleProps> = ({
                     <span>{selectedQuoteModal.status === 'pending_review' ? 'اعتماد ونشر' : 'إعادة اعتماد وإظهار'}</span>
                   </button>
                 )}
-                {permissions.canReview &&
-                  (selectedQuoteModal.status === 'pending_review' || selectedQuoteModal.status === 'approved') && (
+                {(selectedQuoteModal.status === 'pending_review' || selectedQuoteModal.status === 'approved') &&
+                  (selectedQuoteModal.can_review_item ?? permissions.canReview) && (
                     <button
                       type="button"
                       disabled={updatingQuoteId === selectedQuoteModal.id}
@@ -1398,8 +1503,19 @@ export const QuotesManagerModule: React.FC<QuotesManagerModuleProps> = ({
                       <span>رفض</span>
                     </button>
                   )}
+                {selectedQuoteModal.status === 'approved' && selectedQuoteModal.can_return_to_review === true && (
+                  <button
+                    type="button"
+                    disabled={updatingQuoteId === selectedQuoteModal.id}
+                    onClick={() => openReturnModal(selectedQuoteModal)}
+                    className="text-xs font-bold px-4 py-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/50 border border-amber-300 dark:border-amber-700 text-amber-900 dark:text-amber-200 hover:bg-amber-100 transition cursor-pointer inline-flex items-center gap-1.5 min-h-[42px] sm:min-h-0"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    <span>إرجاع للمراجعة</span>
+                  </button>
+                )}
                 {((permissions.canArchive && selectedQuoteModal.status === 'approved') ||
-                  (permissions.canReview &&
+                  ((selectedQuoteModal.can_review_item ?? permissions.canReview) &&
                     (selectedQuoteModal.status === 'pending_review' || selectedQuoteModal.status === 'rejected'))) && (
                   <button
                     type="button"
@@ -1418,6 +1534,83 @@ export const QuotesManagerModule: React.FC<QuotesManagerModuleProps> = ({
                 className="bg-slate-800 hover:bg-slate-700 text-white px-5 py-2.5 rounded-xl text-xs font-bold transition cursor-pointer min-h-[42px] sm:min-h-0"
               >
                 إغلاق
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Return Approved Quote to Higher Review Modal */}
+      {returnModalQuote && (
+        <div className="fixed inset-0 z-[55] bg-slate-950/65 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4" dir="rtl">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-t-3xl sm:rounded-2xl max-w-lg w-full shadow-2xl overflow-hidden flex flex-col max-h-[92dvh] animate-in slide-in-from-bottom sm:slide-in-from-bottom-0 sm:zoom-in-95 duration-200">
+            <div className="sm:hidden flex justify-center pt-2.5 pb-1 bg-amber-50 dark:bg-amber-950/40 shrink-0">
+              <span className="w-10 h-1.5 rounded-full bg-amber-300 dark:bg-amber-700/70" />
+            </div>
+            <div className="px-4 py-3 sm:p-5 bg-amber-50 dark:bg-amber-950/40 border-b border-amber-200 dark:border-amber-800/70 flex items-center justify-between shrink-0">
+              <div className="flex items-center gap-2 font-extrabold text-amber-900 dark:text-amber-200 text-sm sm:text-base">
+                <RotateCcw className="w-4 h-4 text-amber-700 dark:text-amber-400" />
+                <span>إرجاع الاقتباس #{returnModalQuote.id} للمراجعة العليا</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setReturnModalQuote(null)}
+                className="text-amber-800/70 hover:text-amber-900 dark:text-amber-300 p-1 cursor-pointer"
+                aria-label="إغلاق"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-4 sm:p-5 space-y-4 overflow-y-auto">
+              <div className="bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 rounded-xl p-3 text-xs space-y-1">
+                <div className="font-bold text-slate-600 dark:text-slate-300">
+                  المرسل: {returnModalQuote.submitted_by_name}
+                </div>
+                <p className="text-slate-900 dark:text-slate-100 leading-relaxed line-clamp-3">
+                  «{returnModalQuote.quote_text}»
+                </p>
+              </div>
+
+              <div className="bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800/60 rounded-xl p-3 text-[11px] font-semibold text-amber-900 dark:text-amber-200 leading-relaxed">
+                عند إرجاع هذا الاقتباس المعتمد، سيُحوَّل إلى حالة «قيد المراجعة» ولا يُسمح باعتماده أو رفضه إلا من المشرف العام أو مسؤول المكتبة (إن كان مسموحاً له في الإعدادات).
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-200">
+                  سبب الإرجاع للمراجعة (اختياري)
+                </label>
+                <textarea
+                  rows={3}
+                  maxLength={500}
+                  value={returnReasonInput}
+                  onChange={(e) => setReturnReasonInput(e.target.value)}
+                  placeholder="مثال: بحاجة لتدقيق لغوي إضافي أو التحقق من صحة المصدر..."
+                  className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-slate-900 dark:text-slate-100 outline-none focus:ring-2 focus:ring-amber-500 resize-none"
+                />
+              </div>
+            </div>
+
+            <div className="p-4 bg-slate-50 dark:bg-slate-800/60 border-t border-slate-200 dark:border-slate-800 flex items-center justify-end gap-2 shrink-0 safe-bottom">
+              <button
+                type="button"
+                onClick={() => setReturnModalQuote(null)}
+                className="px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+              >
+                إلغاء
+              </button>
+              <button
+                type="button"
+                disabled={updatingQuoteId === returnModalQuote.id}
+                onClick={() =>
+                  handleUpdateQuoteStatus(returnModalQuote, 'pending_review', {
+                    returnReason: returnReasonInput,
+                  })
+                }
+                className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold transition inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>{updatingQuoteId === returnModalQuote.id ? 'جاري الإرجاع...' : 'تأكيد الإرجاع للمراجعة'}</span>
               </button>
             </div>
           </div>

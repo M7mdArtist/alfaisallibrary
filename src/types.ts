@@ -280,6 +280,7 @@ export interface MagazineQuotesWorkflowConfig {
   pendingViewMode: 'reviewer_and_admin' | 'managers_and_reviewer' | 'custom';
   pendingViewUserIds: number[];
   allowManagerDelete: boolean;
+  allowManagerRereview: boolean;
   archiveReasons: string[];
   archiveAllowNote: boolean;
 }
@@ -311,6 +312,14 @@ export interface MagazineQuote {
   allow_resubmit?: boolean;
   revision_count?: number;
   last_resubmitted_at?: string;
+  needs_higher_review?: boolean;
+  returned_for_review_by?: string;
+  returned_for_review_by_id?: number | null;
+  returned_for_review_by_role?: string;
+  returned_for_review_at?: string;
+  returned_for_review_reason?: string;
+  can_review_item?: boolean;
+  can_return_to_review?: boolean;
   deleted_by_student?: boolean;
   deleted_by_student_at?: string;
   archived_by?: string;

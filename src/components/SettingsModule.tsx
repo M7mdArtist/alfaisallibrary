@@ -339,6 +339,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
   const [quotePendingViewMode, setQuotePendingViewMode] = useState<'reviewer_and_admin' | 'managers_and_reviewer' | 'custom'>('reviewer_and_admin');
   const [quotePendingViewUserIds, setQuotePendingViewUserIds] = useState<number[]>([]);
   const [quoteAllowManagerDelete, setQuoteAllowManagerDelete] = useState<'true' | 'false'>('false');
+  const [quoteAllowManagerRereview, setQuoteAllowManagerRereview] = useState<'true' | 'false'>('false');
   const [quoteArchiveReasons, setQuoteArchiveReasons] = useState<string[]>(DEFAULT_QUOTE_ARCHIVE_REASONS);
   const [quoteArchiveAllowNote, setQuoteArchiveAllowNote] = useState<'true' | 'false'>('true');
   const [newArchiveReasonDraft, setNewArchiveReasonDraft] = useState('');
@@ -865,6 +866,11 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
             String(data.magazines_quotes_allow_manager_delete) === 'true' ? 'true' : 'false'
           );
         }
+        if (data.magazines_quotes_allow_manager_rereview !== undefined) {
+          setQuoteAllowManagerRereview(
+            String(data.magazines_quotes_allow_manager_rereview) === 'true' ? 'true' : 'false'
+          );
+        }
         if (data.magazines_quotes_archive_reasons !== undefined) {
           try {
             const raw = String(data.magazines_quotes_archive_reasons || '').trim();
@@ -1078,6 +1084,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
             magazines_quotes_pending_view_mode: quotePendingViewMode,
             magazines_quotes_pending_view_user_ids: quotePendingViewUserIds.join(','),
             magazines_quotes_allow_manager_delete: quoteAllowManagerDelete,
+            magazines_quotes_allow_manager_rereview: quoteAllowManagerRereview,
             magazines_quotes_archive_reasons: JSON.stringify(quoteArchiveReasons),
             magazines_quotes_archive_allow_note: quoteArchiveAllowNote,
           }
@@ -1190,6 +1197,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
     pendingViewMode?: 'reviewer_and_admin' | 'managers_and_reviewer' | 'custom';
     pendingViewUserIds?: number[];
     allowManagerDelete?: 'true' | 'false';
+    allowManagerRereview?: 'true' | 'false';
     archiveReasons?: string[];
     archiveAllowNote?: 'true' | 'false';
   }) => {
@@ -1200,6 +1208,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
     const nextPendingMode = overrides?.pendingViewMode ?? quotePendingViewMode;
     const nextPendingIds = overrides?.pendingViewUserIds ?? quotePendingViewUserIds;
     const nextAllowMgrDelete = overrides?.allowManagerDelete ?? quoteAllowManagerDelete;
+    const nextAllowMgrRereview = overrides?.allowManagerRereview ?? quoteAllowManagerRereview;
     const nextReasons = (overrides?.archiveReasons ?? quoteArchiveReasons)
       .map((s) => s.trim())
       .filter(Boolean);
@@ -1220,6 +1229,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
           magazines_quotes_pending_view_mode: nextPendingMode,
           magazines_quotes_pending_view_user_ids: nextPendingIds.join(','),
           magazines_quotes_allow_manager_delete: nextAllowMgrDelete,
+          magazines_quotes_allow_manager_rereview: nextAllowMgrRereview,
           magazines_quotes_archive_reasons: JSON.stringify(
             nextReasons.length > 0 ? nextReasons : DEFAULT_QUOTE_ARCHIVE_REASONS
           ),
@@ -3927,7 +3937,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
                   المراجع المعين للاقتباسات
                 </label>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                  اختر مسؤول مكتبة أو أمين مكتبة لمراجعة واعتماد ورفض الاقتباسات الجديدة.
+                  يمكنك اختيار مسؤول أو أمين مكتبة، أو أي حساب من خارج الإدارة (مثل طالب أو معلم). عند اختيار حساب من خارج الإدارة ستظهر له لوحة إدارة مخصصة تحتوي على تبويبي «الاقتباسات» و«تقارير وإحصائيات» فقط.
                 </p>
                 <select
                   id="select-quote-reviewer"
@@ -3936,16 +3946,35 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
                   className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2.5 text-xs font-bold text-slate-900 dark:text-slate-100 outline-none focus:ring-2 focus:ring-emerald-500"
                 >
                   <option value="">المشرف العام فقط (لا يوجد مراجع معين)</option>
-                  {visibilityUsersList
-                    .filter((u) => u.role === 'manager' || u.role === 'librarian')
-                    .map((u) => (
-                      <option key={`reviewer-${u.id}`} value={String(u.id)}>
-                        {u.full_name || u.username} — {u.role === 'manager' ? 'مسؤول مكتبة' : 'أمين مكتبة'} (@{u.username})
-                      </option>
-                    ))}
+                  <optgroup label="الكادر الإداري (مسؤول / أمين مكتبة)">
+                    {visibilityUsersList
+                      .filter((u) => u.status !== 'suspended' && (u.role === 'manager' || u.role === 'librarian'))
+                      .map((u) => (
+                        <option key={`reviewer-${u.id}`} value={String(u.id)}>
+                          {u.full_name || u.username} — {u.role === 'manager' ? 'مسؤول مكتبة' : 'أمين مكتبة'} (@{u.username})
+                        </option>
+                      ))}
+                  </optgroup>
+                  <optgroup label="من خارج الإدارة (طلبة / معلمون / حسابات أخرى)">
+                    {visibilityUsersList
+                      .filter(
+                        (u) =>
+                          u.status !== 'suspended' &&
+                          u.role !== 'admin' &&
+                          u.role !== 'manager' &&
+                          u.role !== 'librarian' &&
+                          u.role !== 'search_only' &&
+                          !u.is_search_only
+                      )
+                      .map((u) => (
+                        <option key={`reviewer-ext-${u.id}`} value={String(u.id)}>
+                          {u.full_name || u.username} — {u.role === 'teacher' ? 'معلم' : 'طالب'} (@{u.username})
+                        </option>
+                      ))}
+                  </optgroup>
                 </select>
                 {quoteReviewerUserId &&
-                  !visibilityUsersList.some((u) => String(u.id) === quoteReviewerUserId) &&
+                  !visibilityUsersList.some((u) => String(u.id) === quoteReviewerUserId && u.status !== 'suspended') &&
                   !loadingVisibilityUsers && (
                     <span className="text-[11px] text-amber-600 dark:text-amber-400 block">
                       الحساب المحدد (#{quoteReviewerUserId}) غير ظاهر في القائمة الحالية أو تم تعطيله.
@@ -4096,6 +4125,42 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ currentUser, onR
                   }`}
                 >
                   السماح للمسؤول أيضاً
+                </button>
+              </div>
+            </div>
+
+            {/* 5c-2. Higher-Rank Re-Review Permission for Returned Quotes */}
+            <div className="bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="space-y-1">
+                <strong className="text-xs font-bold text-slate-900 dark:text-slate-100 block">
+                  صلاحية مراجعة الاقتباسات المُرجَعة للمراجعة العليا
+                </strong>
+                <span className="text-[11px] text-slate-500 dark:text-slate-400 block">
+                  عندما تقوم رتبة أعلى بإرجاع اقتباس معتمد إلى المراجعة، لا يُسمح إلا للمشرف العام بمراجعته أو لمسؤول المكتبة عند تفعيل هذا الخيار.
+                </span>
+              </div>
+              <div className="flex items-center gap-1 bg-white dark:bg-slate-900 p-1 rounded-xl border border-slate-200 dark:border-slate-700 shrink-0 self-start sm:self-auto">
+                <button
+                  type="button"
+                  onClick={() => setQuoteAllowManagerRereview('false')}
+                  className={`px-3 py-1.5 rounded-lg text-[11px] font-bold transition cursor-pointer whitespace-nowrap ${
+                    quoteAllowManagerRereview === 'false'
+                      ? 'bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900'
+                      : 'text-slate-600 dark:text-slate-300'
+                  }`}
+                >
+                  المشرف العام فقط
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setQuoteAllowManagerRereview('true')}
+                  className={`px-3 py-1.5 rounded-lg text-[11px] font-bold transition cursor-pointer whitespace-nowrap ${
+                    quoteAllowManagerRereview === 'true'
+                      ? 'bg-amber-600 text-white'
+                      : 'text-slate-600 dark:text-slate-300'
+                  }`}
+                >
+                  السماح لمسؤول المكتبة أيضاً
                 </button>
               </div>
             </div>
